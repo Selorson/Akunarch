@@ -56,4 +56,5 @@ jobs:
       - name: Warm Rust build cache
         if: steps.rust_cache.outputs.cache-hit != 'true'
         working-directory: app
+        # tauri.js đặt cwd của beforeBuildCommand tại app/ui -> ../ui trỏ đúng về app/ui
         run: node ui/node_modules/@tauri-apps/cli/tauri.js build --no-bundle
