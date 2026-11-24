@@ -6,6 +6,11 @@ app/ui/.svelte-kit/
 __pycache__/
 *.pyc
 .superpowers/
+*.key
+signing.key
+*.sig
+dist/
+release-notes-current.md
 
 # --- repo ngoài & công cụ nhị phân (mỗi repo có git riêng / tải lại được) ---
 repos/

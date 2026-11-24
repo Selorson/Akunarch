@@ -580,6 +580,8 @@ async fn run_hidden_command(
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     let mut child = cmd.spawn().map_err(|e| format!("Lỗi khởi chạy {label}: {e}"))?;
+    // Gán vào Job Object KILL_ON_JOB_CLOSE + ghi sổ, để app chết ngang không để lại cây mồ côi
+    let _child_guard = crate::child_procs::track(&child);
     let pid = child.id();
     let mut so = child.stdout.take();
     let mut se = child.stderr.take();

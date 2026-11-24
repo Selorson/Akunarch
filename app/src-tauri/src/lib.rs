@@ -1,3 +1,4 @@
+pub mod child_procs;
 pub mod cowriter_bridge;
 pub mod db;
 pub mod gpu_queue;
@@ -514,6 +515,12 @@ async fn vn_pack_episode(slug: String) -> Result<VnPackResult, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Dọn cây tiến trình con mồ côi của phiên trước (app chết ngang khi job đang chạy)
+    let reaped = child_procs::init(&db::akunarch_data_dir().join("child_procs"));
+    if reaped > 0 {
+        eprintln!("[child_procs] đã dọn {reaped} tiến trình mồ côi của phiên trước");
+    }
+
     // Initialize akunarch.db and projects directory early
     if let Ok(conn) = open_akunarch_db() {
         let _ = rescan_projects_from_disk(&conn);
@@ -524,6 +531,8 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_uri_scheme_protocol("akunmedia", |_ctx, request| {
             media_protocol::handle_akunmedia_request(request)
         })

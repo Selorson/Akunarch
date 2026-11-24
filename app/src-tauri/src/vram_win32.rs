@@ -170,7 +170,7 @@ pub fn sample_app_vram_blocking() -> AppVramSample {
 }
 
 #[cfg(windows)]
-mod sys {
+pub(crate) mod sys {
     use super::{aggregate, pick_dedicated_luid, AppVramSample};
     use std::sync::Mutex;
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
@@ -267,7 +267,7 @@ mod sys {
         }
     }
 
-    fn snapshot_processes() -> Vec<(u32, u32, String)> {
+    pub(crate) fn snapshot_processes() -> Vec<(u32, u32, String)> {
         let mut out = Vec::new();
         unsafe {
             let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);

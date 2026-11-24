@@ -7,6 +7,7 @@
 	import CinemaVfxTimelinePanel from '$lib/components/CinemaVfxTimelinePanel.svelte';
 	import GpuQueuePanel from '$lib/components/GpuQueuePanel.svelte';
 	import SyncHubPanel from '$lib/components/SyncHubPanel.svelte';
+	import UpdaterPanel from '$lib/components/UpdaterPanel.svelte';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { api, isTauriRuntime } from '$lib/ipc';
 	import { setAllLoopsSuspended } from '$lib/webgl/on-demand-loop';
@@ -24,9 +25,10 @@
 		VaultSnapshot
 	} from '$lib/types';
 
-	type NavTab = 'vault' | 'projects' | 'chunks' | 'vn' | 'cinema' | 'gpu' | 'sync';
+	type NavTab = 'vault' | 'projects' | 'chunks' | 'vn' | 'cinema' | 'gpu' | 'sync' | 'update';
 
 	let activeTab = $state<NavTab>('vault');
+	let appVersion = $state('2.3.0');
 	let completedGpuCounter = $state(0);
 	let dbPath = $state('');
 	let projectsRoot = $state('E:\\Akunarch\\projects');
@@ -97,6 +99,12 @@
 
 	async function bootstrapAll() {
 		if (!isTauriRuntime()) return;
+		try {
+			const { getVersion } = await import('@tauri-apps/api/app');
+			appVersion = await getVersion();
+		} catch {
+			// giữ mặc định 2.3.0
+		}
 		try {
 			const boot = await api.bootstrap();
 			dbPath = boot.db_path;
@@ -382,7 +390,7 @@
 				<circle cx="32" cy="32" r="4" fill="#3bc9db" />
 			</svg>
 			<div>
-				<div class="brand-title">AKUNARCH <span class="ver">v2.1</span></div>
+				<div class="brand-title">AKUNARCH <span class="ver">v{appVersion}</span></div>
 				<div class="brand-sub">AAA PBR 3D · CHUNKS 256M · 3DGS SPARK · VN TTS · CINEMA -14 LUFS</div>
 			</div>
 		</div>
@@ -514,6 +522,18 @@ GPU ${v.utilization_pct}% · ${v.temperature_c} °C`}
 				</div>
 			</button>
 
+			<button
+				class="nav-btn {activeTab === 'update' ? 'active' : ''}"
+				data-testid="nav-update"
+				onclick={() => (activeTab = 'update')}
+			>
+				<span class="nav-idx">07</span>
+				<div>
+					<strong>Cập Nhật Ứng Dụng</strong>
+					<small>Kênh Ed25519 Chính Thức</small>
+				</div>
+			</button>
+
 			<div class="nav-footer mono">
 				<div>DB: akunarch.db (WAL)</div>
 				<div>Stack: Tauri v2 · Svelte 5 · Draco</div>
@@ -613,6 +633,8 @@ GPU ${v.utilization_pct}% · ${v.temperature_c} °C`}
 					onSyncedRefresh={handleSyncedRefresh}
 					onNotify={notify}
 				/>
+			{:else if activeTab === 'update'}
+				<UpdaterPanel jobs={gpuJobs} onNotify={notify} />
 			{/if}
 		</main>
 	</div>
