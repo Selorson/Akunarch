@@ -1,5 +1,4 @@
 import { invoke } from '@tauri-apps/api/core';
-import { openPath } from '@tauri-apps/plugin-opener';
 import type {
 	AiMeshEntry,
 	AssetLibraryRow,
@@ -35,11 +34,6 @@ export function mediaUrl(fullPath: string | null | undefined): string {
 	if (!fullPath || !fullPath.trim()) return '';
 	const encoded = encodeURIComponent(fullPath.trim());
 	return `http://akunmedia.localhost/file?path=${encoded}`;
-}
-
-export async function openFolderOnDisk(folderPath: string): Promise<void> {
-	if (!isTauriRuntime()) return;
-	await openPath(folderPath);
 }
 
 export async function fileToBase64(file: File): Promise<string> {
