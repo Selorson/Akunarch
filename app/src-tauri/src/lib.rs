@@ -24,9 +24,9 @@ use projects::{
     CreateProjectInput, MangaPlateExportResult, ProjectManifest, ProjectRecord,
 };
 use selorson_sync::{
-    audit_project_for_sync, fetch_selorson_world_overview, get_selorson_config, list_sync_logs,
-    login_to_selorson, push_project_to_selorson, save_selorson_config, QaAuditReport,
-    SelorsonConnectionConfig, SyncLogRow,
+    audit_project_for_sync_in_folder, fetch_selorson_world_overview, get_selorson_config,
+    list_sync_logs, login_to_selorson, push_project_to_selorson, save_selorson_config,
+    QaAuditReport, SelorsonConnectionConfig, SyncLogRow,
 };
 use workbenches::{
     generate_chunk_terrain, load_or_init_vn_episode, pack_chunk_zip, pack_vn_episode_zip,
@@ -268,6 +268,17 @@ async fn gpu_list_jobs(
 }
 
 #[tauri::command]
+async fn gpu_get_job(
+    state: tauri::State<'_, AppState>,
+    job_id: i64,
+) -> Result<GpuJobRow, String> {
+    let queue = state.gpu_queue.clone();
+    tokio::task::spawn_blocking(move || queue.get_job(job_id))
+        .await
+        .map_err(|e| format!("Lỗi đọc trạng thái tác vụ GPU #{job_id}: {e}"))?
+}
+
+#[tauri::command]
 async fn gpu_enqueue_job(
     state: tauri::State<'_, AppState>,
     input: EnqueueGpuJobInput,
@@ -385,8 +396,9 @@ async fn sync_audit_project(
         let conn = open_akunarch_db()?;
         let proj = get_project_by_slug(&conn, &slug)?
             .ok_or_else(|| format!("Không tìm thấy dự án '{slug}'."))?;
-        Ok(audit_project_for_sync(
+        Ok(audit_project_for_sync_in_folder(
             &proj.manifest,
+            Some(std::path::Path::new(&proj.folder_path)),
             force_draft.unwrap_or(true),
         ))
     })
@@ -563,6 +575,7 @@ pub fn run() {
             projects_open_folder,
             gpu_hardware_report,
             gpu_list_jobs,
+            gpu_get_job,
             gpu_enqueue_job,
             gpu_cancel_job,
             gpu_release_vram,

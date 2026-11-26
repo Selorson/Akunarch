@@ -19,6 +19,9 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from preview_camera_sidecar import load_camera_sidecar  # noqa: E402
+
 BG_SRGB = (9 / 255.0, 13 / 255.0, 22 / 255.0)  # #090d16
 
 
@@ -46,6 +49,10 @@ def main() -> None:
     if not glb_path.is_file():
         raise SystemExit(f"Input GLB not found: {glb_path}")
     out_png.parent.mkdir(parents=True, exist_ok=True)
+    side = load_camera_sidecar(glb_path)  # góc khớp concept (tuỳ chọn), xem preview_camera_sidecar.py
+    if side:
+        width, height = side["width"], side["height"]
+        samples = int(side["samples"] or samples)
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -74,6 +81,12 @@ def main() -> None:
         bg.inputs[0].default_value = (0.018, 0.024, 0.036, 1.0)
         bg.inputs[1].default_value = 1.0
     scene.world = world
+    if side and side["hdri"]:
+        nt = world.node_tree
+        env = nt.nodes.new("ShaderNodeTexEnvironment")
+        env.image = bpy.data.images.load(side["hdri"])
+        nt.links.new(env.outputs["Color"], bg.inputs[0])
+        bg.inputs[1].default_value = side["hdri_strength"]
 
     def add_sun(name, rot_deg, energy, rgb):
         ldata = bpy.data.lights.new(name, type="SUN")
@@ -84,9 +97,14 @@ def main() -> None:
         lobj.rotation_euler = tuple(math.radians(d) for d in rot_deg)
         scene.collection.objects.link(lobj)
 
-    add_sun("KeySun", (48.0, 12.0, 36.0), 3.4, (1.0, 0.94, 0.84))
-    add_sun("RimSun", (62.0, -18.0, -142.0), 1.8, (0.62, 0.80, 1.0))
-    add_sun("FillSun", (74.0, 0.0, 138.0), 0.9, (0.85, 0.90, 1.0))
+    if side and side["sun"]:
+        sun = side["sun"]
+        add_sun("KeySun", tuple(sun.get("rot_deg", (48.0, 12.0, 36.0))), float(sun.get("energy", 3.4)),
+                tuple(sun.get("color", (1.0, 0.94, 0.84))))
+    elif not (side and side["hdri"]):
+        add_sun("KeySun", (48.0, 12.0, 36.0), 3.4, (1.0, 0.94, 0.84))
+        add_sun("RimSun", (62.0, -18.0, -142.0), 1.8, (0.62, 0.80, 1.0))
+        add_sun("FillSun", (74.0, 0.0, 138.0), 0.9, (0.85, 0.90, 1.0))
 
     # Camera 3/4: cùng hướng (6.8, 4.4, 7.6) của sân khấu three.js (Y-up) → Blender Z-up (x, -z, y)
     cam_data = bpy.data.cameras.new("PreviewCam")
@@ -128,6 +146,11 @@ def main() -> None:
         lo_d, hi_d = (lo_d, mid) if fits(mid) else (mid, hi_d)
     dist = hi_d
     cam_obj.location = center + direction * dist
+    if side:
+        cam_data.lens = side["lens"]
+        cam_obj.location = Vector(side["cam_loc"])
+        cam_obj.rotation_euler = (Vector(side["target"]) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
+        dist = (Vector(side["target"]) - cam_obj.location).length
     cam_data.clip_start = max(0.01, dist * 0.005)
     cam_data.clip_end = dist * 20.0
 
@@ -148,27 +171,33 @@ def main() -> None:
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
 
-    tmp_png = Path(tempfile.mkdtemp(prefix="akun_preview_")) / "rgba.png"
-    scene.render.filepath = str(tmp_png)
-    bpy.ops.render.render(write_still=True)
-
-    # Ghép lên nền phẳng #090d16 trong không gian hiển thị (PNG lưu alpha thẳng)
-    src = bpy.data.images.load(str(tmp_png))
-    px = np.array(src.pixels[:], dtype=np.float32).reshape(-1, 4)
-    a = px[:, 3:4]
-    rgb = px[:, :3] * a + np.array(BG_SRGB, dtype=np.float32) * (1.0 - a)
-    out = np.concatenate([rgb, np.ones_like(a)], axis=1)
-    dst = bpy.data.images.new("preview_card", width=src.size[0], height=src.size[1], alpha=False)
-    dst.colorspace_settings.name = "Non-Color"  # giá trị đã ở không gian hiển thị → ghi nguyên
-    dst.pixels[:] = out.ravel().tolist()
-    dst.filepath_raw = str(out_png)
-    dst.file_format = "PNG"
-    dst.save()
-    print(f"PREVIEW_CARD_OK {out_png} {src.size[0]}x{src.size[1]}")
-    # dọn thư mục tạm (trước đây mỗi lần render để lại 1–1,6 MB trong %TEMP%)
-    bpy.data.images.remove(src)
     import shutil
-    shutil.rmtree(tmp_png.parent, ignore_errors=True)
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="akun_preview_"))
+    tmp_png = tmp_dir / "rgba.png"
+    src = None
+    try:
+        scene.render.filepath = str(tmp_png)
+        bpy.ops.render.render(write_still=True)
+
+        # Ghép lên nền phẳng #090d16 trong không gian hiển thị (PNG lưu alpha thẳng)
+        src = bpy.data.images.load(str(tmp_png))
+        px = np.array(src.pixels[:], dtype=np.float32).reshape(-1, 4)
+        a = px[:, 3:4]
+        bg_srgb = side["background"] if side else BG_SRGB
+        rgb = px[:, :3] * a + np.array(bg_srgb, dtype=np.float32) * (1.0 - a)
+        out = np.concatenate([rgb, np.ones_like(a)], axis=1)
+        dst = bpy.data.images.new("preview_card", width=src.size[0], height=src.size[1], alpha=False)
+        dst.colorspace_settings.name = "Non-Color"  # giá trị đã ở không gian hiển thị → ghi nguyên
+        dst.pixels[:] = out.ravel().tolist()
+        dst.filepath_raw = str(out_png)
+        dst.file_format = "PNG"
+        dst.save()
+        print(f"PREVIEW_CARD_OK {out_png} {src.size[0]}x{src.size[1]}")
+    finally:
+        if src is not None:
+            bpy.data.images.remove(src)
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

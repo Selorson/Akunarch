@@ -321,8 +321,10 @@
 										? ` · Worker ${j.payload.worker_vram_peak_mb} MB`
 										: ''}
 								</span>
-								{#if j.status === 'queued'}
-									<button class="btn btn-sm" onclick={() => onCancelJob(j.id)}>Hủy</button>
+								{#if j.status === 'queued' || j.status === 'running'}
+									<button class="btn btn-sm" onclick={() => onCancelJob(j.id)}>
+										{j.status === 'running' ? 'Dừng ngay' : 'Hủy'}
+									</button>
 								{/if}
 							</div>
 						</div>

@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import RealPbrStageViewport from './RealPbrStageViewport.svelte';
-	import { api, fileToBase64, isTauriRuntime, mediaUrl, openFolderOnDisk } from '$lib/ipc';
+	import { api, fileToBase64, isTauriRuntime, mediaUrl } from '$lib/ipc';
 	import type {
 		AiMeshEntry,
 		CreateProjectInput,
+		GpuJobRow,
 		ProjectManifest,
 		ProjectRecord,
 		StoryEntityItem
@@ -15,6 +16,7 @@
 		selectedSlug: string | null;
 		projectsRoot: string;
 		entities?: StoryEntityItem[];
+		gpuJobs?: GpuJobRow[];
 		onSelectSlug: (slug: string) => void;
 		onCreateProject: (input: CreateProjectInput) => Promise<void>;
 		onSaveManifest: (manifest: ProjectManifest, originalSlug?: string) => Promise<void>;
@@ -35,6 +37,7 @@
 		selectedSlug,
 		projectsRoot,
 		entities = [],
+		gpuJobs = [],
 		onSelectSlug,
 		onCreateProject,
 		onSaveManifest,
@@ -89,26 +92,78 @@
 	});
 
 	let draft = $state<ProjectManifest | null>(null);
+	let loadedDraftSlug = $state<string | null>(null);
+	let baselineManifestJson = $state('');
 	let rawJsonText = $state('');
 	let rawJsonError = $state('');
 
+	function isDraftDirty(): boolean {
+		if (!draft) return false;
+		if (showRawJson) {
+			try {
+				return JSON.stringify(JSON.parse(rawJsonText)) !== baselineManifestJson;
+			} catch {
+				return rawJsonText.trim() !== baselineManifestJson.trim();
+			}
+		}
+		return JSON.stringify(draft) !== baselineManifestJson;
+	}
+
 	$effect(() => {
-		if (selectedProject) {
-			const cloned = JSON.parse(JSON.stringify(selectedProject.manifest)) as ProjectManifest;
+		const cur = selectedProject;
+		untrack(() => {
+			if (!cur) {
+				draft = null;
+				loadedDraftSlug = null;
+				baselineManifestJson = '';
+				rawJsonText = '';
+				rawJsonError = '';
+				return;
+			}
+			const cloned = JSON.parse(JSON.stringify(cur.manifest)) as ProjectManifest;
+			if (cur.slug === loadedDraftSlug && draft && isDraftDirty()) {
+				// BUG-26: giữ nguyên các trường người dùng đang gõ dở; chỉ đồng bộ các đầu ra GPU/BYOA mới sinh
+				draft.clockwork.glb_path = cloned.clockwork.glb_path;
+				draft.clockwork.mechanism_glb_path = cloned.clockwork.mechanism_glb_path;
+				draft.clockwork.preview_render_path = cloned.clockwork.preview_render_path;
+				draft.clockwork.intro_video_path = cloned.clockwork.intro_video_path;
+				if ((!draft.clockwork.parts || draft.clockwork.parts.length === 0) && cloned.clockwork.parts?.length) {
+					draft.clockwork.parts = cloned.clockwork.parts;
+				}
+				draft.chunks.splat_path = cloned.chunks.splat_path;
+				draft.cinema.video_path = cloned.cinema.video_path;
+				draft.cinema.thumbnail_path = cloned.cinema.thumbnail_path;
+				draft.cinema.vfx_overlay_path = cloned.cinema.vfx_overlay_path;
+				draft.cinema.mastered_audio_path = cloned.cinema.mastered_audio_path;
+				draft.cinema.mastered_lufs = cloned.cinema.mastered_lufs;
+				draft.cinema.mastered_true_peak_dbtp = cloned.cinema.mastered_true_peak_dbtp;
+				draft.manga_plates = cloned.manga_plates;
+				draft.concept_paths = cloned.concept_paths;
+				draft.audio_paths = cloned.audio_paths;
+				if (!draft.local_image_path && cloned.local_image_path) {
+					draft.local_image_path = cloned.local_image_path;
+				}
+				if (!draft.bgm_audio_path && cloned.bgm_audio_path) {
+					draft.bgm_audio_path = cloned.bgm_audio_path;
+				}
+				return;
+			}
 			draft = cloned;
+			loadedDraftSlug = cur.slug;
+			baselineManifestJson = JSON.stringify(cloned);
 			rawJsonText = JSON.stringify(cloned, null, 2);
 			rawJsonError = '';
-		} else {
-			draft = null;
-			rawJsonText = '';
-			rawJsonError = '';
-		}
+		});
 	});
 
-	function inferAssetKindFromName(nameOrPath: string): 'concept' | 'glb' | 'audio' | 'video' | null {
+	function inferAssetKindFromName(
+		nameOrPath: string
+	): 'concept' | 'glb' | 'mechanism' | 'splat' | 'audio' | 'video' | null {
 		const lower = nameOrPath.trim().toLowerCase();
 		if (/\.(png|jpg|jpeg|webp)$/.test(lower)) return 'concept';
-		if (/\.(glb|gltf|spz|ply)$/.test(lower)) return 'glb';
+		if (/_mechanism\.glb$/.test(lower)) return 'mechanism';
+		if (/\.(spz|ply|splat)$/.test(lower)) return 'splat';
+		if (/\.(glb|gltf)$/.test(lower)) return 'glb';
 		if (/\.(mp3|wav|ogg|flac|m4a)$/.test(lower)) return 'audio';
 		if (/\.(mp4|webm)$/.test(lower)) return 'video';
 		return null;
@@ -185,9 +240,13 @@
 			let latest: ProjectRecord | null = null;
 			let count = 0;
 			for (const file of Array.from(files)) {
-				const kind = forcedKind ?? inferAssetKindFromName(file.name);
+				const inferred = inferAssetKindFromName(file.name);
+				const kind =
+					forcedKind === 'glb' && (inferred === 'mechanism' || inferred === 'splat')
+						? inferred
+						: (forcedKind ?? inferred);
 				if (!kind) {
-					onNotify(`Định dạng '${file.name}' không thuộc concept/glb/audio/video.`, true);
+					onNotify(`Định dạng '${file.name}' không thuộc concept/glb/splat/audio/video.`, true);
 					continue;
 				}
 				const b64 = await fileToBase64(file);
@@ -375,6 +434,7 @@
 		saving = true;
 		try {
 			await onSaveManifest(draft, selectedProject?.slug);
+			baselineManifestJson = JSON.stringify(draft);
 		} finally {
 			saving = false;
 		}
@@ -408,7 +468,7 @@
 <input
 	bind:this={glbInputEl}
 	type="file"
-	accept=".glb,.gltf,.spz,.ply"
+	accept=".glb,.gltf,.spz,.ply,.splat"
 	style="display: none;"
 	onchange={(e) => {
 		handleBrowserFilesPicked((e.currentTarget as HTMLInputElement).files, 'glb');
@@ -585,6 +645,7 @@
 				mangaPlates={draft?.manga_plates ?? []}
 				previewRenderPath={draft?.clockwork?.preview_render_path ?? null}
 				mechanismGlbPath={draft?.clockwork?.mechanism_glb_path ?? null}
+				{gpuJobs}
 				onSculptFromConcept={(conceptPath) => {
 					if (!selectedProject) return;
 					onEnqueueGpuForProject(
@@ -714,7 +775,7 @@
 					</button>
 					<button
 						class="btn btn-sm"
-						onclick={() => openFolderOnDisk(selectedProject.folder_path)}
+						onclick={() => api.projectsOpenFolder(selectedProject.slug)}
 					>
 						📂 Mở thư mục
 					</button>

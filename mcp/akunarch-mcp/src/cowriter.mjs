@@ -6,9 +6,16 @@ export const COWRITER_DB = join(process.env.LOCALAPPDATA ?? 'C:\\Users\\Admin\\A
 const COLS = 'id, subject_key, kind, name, summary, visual_anchor, mention_count';
 
 export function openCowriterRO(path = COWRITER_DB) {
-	const db = new DatabaseSync(path, { readOnly: true });
-	db.exec('PRAGMA query_only = ON');
-	return db;
+	const db = new DatabaseSync(path, { readOnly: true, timeout: 3000 });
+	try {
+		db.exec('PRAGMA query_only = ON');
+		return db;
+	} catch (err) {
+		try {
+			db.close();
+		} catch {}
+		throw err;
+	}
 }
 
 /** Tìm 1 thực thể theo id (số), subject_key, hoặc tên chính xác. */

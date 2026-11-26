@@ -16,16 +16,20 @@ export function screenshotPath(name, dir = SHOT_DIR) {
 const PROBE = (slug) => `(() => { const __probeState = 1;
 	const stage = ${q('[data-testid="real-pbr-stage"]')};
 	const toggle = ${q('[data-testid="stage-variant-toggle"]')};
+	const errEl = stage?.querySelector('.stage-error-banner');
 	return {
 		cardFound: Boolean(${q(`[data-testid="project-card-${slug}"]`)}),
 		standby: Boolean(${q('[data-testid="pbr-2d-standby-card"]')}),
 		partsCount: Number(stage?.dataset.partsCount || 0),
 		canvas: Boolean(stage?.querySelector('canvas')),
+		loading: Boolean(stage?.querySelector('.stage-loading-overlay')),
+		error: errEl ? errEl.textContent.trim() : null,
+		stageReady: Boolean(window.__akunarchStage),
 		variant: toggle ? (toggle.textContent.includes('cơ khí') ? 'mechanism' : 'real') : null,
 		clips: window.__akunarchStage?.clips ?? []
 	}; })()`;
 
-/** Mở tab Dự án → chọn thẻ dự án; tuỳ chọn bật sân khấu 3D và chờ canvas.
+/** Mở tab Dự án → chọn thẻ dự án; tuỳ chọn bật sân khấu 3D và chờ mô hình .glb nạp hoàn tất (canvas + không còn loading + __akunarchStage).
  *  `variant: 'mechanism'` bấm công tắc sang bản cơ khí và chờ clip; `seekSec` dừng animation ở giây đó để chụp tất định. */
 export async function uiOpenProject(s, slug, { stage3d = false, variant, seekSec, settleMs = 600, timeoutMs = 20000 } = {}) {
 	await s.evaluate(`${q('[data-testid="nav-projects"]')}?.click(), true`);
@@ -40,17 +44,34 @@ export async function uiOpenProject(s, slug, { stage3d = false, variant, seekSec
 		do {
 			await sleep(Math.max(settleMs, 300));
 			st = await s.evaluate(PROBE(slug));
-		} while (!st.canvas && Date.now() < deadline);
-		if (!st.canvas) throw new Error(`Sân khấu 3D của '${slug}' chưa lên hình sau ${timeoutMs / 1000} s.`);
+			if (st?.error) throw new Error(`Lỗi nạp sân khấu 3D của '${slug}': ${st.error}`);
+		} while ((!st?.canvas || st.loading || st.stageReady === false) && Date.now() < deadline);
+		if (st?.error) throw new Error(`Lỗi nạp sân khấu 3D của '${slug}': ${st.error}`);
+		if (!st?.canvas || st.loading || st.stageReady === false) {
+			throw new Error(`Sân khấu 3D của '${slug}' chưa lên hình sau ${timeoutMs / 1000} s.`);
+		}
 		if (variant && st.variant !== variant) {
 			if (st.variant === null) throw new Error(`Dự án '${slug}' chưa có bản cơ khí (manifest thiếu mechanism_glb_path).`);
 			await s.evaluate(`${q('[data-testid="stage-variant-toggle"]')}?.click(), true`);
-			const deadline = Date.now() + timeoutMs;
+			const deadlineVar = Date.now() + timeoutMs;
 			do {
 				await sleep(Math.max(settleMs, 300));
 				st = await s.evaluate(PROBE(slug));
-			} while ((st.variant !== variant || !st.canvas || (variant === 'mechanism' && !st.clips?.length)) && Date.now() < deadline);
-			if (st.variant !== variant) throw new Error(`Không chuyển được sân khấu sang '${variant}'.`);
+				if (st?.error) throw new Error(`Lỗi nạp sân khấu 3D ('${variant}') của '${slug}': ${st.error}`);
+			} while (
+				(st?.variant !== variant || !st?.canvas || st.loading || st.stageReady === false || (variant === 'mechanism' && !st.clips?.length)) &&
+				Date.now() < deadlineVar
+			);
+			if (st?.error) throw new Error(`Lỗi nạp sân khấu 3D ('${variant}') của '${slug}': ${st.error}`);
+			if (st?.variant !== variant) throw new Error(`Không chuyển được sân khấu sang '${variant}'.`);
+			if (!st?.canvas || st.loading || st.stageReady === false) {
+				throw new Error(`Sân khấu 3D ('${variant}') của '${slug}' chưa lên hình sau ${timeoutMs / 1000} s.`);
+			}
+			if (variant === 'mechanism' && !st.clips?.length) {
+				throw new Error(`Bản cơ khí của '${slug}' chưa nạp được clip animation sau ${timeoutMs / 1000} s.`);
+			}
+		} else if (variant === 'mechanism' && !st.clips?.length) {
+			throw new Error(`Bản cơ khí của '${slug}' chưa nạp được clip animation.`);
 		}
 		if (seekSec != null) await s.evaluate(`(() => { const h = window.__akunarchStage; if (!h) return false; h.pause(); h.seek(${Number(seekSec)}); return true; })()`);
 		await sleep(1500); // để texture / bóng đổ nạp xong trước khi chụp

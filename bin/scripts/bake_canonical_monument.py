@@ -21,11 +21,24 @@ DEFAULT_BAKED_DIR = Path(r"E:\Tools-3D\baked_pbr")
 
 # Law #7: ONLY `temple-of-zyberon` from the legacy folder + clean v2.1 scripts in `E:\Akunarch\bin\scripts\monuments\`
 SLUG_TO_SCRIPT: dict[str, Path] = {
-    "temple-of-zyberon": KIT_AND_ZYBERON_DIR / "assemble_temple_zyberon.py",
-    "singularity-stonehenge-avalon": AKUNARCH_MONUMENTS_DIR / "assemble_stonehenge_avalon.py",
+    "temple-of-zyberon": AKUNARCH_MONUMENTS_DIR / "assemble_temple_of_zyberon.py",
+    "singularity-stonehenge-avalon": AKUNARCH_MONUMENTS_DIR / "assemble_singularity_stonehenge_avalon.py",
     "avalon-mage-sanctum": AKUNARCH_MONUMENTS_DIR / "assemble_avalon_mage_sanctum.py",
     "singularity-samos-olympus": AKUNARCH_MONUMENTS_DIR / "assemble_samos_olympus.py",
     "eryndor-clocktower-concept": AKUNARCH_MONUMENTS_DIR / "assemble_eryndor_clocktower.py",
+    "eldarin-sanctuary-village": AKUNARCH_MONUMENTS_DIR / "assemble_eldarin_sanctuary_village.py",
+    "crescent-ward-altar": AKUNARCH_MONUMENTS_DIR / "assemble_crescent_ward_altar.py",
+    "behadona-nilanda": AKUNARCH_MONUMENTS_DIR / "assemble_behadona_nilanda.py",
+    "sky-sanctum-spire": AKUNARCH_MONUMENTS_DIR / "assemble_sky_sanctum_spire.py",
+    "singularity-kyoto-sanctuary": AKUNARCH_MONUMENTS_DIR / "assemble_singularity_kyoto_sanctuary.py",
+    "singularity-nam-bo-forest": AKUNARCH_MONUMENTS_DIR / "assemble_singularity_nam_bo_forest.py",
+    "eryndor-spiral-city": AKUNARCH_MONUMENTS_DIR / "assemble_eryndor_spiral_city.py",
+    "singularity-ganges-kalyan": AKUNARCH_MONUMENTS_DIR / "assemble_singularity_ganges_kalyan.py",
+    "singularity-mount-meru": AKUNARCH_MONUMENTS_DIR / "assemble_singularity_mount_meru.py",
+    "singularity-dun-scaith": AKUNARCH_MONUMENTS_DIR / "assemble_singularity_dun_scaith.py",
+    "singularity-grey-ash-buffer": AKUNARCH_MONUMENTS_DIR / "assemble_singularity_grey_ash_buffer.py",
+    "khu9-futuristic-laser-lab": AKUNARCH_MONUMENTS_DIR / "assemble_khu9_futuristic_laser_lab.py",
+    "khu9-underground-lab": AKUNARCH_MONUMENTS_DIR / "assemble_khu9_underground_lab.py",
 }
 
 
@@ -83,21 +96,29 @@ def main() -> None:
             "AKUNARCH_OUT_GLB": str(out_glb),
             "AKUNARCH_BAKED_DIR": str(tmp_baked),
         }
-        exec(compile(source_code, str(script_path), "exec"), exec_globals)
+        saved_argv = sys.argv[:]
+        if "--" in sys.argv:
+            sys.argv = [*sys.argv[: sys.argv.index("--") + 1], str(out_glb)]
+        try:
+            exec(compile(source_code, str(script_path), "exec"), exec_globals)
+        finally:
+            sys.argv = saved_argv
 
         if not out_glb.is_file() or out_glb.stat().st_size < 1024:
             raise RuntimeError(f"Expected output GLB missing or empty: {out_glb}")
 
+        if out_glb.parent.name.lower() != "_master":
+            stale_master = out_glb.parent / "_master" / out_glb.name
+            if stale_master.is_file():
+                import time
+
+                hist_dir = out_glb.parent / "_master" / "history"
+                hist_dir.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(stale_master), str(hist_dir / f"{out_glb.stem}.{int(time.time() * 1000)}.glb"))
+
         print(f"[AKUNARCH_OK] Canonical monument '{slug}' baked -> {out_glb} ({out_glb.stat().st_size} bytes)")
     finally:
         shutil.rmtree(tmp_baked, ignore_errors=True)
-        if DEFAULT_BAKED_DIR.is_dir():
-            for leftover in DEFAULT_BAKED_DIR.glob("*"):
-                try:
-                    if leftover.is_file():
-                        leftover.unlink()
-                except OSError:
-                    pass
 
 
 if __name__ == "__main__":

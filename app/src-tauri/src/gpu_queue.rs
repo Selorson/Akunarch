@@ -1,12 +1,121 @@
-use crate::db::{akunarch_db_path, open_akunarch_db_at};
+use crate::db::{akunarch_data_dir, akunarch_db_path, open_akunarch_db_at};
 use chrono::Utc;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
+
+const CANCELLED_SENTINEL: &str = "__AKUNARCH_JOB_CANCELLED__";
+
+#[derive(Clone, Default)]
+struct WorkerCancelToken {
+    notify: Arc<Notify>,
+    cancelled: Arc<AtomicBool>,
+    personal_comfyui_url: String,
+    personal_lock_path: Option<PathBuf>,
+}
+
+impl WorkerCancelToken {
+    fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+}
+
+fn open_db_with_retry(db_path: &Path) -> Result<Connection, String> {
+    let mut last_err = String::new();
+    for attempt in 0..3 {
+        match open_akunarch_db_at(db_path) {
+            Ok(conn) => return Ok(conn),
+            Err(e) => {
+                last_err = e;
+                if attempt < 2 {
+                    std::thread::sleep(std::time::Duration::from_millis(120 * (attempt + 1)));
+                }
+            }
+        }
+    }
+    Err(last_err)
+}
+
+fn personal_comfyui_lock_active(lock_path: Option<&Path>) -> bool {
+    let Some(lp) = lock_path else {
+        return false;
+    };
+    if !lp.is_file() {
+        return false;
+    }
+    let Ok(raw) = std::fs::read_to_string(lp) else {
+        return false;
+    };
+    let Ok(val) = serde_json::from_str::<Value>(&raw) else {
+        let _ = std::fs::remove_file(lp);
+        return false;
+    };
+    let Some(pid) = val.get("pid").and_then(Value::as_u64).map(|v| v as u32) else {
+        let _ = std::fs::remove_file(lp);
+        return false;
+    };
+    if let Some(live) = crate::child_procs::process_identity(pid) {
+        let rec_exe = val
+            .get("exe")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or("");
+        if !rec_exe.is_empty() {
+            if rec_exe.eq_ignore_ascii_case(live.exe.trim()) {
+                return true;
+            }
+            let _ = std::fs::remove_file(lp);
+            return false;
+        }
+        let exe_lower = live.exe.to_ascii_lowercase();
+        if exe_lower.contains("powershell")
+            || exe_lower.contains("pwsh")
+            || exe_lower.contains("python")
+            || exe_lower.contains("cmd")
+        {
+            return true;
+        }
+    }
+    // PID trong lockfile đã thoát → dọn lockfile mồ côi
+    let _ = std::fs::remove_file(lp);
+    false
+}
+
+async fn personal_comfyui_busy_raw(base_url: &str, lock_path: Option<&Path>) -> bool {
+    if personal_comfyui_lock_active(lock_path) {
+        return true;
+    }
+    comfyui_alive(base_url).await
+}
+
+async fn wait_if_personal_comfyui_busy(cancel: &WorkerCancelToken) -> Result<(), String> {
+    if cancel.personal_comfyui_url.trim().is_empty() {
+        return Ok(());
+    }
+    while personal_comfyui_busy_raw(
+        &cancel.personal_comfyui_url,
+        cancel.personal_lock_path.as_deref(),
+    )
+    .await
+    {
+        if cancel.is_cancelled() {
+            return Err(CANCELLED_SENTINEL.to_string());
+        }
+        tokio::select! {
+            _ = cancel.notify.notified() => {
+                if cancel.is_cancelled() {
+                    return Err(CANCELLED_SENTINEL.to_string());
+                }
+            }
+            _ = tokio::time::sleep(std::time::Duration::from_secs(3)) => {}
+        }
+    }
+    Ok(())
+}
 
 /// ComfyUI riêng của anh (`D:\ComfyUI-Rieng`, mở bằng lối tắt Desktop "ComfyUI riêng"). Khác bản Akunarch ở cổng 8188.
 pub const PERSONAL_COMFYUI_URL: &str = "http://127.0.0.1:8189";
@@ -159,12 +268,18 @@ pub struct GpuJobQueue {
     job_start_notifier: Arc<std::sync::OnceLock<JobStartNotifier>>,
     /// ComfyUI riêng của anh đang bật ở địa chỉ này thì hàng đợi giữ job lại (anh chốt 2026-11-14).
     personal_comfyui_url: Arc<String>,
+    /// Lockfile do `comfyui_rieng.ps1` ghi trong suốt thời gian khởi động & chạy ComfyUI riêng cổng 8189.
+    personal_lock_path: Option<PathBuf>,
+    /// Cờ chống nhân bản nhiều task `sleep(5s)` khi nhiều job cùng bị hoãn bởi ComfyUI riêng hoặc lỗi DB tạm thời.
+    hold_retry_scheduled: Arc<AtomicBool>,
+    /// Cho phép `gpu_cancel_job` hủy ngay cả job đang `'running'` và thu hồi toàn bộ cây tiến trình con.
+    running_cancel: Arc<std::sync::Mutex<Option<(i64, Arc<Notify>, Arc<AtomicBool>)>>>,
 }
 
 impl GpuJobQueue {
     pub fn new(db_path: PathBuf) -> Self {
         // Recover any orphaned 'running' jobs from a previous crash back to 'failed' cleanly
-        if let Ok(conn) = open_akunarch_db_at(&db_path) {
+        if let Ok(conn) = open_db_with_retry(&db_path) {
             let now = Utc::now().to_rfc3339();
             let _ = conn.execute(
                 "UPDATE gpu_jobs
@@ -176,6 +291,10 @@ impl GpuJobQueue {
             );
         }
 
+        let lock_dir = db_path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(akunarch_data_dir);
         let queue = Self {
             db_path,
             gpu_mutex: Arc::new(Mutex::new(None)),
@@ -183,9 +302,28 @@ impl GpuJobQueue {
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new(PERSONAL_COMFYUI_URL.to_string()),
+            personal_lock_path: Some(lock_dir.join("personal_comfyui_8189.lock")),
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Arc::new(std::sync::Mutex::new(None)),
         };
         queue.spawn_worker_loop();
         queue
+    }
+
+    fn schedule_delayed_wakeup(&self, delay_ms: u64) {
+        if self
+            .hold_retry_scheduled
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            let wakeup = self.wakeup.clone();
+            let flag = self.hold_retry_scheduled.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+                flag.store(false, Ordering::SeqCst);
+                wakeup.notify_one();
+            });
+        }
     }
 
     pub fn default_live() -> Self {
@@ -221,7 +359,24 @@ impl GpuJobQueue {
                 VALID_WORKER_KINDS.join(", ")
             ));
         }
-        let conn = open_akunarch_db_at(&self.db_path)?;
+        let conn = open_db_with_retry(&self.db_path)?;
+        let resolved_project_id = match input.project_id {
+            Some(pid) => Some(pid),
+            None => input
+                .payload
+                .get("project_slug")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .and_then(|slug| {
+                    conn.query_row(
+                        "SELECT id FROM projects WHERE slug = ?1",
+                        params![slug],
+                        |r| r.get::<_, i64>(0),
+                    )
+                    .ok()
+                }),
+        };
         let now = Utc::now().to_rfc3339();
         let payload_str = serde_json::to_string(&input.payload).unwrap_or_else(|_| "{}".to_string());
 
@@ -231,7 +386,7 @@ impl GpuJobQueue {
                 vram_peak_mb, output_path, error_log, created_at, updated_at
              )
              VALUES (?1, ?2, ?3, 'queued', 0.0, 0, '', '', ?4, ?4)",
-            params![input.project_id, worker_kind, payload_str, now],
+            params![resolved_project_id, worker_kind, payload_str, now],
         )
         .map_err(|e| format!("Không thêm được tác vụ vào hàng đợi gpu_jobs: {e}"))?;
 
@@ -242,7 +397,11 @@ impl GpuJobQueue {
     }
 
     pub fn cancel_queued(&self, job_id: i64) -> Result<GpuJobRow, String> {
-        let conn = open_akunarch_db_at(&self.db_path)?;
+        self.cancel_job(job_id)
+    }
+
+    pub fn cancel_job(&self, job_id: i64) -> Result<GpuJobRow, String> {
+        let conn = open_db_with_retry(&self.db_path)?;
         let now = Utc::now().to_rfc3339();
         let changed = conn
             .execute(
@@ -252,16 +411,51 @@ impl GpuJobQueue {
                 params![job_id, now],
             )
             .map_err(|e| format!("Lỗi hủy tác vụ #{job_id}: {e}"))?;
-        if changed == 0 {
-            return Err(format!(
-                "Tác vụ #{job_id} không còn ở trạng thái 'queued' nên không thể hủy."
-            ));
+        if changed > 0 {
+            return get_gpu_job_by_id(&conn, job_id);
         }
+
+        let signaled_running = {
+            let guard = self
+                .running_cancel
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if let Some((active_id, ref notify, ref flag)) = *guard {
+                if active_id == job_id {
+                    flag.store(true, Ordering::SeqCst);
+                    notify.notify_waiters();
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        };
+        if signaled_running {
+            let _ = conn.execute(
+                "UPDATE gpu_jobs
+                 SET status = 'cancelled',
+                     error_log = 'Đã gửi tín hiệu hủy tác vụ đang chạy và thu hồi tiến trình con.',
+                     updated_at = ?2
+                 WHERE id = ?1 AND status = 'running'",
+                params![job_id, now],
+            );
+            return get_gpu_job_by_id(&conn, job_id);
+        }
+
+        Err(format!(
+            "Tác vụ #{job_id} không còn ở trạng thái 'queued' hoặc 'running' nên không thể hủy."
+        ))
+    }
+
+    pub fn get_job(&self, job_id: i64) -> Result<GpuJobRow, String> {
+        let conn = open_db_with_retry(&self.db_path)?;
         get_gpu_job_by_id(&conn, job_id)
     }
 
     pub fn list_jobs(&self, limit: usize) -> Result<Vec<GpuJobRow>, String> {
-        let conn = open_akunarch_db_at(&self.db_path)?;
+        let conn = open_db_with_retry(&self.db_path)?;
         list_gpu_jobs(&conn, limit)
     }
 
@@ -271,7 +465,8 @@ impl GpuJobQueue {
         let mut last_worker_guard = self.gpu_mutex.lock().await;
 
         let next_job = {
-            let Ok(conn) = open_akunarch_db_at(&self.db_path) else {
+            let Ok(conn) = open_db_with_retry(&self.db_path) else {
+                self.schedule_delayed_wakeup(2000);
                 return false;
             };
             let Ok(mut stmt) = conn.prepare(
@@ -281,6 +476,7 @@ impl GpuJobQueue {
                  ORDER BY id ASC
                  LIMIT 1",
             ) else {
+                self.schedule_delayed_wakeup(2000);
                 return false;
             };
             stmt.query_row([], |r| {
@@ -298,9 +494,14 @@ impl GpuJobQueue {
             return false;
         };
 
-        // Anh đang dùng ComfyUI riêng → giữ job ở 'queued' kèm ghi chú, 5 s sau thử lại.
-        if comfyui_alive(&self.personal_comfyui_url).await {
-            if let Ok(conn) = open_akunarch_db_at(&self.db_path) {
+        // Anh đang dùng ComfyUI riêng (bao gồm cả lúc mới mở lockfile 30s đầu hoặc cổng 8189 đang sống) → giữ job ở 'queued', 5s sau thử lại.
+        if personal_comfyui_busy_raw(
+            &self.personal_comfyui_url,
+            self.personal_lock_path.as_deref(),
+        )
+        .await
+        {
+            if let Ok(conn) = open_db_with_retry(&self.db_path) {
                 let _ = conn.execute(
                     "UPDATE gpu_jobs SET error_log = ?2 WHERE id = ?1 AND status = 'queued'",
                     params![
@@ -309,11 +510,7 @@ impl GpuJobQueue {
                     ],
                 );
             }
-            let wakeup = self.wakeup.clone();
-            tokio::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                wakeup.notify_one();
-            });
+            self.schedule_delayed_wakeup(5000);
             return false;
         }
 
@@ -326,7 +523,7 @@ impl GpuJobQueue {
                 .unwrap_or("")
                 .is_empty();
             if needs_slug {
-                if let Ok(conn) = open_akunarch_db_at(&self.db_path) {
+                if let Ok(conn) = open_db_with_retry(&self.db_path) {
                     if let Ok(slug) = conn.query_row(
                         "SELECT slug FROM projects WHERE id = ?1",
                         params![pid],
@@ -340,14 +537,42 @@ impl GpuJobQueue {
             }
         }
 
-        // Mark running while still holding the exclusive GPU mutex
-        if let Ok(conn) = open_akunarch_db_at(&self.db_path) {
-            let now = Utc::now().to_rfc3339();
-            let _ = conn.execute(
-                "UPDATE gpu_jobs SET status = 'running', progress_pct = 15.0, error_log = '', updated_at = ?2 WHERE id = ?1",
-                params![job_id, now],
-            );
+        // BUG-04: chỉ chuyển sang 'running' nếu dòng vẫn đang ở 'queued' (tránh chạy nhầm job vừa bị hủy trong lúc chờ probe :8189)
+        let claimed_rows = match open_db_with_retry(&self.db_path) {
+            Ok(conn) => {
+                let now = Utc::now().to_rfc3339();
+                conn.execute(
+                    "UPDATE gpu_jobs
+                     SET status = 'running', progress_pct = 15.0, error_log = '', updated_at = ?2
+                     WHERE id = ?1 AND status = 'queued'",
+                    params![job_id, now],
+                )
+                .unwrap_or(0)
+            }
+            Err(_) => {
+                self.schedule_delayed_wakeup(2000);
+                return false;
+            }
+        };
+        if claimed_rows == 0 {
+            return true;
         }
+
+        let cancel_notify = Arc::new(Notify::new());
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+        {
+            let mut rg = self
+                .running_cancel
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            *rg = Some((job_id, cancel_notify.clone(), cancel_flag.clone()));
+        }
+        let cancel_token = WorkerCancelToken {
+            notify: cancel_notify.clone(),
+            cancelled: cancel_flag.clone(),
+            personal_comfyui_url: (*self.personal_comfyui_url).clone(),
+            personal_lock_path: self.personal_lock_path.clone(),
+        };
 
         let prev_active = self.active_jobs_counter.fetch_add(1, Ordering::SeqCst);
         debug_assert_eq!(prev_active, 0, "Single-Mutex GPU Supervisor violated!");
@@ -382,9 +607,19 @@ impl GpuJobQueue {
             }
         };
         let exec_result = tokio::select! {
-            r = execute_worker_step(&self.db_path, &worker_kind, &payload) => r,
+            r = execute_worker_step(&self.db_path, &worker_kind, &payload, &cancel_token) => r,
             _ = sampler => unreachable!(),
         };
+
+        {
+            let mut rg = self
+                .running_cancel
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            *rg = None;
+        }
+        let was_cancelled = cancel_flag.load(Ordering::SeqCst)
+            || matches!(&exec_result, Err(m) if m == CANCELLED_SENTINEL);
 
         peak.observe(&probe_vram_with_app().await);
         let peak_mb = peak.machine_mb();
@@ -404,38 +639,51 @@ impl GpuJobQueue {
 
         self.active_jobs_counter.fetch_sub(1, Ordering::SeqCst);
 
-        if let Ok(output_path) = &exec_result {
-            let mode = payload.get("mode").and_then(Value::as_str).unwrap_or("");
-            let slug = payload.get("project_slug").and_then(Value::as_str).unwrap_or("");
-            for (kind, next_payload) in follow_up_jobs(mode, output_path, slug) {
-                let _ = self.enqueue(EnqueueGpuJobInput {
-                    project_id,
-                    worker_kind: kind,
-                    payload: next_payload,
-                });
+        if !was_cancelled {
+            if let Ok(output_path) = &exec_result {
+                let mode = payload.get("mode").and_then(Value::as_str).unwrap_or("");
+                let slug = payload.get("project_slug").and_then(Value::as_str).unwrap_or("");
+                for (kind, next_payload) in follow_up_jobs(mode, output_path, slug) {
+                    let _ = self.enqueue(EnqueueGpuJobInput {
+                        project_id,
+                        worker_kind: kind,
+                        payload: next_payload,
+                    });
+                }
             }
         }
 
-        if let Ok(conn) = open_akunarch_db_at(&self.db_path) {
+        if let Ok(conn) = open_db_with_retry(&self.db_path) {
             let now = Utc::now().to_rfc3339();
-            match exec_result {
-                Ok(output_path) => {
-                    let _ = conn.execute(
-                        "UPDATE gpu_jobs
-                         SET status = 'completed', progress_pct = 100.0, vram_peak_mb = ?2,
-                             output_path = ?3, error_log = '', updated_at = ?4, payload_json = ?5
-                         WHERE id = ?1",
-                        params![job_id, peak_mb, output_path, now, payload.to_string()],
-                    );
-                }
-                Err(err_msg) => {
-                    let _ = conn.execute(
-                        "UPDATE gpu_jobs
-                         SET status = 'failed', vram_peak_mb = ?2, error_log = ?3, updated_at = ?4,
-                             payload_json = ?5
-                         WHERE id = ?1",
-                        params![job_id, peak_mb, err_msg, now, payload.to_string()],
-                    );
+            if was_cancelled {
+                let _ = conn.execute(
+                    "UPDATE gpu_jobs
+                     SET status = 'cancelled', vram_peak_mb = ?2,
+                         error_log = 'Đã hủy tác vụ và thu hồi toàn bộ tiến trình con.',
+                         updated_at = ?3, payload_json = ?4
+                     WHERE id = ?1",
+                    params![job_id, peak_mb, now, payload.to_string()],
+                );
+            } else {
+                match exec_result {
+                    Ok(output_path) => {
+                        let _ = conn.execute(
+                            "UPDATE gpu_jobs
+                             SET status = 'completed', progress_pct = 100.0, vram_peak_mb = ?2,
+                                 output_path = ?3, error_log = '', updated_at = ?4, payload_json = ?5
+                             WHERE id = ?1",
+                            params![job_id, peak_mb, output_path, now, payload.to_string()],
+                        );
+                    }
+                    Err(err_msg) => {
+                        let _ = conn.execute(
+                            "UPDATE gpu_jobs
+                             SET status = 'failed', vram_peak_mb = ?2, error_log = ?3, updated_at = ?4,
+                                 payload_json = ?5
+                             WHERE id = ?1",
+                            params![job_id, peak_mb, err_msg, now, payload.to_string()],
+                        );
+                    }
                 }
             }
         }
@@ -564,7 +812,11 @@ async fn run_hidden_command(
     args: &[String],
     timeout_secs: u64,
     label: &str,
+    cancel: &WorkerCancelToken,
 ) -> Result<(String, String), String> {
+    if cancel.is_cancelled() {
+        return Err(CANCELLED_SENTINEL.to_string());
+    }
     if !Path::new(bin).is_file() {
         return Err(format!("Không tìm thấy công cụ thực thi '{label}' tại '{bin}'."));
     }
@@ -580,8 +832,9 @@ async fn run_hidden_command(
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     let mut child = cmd.spawn().map_err(|e| format!("Lỗi khởi chạy {label}: {e}"))?;
-    // Gán vào Job Object KILL_ON_JOB_CLOSE + ghi sổ, để app chết ngang không để lại cây mồ côi
+    // Gán vào Job Object toàn app + ScopedJobObject riêng từng lệnh để timeout/cancel/crash đều diệt sạch cả cây cháu
     let _child_guard = crate::child_procs::track(&child);
+    let scoped_job = crate::child_procs::ScopedJobObject::new_and_assign(&child);
     let pid = child.id();
     let mut so = child.stdout.take();
     let mut se = child.stderr.take();
@@ -599,19 +852,44 @@ async fn run_hidden_command(
         }
         b
     });
+    if cancel.is_cancelled() {
+        if let Some(p) = pid {
+            kill_process_tree(p);
+        }
+        drop(scoped_job);
+        let _ = child.kill().await;
+        rd_out.abort();
+        rd_err.abort();
+        return Err(CANCELLED_SENTINEL.to_string());
+    }
     let status = tokio::select! {
         s = child.wait() => s.map_err(|e| format!("Lỗi chờ {label}: {e}"))?,
-        _ = tokio::time::sleep(std::time::Duration::from_secs(timeout_secs)) => {
-            // Giết CẢ CÂY trước (ktx.exe / node con cháu), rồi mới tới tiến trình con trực tiếp
+        _ = cancel.notify.notified() => {
             if let Some(p) = pid {
                 kill_process_tree(p);
             }
+            drop(scoped_job);
+            let _ = child.kill().await;
+            rd_out.abort();
+            rd_err.abort();
+            return Err(CANCELLED_SENTINEL.to_string());
+        }
+        _ = tokio::time::sleep(std::time::Duration::from_secs(timeout_secs)) => {
+            // Giết CẢ CÂY trước (ktx.exe / node / ComfyUI :8188 con cháu), đóng ScopedJobObject, rồi mới tới tiến trình trực tiếp
+            if let Some(p) = pid {
+                kill_process_tree(p);
+            }
+            drop(scoped_job);
             let _ = child.kill().await;
             rd_out.abort();
             rd_err.abort();
             return Err(format!("Quá thời gian {timeout_secs}s khi chạy {label}"));
         }
     };
+    drop(scoped_job);
+    if cancel.is_cancelled() {
+        return Err(CANCELLED_SENTINEL.to_string());
+    }
     let stdout = String::from_utf8_lossy(&rd_out.await.unwrap_or_default()).to_string();
     let stderr = String::from_utf8_lossy(&rd_err.await.unwrap_or_default()).to_string();
     if !status.success() {
@@ -698,10 +976,91 @@ pub fn intro_render_plan(variant: Option<&str>, project_folder: &Path, slug: &st
     }
 }
 
-/// B3: bản runtime `<slug>.glb` dùng texture KTX2 (Blender không đọc được) → Blender dùng bản gốc JPEG
-/// ở `clockwork/_master/<slug>.glb` nếu có.
+/// Kiểm tra nhanh header nhị phân glTF 2.0 (`.glb`) để xác định file có đang dùng `KHR_texture_basisu` / `image/ktx2` hay không.
+/// - `Some(true)`: `.glb` hợp lệ và có dùng texture KTX2 (runtime nén GPU).
+/// - `Some(false)`: `.glb` glTF 2.0 hợp lệ nhưng dùng JPEG/PNG chuẩn (bản xuất mới từ Blender/Hunyuan3D hoặc BYOA).
+/// - `None`: file không tồn tại hoặc không phải định dạng glTF 2.0 nhị phân chuẩn.
+pub fn glb_uses_ktx2_basisu(path: &Path) -> Option<bool> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path).ok()?;
+    let file_len = f.metadata().ok()?.len();
+    if file_len < 20 {
+        return None;
+    }
+    let mut hdr = [0u8; 20];
+    f.read_exact(&mut hdr).ok()?;
+    let magic = u32::from_le_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]);
+    let version = u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]);
+    let chunk0_len = u32::from_le_bytes([hdr[12], hdr[13], hdr[14], hdr[15]]) as u64;
+    let chunk0_type = u32::from_le_bytes([hdr[16], hdr[17], hdr[18], hdr[19]]);
+    if magic != 0x4654_6C67 || version != 2 || chunk0_type != 0x4E4F_534A {
+        return None;
+    }
+    if chunk0_len > 64 * 1024 * 1024 || 20 + chunk0_len > file_len {
+        return None;
+    }
+    let mut json_bytes = vec![0u8; chunk0_len as usize];
+    f.read_exact(&mut json_bytes).ok()?;
+    if let Ok(doc) = serde_json::from_slice::<Value>(&json_bytes) {
+        let has_ext = ["extensionsUsed", "extensionsRequired"].iter().any(|k| {
+            doc.get(*k)
+                .and_then(Value::as_array)
+                .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some("KHR_texture_basisu")))
+        });
+        let has_ktx2_img = doc
+            .get("images")
+            .and_then(Value::as_array)
+            .is_some_and(|imgs| {
+                imgs.iter().any(|im| {
+                    im.get("mimeType")
+                        .and_then(Value::as_str)
+                        .is_some_and(|m| m.eq_ignore_ascii_case("image/ktx2"))
+                })
+            });
+        return Some(has_ext || has_ktx2_img);
+    }
+    let raw = std::str::from_utf8(&json_bytes).ok()?;
+    Some(raw.contains("KHR_texture_basisu") || raw.contains("image/ktx2"))
+}
+
+/// Lưu trữ an toàn bản `_master/<name>` cũ sang `_master/history/<stem>.<ts>.glb`
+/// khi tác giả/agent vừa xuất hoặc nhập một bản `.glb` JPEG/PNG mới đè lên `clockwork/<name>`.
+pub fn archive_stale_master_glb(glb_path: &Path) -> Option<PathBuf> {
+    let dir = glb_path.parent()?;
+    if dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.eq_ignore_ascii_case("_master"))
+    {
+        return None;
+    }
+    if glb_uses_ktx2_basisu(glb_path) != Some(false) {
+        return None;
+    }
+    let fname = glb_path.file_name()?;
+    let master = dir.join("_master").join(fname);
+    if !master.is_file() {
+        return None;
+    }
+    let history_dir = dir.join("_master").join("history");
+    std::fs::create_dir_all(&history_dir).ok()?;
+    let stem = glb_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("model");
+    let ts = Utc::now().format("%Y%m%d_%H%M%S_%3f");
+    let archived = history_dir.join(format!("{stem}.{ts}.glb"));
+    std::fs::rename(&master, &archived).ok()?;
+    Some(archived)
+}
+
+/// B3 + BUG-01: chỉ chuyển hướng sang `clockwork/_master/<slug>.glb` khi file hiện tại thực sự dùng KTX2
+/// (hoặc stub kiểm thử không có header glTF), tránh lấy nhầm `_master` cũ đã lỗi thời sau khi lắp ráp lại `.glb` JPEG mới.
 pub fn blender_source_glb(glb_path: &str) -> String {
     let p = Path::new(glb_path);
+    if glb_uses_ktx2_basisu(p) == Some(false) {
+        return glb_path.to_string();
+    }
     if let (Some(dir), Some(name)) = (p.parent(), p.file_name()) {
         let master = dir.join("_master").join(name);
         if master.is_file() {
@@ -805,14 +1164,26 @@ async fn execute_worker_step(
     db_path: &Path,
     worker_kind: &str,
     payload: &Value,
+    cancel: &WorkerCancelToken,
 ) -> Result<String, String> {
+    if cancel.is_cancelled() {
+        return Err(CANCELLED_SENTINEL.to_string());
+    }
     let mode = payload
         .get("mode")
         .and_then(Value::as_str)
         .unwrap_or("probe");
 
     if let Some(sim_ms) = payload.get("simulate_ms").and_then(Value::as_u64) {
-        tokio::time::sleep(std::time::Duration::from_millis(sim_ms.min(5000))).await;
+        tokio::select! {
+            _ = cancel.notify.notified() => {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
+            _ = tokio::time::sleep(std::time::Duration::from_millis(sim_ms.min(5000))) => {}
+        }
+        if cancel.is_cancelled() {
+            return Err(CANCELLED_SENTINEL.to_string());
+        }
     }
 
     match mode {
@@ -845,7 +1216,7 @@ async fn execute_worker_step(
                 ));
             }
             let (stdout, _) =
-                run_hidden_command(bin, &["--version".to_string()], 10, worker_kind).await?;
+                run_hidden_command(bin, &["--version".to_string()], 10, worker_kind, cancel).await?;
             let first_line = stdout.lines().next().unwrap_or("ok").trim().to_string();
             Ok(first_line)
         }
@@ -924,7 +1295,8 @@ async fn execute_worker_step(
                 "--steps".to_string(),
                 steps,
             ];
-            run_hidden_command(py_bin, &args, 900, "Hunyuan3D-2 Sculpt").await?;
+            run_hidden_command(py_bin, &args, 900, "Hunyuan3D-2 Sculpt", cancel).await?;
+            let _ = archive_stale_master_glb(Path::new(&out_glb_path));
 
             if !project_slug.is_empty() {
                 let auto_assemble = payload
@@ -932,6 +1304,7 @@ async fn execute_worker_step(
                     .and_then(Value::as_bool)
                     .unwrap_or(false);
                 if auto_assemble {
+                    wait_if_personal_comfyui_busy(cancel).await?;
                     let blender_bin = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe";
                     let asm_script = r"E:\Akunarch\bin\scripts\assemble_clockwork_glb.py";
                     let final_glb = Path::new(&out_glb_path)
@@ -954,10 +1327,11 @@ async fn execute_worker_step(
                         "--out".to_string(),
                         final_glb.clone(),
                     ];
-                    if run_hidden_command(blender_bin, &asm_args, 900, "Blender Auto-Assemble")
+                    if run_hidden_command(blender_bin, &asm_args, 900, "Blender Auto-Assemble", cancel)
                         .await
                         .is_ok()
                     {
+                        let _ = archive_stale_master_glb(Path::new(&final_glb));
                         let db_clone = db_path.to_path_buf();
                         let slug_owned = project_slug.to_string();
                         let out_buf = PathBuf::from(&final_glb);
@@ -994,7 +1368,7 @@ async fn execute_worker_step(
             {
                 args.push(filter.to_string());
             }
-            run_hidden_command(py_bin, &args, 1800, "Hunyuan3D-2 sculpt_hero_parts_gpu.py").await?;
+            run_hidden_command(py_bin, &args, 1800, "Hunyuan3D-2 sculpt_hero_parts_gpu.py", cancel).await?;
             Ok(r"E:\Tools-3D\ai_meshes".to_string())
         }
         "assemble_glb" => {
@@ -1078,7 +1452,8 @@ async fn execute_worker_step(
                 args.push(concept_path);
             }
 
-            run_hidden_command(blender_bin, &args, 900, "Blender 5.2 Cycles OptiX Assemble").await?;
+            run_hidden_command(blender_bin, &args, 900, "Blender 5.2 Cycles OptiX Assemble", cancel).await?;
+            let _ = archive_stale_master_glb(Path::new(&out_glb));
 
             let db_clone = db_path.to_path_buf();
             let slug_owned = project_slug.to_string();
@@ -1132,7 +1507,8 @@ async fn execute_worker_step(
                 "--out".to_string(),
                 out_glb.to_string_lossy().to_string(),
             ];
-            run_hidden_command(blender_bin, &args, 1200, "Blender 5.2 Clockwork Mechanism").await?;
+            run_hidden_command(blender_bin, &args, 1200, "Blender 5.2 Clockwork Mechanism", cancel).await?;
+            let _ = archive_stale_master_glb(&out_glb);
             let db_clone = db_path.to_path_buf();
             let slug_owned = proj.slug.clone();
             let out_buf = out_glb.clone();
@@ -1154,7 +1530,7 @@ async fn execute_worker_step(
             }
             let args = comfy_workflow_args(payload, &default_out)?;
             let timeout = payload.get("timeout_sec").and_then(Value::as_u64).unwrap_or(1800) + 300;
-            let (stdout, _) = run_hidden_command(COMFY_PYTHON, &args, timeout, "ComfyUI workflow").await?;
+            let (stdout, _) = run_hidden_command(COMFY_PYTHON, &args, timeout, "ComfyUI workflow", cancel).await?;
             stdout
                 .lines()
                 .rev()
@@ -1221,16 +1597,18 @@ async fn execute_worker_step(
                 .and_then(Value::as_u64)
                 .unwrap_or(36)
                 .to_string();
-            let width = payload
+            let raw_w = payload
                 .get("width")
                 .and_then(Value::as_u64)
                 .unwrap_or(1280)
-                .to_string();
-            let height = payload
+                .max(320);
+            let raw_h = payload
                 .get("height")
                 .and_then(Value::as_u64)
                 .unwrap_or(720)
-                .to_string();
+                .max(180);
+            let width = (raw_w - (raw_w % 2)).to_string();
+            let height = (raw_h - (raw_h % 2)).to_string();
 
             let mut args = vec![
                 "--background".to_string(),
@@ -1255,7 +1633,7 @@ async fn execute_worker_step(
                 args.push(bgm_path.clone());
             }
             let timeout = if is_mechanism { 3600 } else { 900 };
-            run_hidden_command(blender_bin, &args, timeout, "Blender + FFmpeg Intro Render").await?;
+            run_hidden_command(blender_bin, &args, timeout, "Blender + FFmpeg Intro Render", cancel).await?;
 
             if !project_slug.is_empty() {
                 let db_clone = db_path.to_path_buf();
@@ -1281,7 +1659,7 @@ async fn execute_worker_step(
                 glb_path.clone(),
             ];
             // UASTC mức 4 với ~50 texture mất ~40 phút ở 2 job × 2 luồng (giới hạn nhiệt CPU) → hạn 90 phút
-            run_hidden_command(POWERSHELL_EXE, &args, 5400, "KTX2 optimize_glb_runtime").await?;
+            run_hidden_command(POWERSHELL_EXE, &args, 5400, "KTX2 optimize_glb_runtime", cancel).await?;
             Ok(glb_path)
         }
         "render_preview_card" => {
@@ -1307,7 +1685,7 @@ async fn execute_worker_step(
                 "--out".to_string(),
                 out_png.to_string_lossy().to_string(),
             ];
-            run_hidden_command(blender_bin, &args, 600, "Blender 5.2 Preview Card 1080p").await?;
+            run_hidden_command(blender_bin, &args, 600, "Blender 5.2 Preview Card 1080p", cancel).await?;
             if !out_png.is_file() {
                 return Err(format!("Blender không xuất được ảnh xem trước {}", out_png.display()));
             }
@@ -1316,11 +1694,10 @@ async fn execute_worker_step(
                 let png = out_png.to_string_lossy().to_string();
                 tokio::task::spawn_blocking(move || -> Result<(), String> {
                     let conn = open_akunarch_db_at(&db_clone)?;
-                    let proj = crate::projects::get_project_by_slug(&conn, &project_slug)?
-                        .ok_or_else(|| format!("Không tìm thấy dự án '{project_slug}'."))?;
-                    let mut manifest = proj.manifest;
-                    manifest.clockwork.preview_render_path = Some(png);
-                    crate::projects::update_project_manifest(&conn, Some(&project_slug), manifest)?;
+                    crate::projects::mutate_project_manifest(&conn, &project_slug, |manifest| {
+                        manifest.clockwork.preview_render_path = Some(png);
+                        Ok(())
+                    })?;
                     Ok(())
                 })
                 .await
@@ -1384,7 +1761,7 @@ async fn execute_worker_step(
                 "--size".to_string(),
                 size,
             ];
-            run_hidden_command(bin, &args, 180, "materialcraft-cli export").await?;
+            run_hidden_command(bin, &args, 180, "materialcraft-cli export", cancel).await?;
             Ok(out_dir_str)
         }
         "image_to_splat" => {
@@ -1481,7 +1858,7 @@ async fn execute_worker_step(
                 args.push(depth_png);
             }
 
-            run_hidden_command(py_bin, &args, 300, "GPU Image-to-Gaussian-Splat (.ply)").await?;
+            run_hidden_command(py_bin, &args, 300, "GPU Image-to-Gaussian-Splat (.ply)", cancel).await?;
 
             if !project_slug.is_empty() {
                 let db_clone = db_path.to_path_buf();
@@ -1489,16 +1866,14 @@ async fn execute_worker_step(
                 let ply_owned = out_ply.clone();
                 let _ = tokio::task::spawn_blocking(move || {
                     if let Ok(conn) = open_akunarch_db_at(&db_clone) {
-                        if let Ok(Some(mut proj)) =
-                            crate::projects::get_project_by_slug(&conn, &slug_owned)
-                        {
-                            proj.manifest.chunks.splat_path = Some(ply_owned);
-                            let _ = crate::projects::update_project_manifest(
-                                &conn,
-                                Some(&slug_owned),
-                                proj.manifest,
-                            );
-                        }
+                        let _ = crate::projects::mutate_project_manifest(
+                            &conn,
+                            &slug_owned,
+                            |manifest| {
+                                manifest.chunks.splat_path = Some(ply_owned);
+                                Ok(())
+                            },
+                        );
                     }
                 })
                 .await;
@@ -1598,6 +1973,7 @@ async fn execute_worker_step(
                     &args,
                     900,
                     "VieNeu-TTS + OmniVoice Batch Synthesis",
+                    cancel,
                 )
                 .await;
                 let _ = std::fs::remove_file(&tmp_batch);
@@ -1699,7 +2075,7 @@ async fn execute_worker_step(
                     args.push(ref_audio.to_string());
                 }
 
-                run_hidden_command(py_bin, &args, 300, "Local TTS Single Line").await?;
+                run_hidden_command(py_bin, &args, 300, "Local TTS Single Line", cancel).await?;
 
                 if !project_slug.is_empty() {
                     let db_save = db_path.to_path_buf();
@@ -1771,7 +2147,7 @@ async fn execute_worker_step(
                 out_png_str.clone(),
                 "--json".to_string(),
             ];
-            run_hidden_command(bin, &args, 120, "effectcraft-cli render-frame").await?;
+            run_hidden_command(bin, &args, 120, "effectcraft-cli render-frame", cancel).await?;
 
             if !project_slug.is_empty() {
                 let db_save = db_path.to_path_buf();
@@ -1779,16 +2155,14 @@ async fn execute_worker_step(
                 let out_owned = out_png_str.clone();
                 let _ = tokio::task::spawn_blocking(move || {
                     if let Ok(conn) = open_akunarch_db_at(&db_save) {
-                        if let Ok(Some(mut proj)) =
-                            crate::projects::get_project_by_slug(&conn, &slug_save)
-                        {
-                            proj.manifest.cinema.vfx_overlay_path = Some(out_owned);
-                            let _ = crate::projects::update_project_manifest(
-                                &conn,
-                                Some(&slug_save),
-                                proj.manifest,
-                            );
-                        }
+                        let _ = crate::projects::mutate_project_manifest(
+                            &conn,
+                            &slug_save,
+                            |manifest| {
+                                manifest.cinema.vfx_overlay_path = Some(out_owned);
+                                Ok(())
+                            },
+                        );
                     }
                 })
                 .await;
@@ -1906,7 +2280,7 @@ async fn execute_worker_step(
             }
 
             let (stdout, _) =
-                run_hidden_command(bin, &args, 180, "akunarch-audio-cli -14 LUFS Master").await?;
+                run_hidden_command(bin, &args, 180, "akunarch-audio-cli -14 LUFS Master", cancel).await?;
             let parsed_json: Value =
                 serde_json::from_str(stdout.trim()).unwrap_or_else(|_| json!({}));
             let lufs = parsed_json
@@ -1924,18 +2298,16 @@ async fn execute_worker_step(
                 let out_owned = out_wav.clone();
                 let _ = tokio::task::spawn_blocking(move || {
                     if let Ok(conn) = open_akunarch_db_at(&db_save) {
-                        if let Ok(Some(mut proj)) =
-                            crate::projects::get_project_by_slug(&conn, &slug_save)
-                        {
-                            proj.manifest.cinema.mastered_audio_path = Some(out_owned);
-                            proj.manifest.cinema.mastered_lufs = Some(lufs as f32);
-                            proj.manifest.cinema.mastered_true_peak_dbtp = Some(dbtp as f32);
-                            let _ = crate::projects::update_project_manifest(
-                                &conn,
-                                Some(&slug_save),
-                                proj.manifest,
-                            );
-                        }
+                        let _ = crate::projects::mutate_project_manifest(
+                            &conn,
+                            &slug_save,
+                            |manifest| {
+                                manifest.cinema.mastered_audio_path = Some(out_owned);
+                                manifest.cinema.mastered_lufs = Some(lufs as f32);
+                                manifest.cinema.mastered_true_peak_dbtp = Some(dbtp as f32);
+                                Ok(())
+                            },
+                        );
                     }
                 })
                 .await;
@@ -1982,8 +2354,10 @@ async fn execute_worker_step(
                 .and_then(Value::as_u64)
                 .unwrap_or(proj.manifest.cinema.fps as u64)
                 .clamp(12, 60);
-            let width = payload.get("width").and_then(Value::as_u64).unwrap_or(1280);
-            let height = payload.get("height").and_then(Value::as_u64).unwrap_or(720);
+            let raw_w = payload.get("width").and_then(Value::as_u64).unwrap_or(1280).max(320);
+            let raw_h = payload.get("height").and_then(Value::as_u64).unwrap_or(720).max(180);
+            let width = raw_w - (raw_w % 2);
+            let height = raw_h - (raw_h % 2);
             let mood = payload
                 .get("mood")
                 .and_then(Value::as_str)
@@ -2063,17 +2437,68 @@ async fn execute_worker_step(
                 &b_args,
                 900,
                 "Cinema Step 1: Blender Cycles OptiX Beauty+Depth",
+                cancel,
             )
             .await?;
 
-            // Step 2: Optional ComfyUI pass + mandatory POST /free VRAM release
+            wait_if_personal_comfyui_busy(cancel).await?;
+
+            // Step 2: Optional ComfyUI pass (chỉ chạy khi có workflow .api.json hợp lệ đã cấu hình) + mandatory POST /free VRAM release
             if proj.manifest.cinema.comfyui_enabled
                 || payload
                     .get("comfyui_enabled")
                     .and_then(Value::as_bool)
                     .unwrap_or(false)
             {
+                let wf_opt = payload
+                    .get("comfyui_workflow")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| {
+                        proj.manifest
+                            .cinema
+                            .comfyui_workflow_path
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                    });
+                let Some(wf_path) = wf_opt.filter(|p| Path::new(p).is_file()) else {
+                    let _ = release_comfyui_vram_inner("http://127.0.0.1:8188").await;
+                    let _ = std::fs::remove_file(&raw_mp4);
+                    return Err(
+                        "Đã bật tùy chọn ComfyUI trong Điện ảnh nhưng chưa cấu hình cinema.comfyui_workflow_path trỏ tới tệp .api.json hợp lệ trên ổ đĩa. Hãy gắn file workflow đã kiểm thử hoặc tắt tùy chọn ComfyUI."
+                            .to_string(),
+                    );
+                };
+                let mut wf_payload = json!({
+                    "workflow": wf_path,
+                    "out_dir": cinema_dir.to_string_lossy().to_string(),
+                    "prefix": format!("{}_comfy", proj.slug),
+                });
+                if depth_png.is_file() {
+                    wf_payload["image"] = Value::String(depth_png.to_string_lossy().to_string());
+                }
+                if let Some(node_id) = payload.get("comfyui_image_node").and_then(Value::as_str) {
+                    wf_payload["image_node"] = Value::String(node_id.to_string());
+                }
+                if let Some(sets) = payload.get("comfyui_set").and_then(Value::as_array) {
+                    wf_payload["set"] = Value::Array(sets.clone());
+                }
+                let c_args = comfy_workflow_args(&wf_payload, &cinema_dir)?;
+                let comfy_res = run_hidden_command(
+                    COMFY_PYTHON,
+                    &c_args,
+                    1800,
+                    "Cinema Step 2: ComfyUI Workflow",
+                    cancel,
+                )
+                .await;
                 let _ = release_comfyui_vram_inner("http://127.0.0.1:8188").await;
+                if let Err(e) = comfy_res {
+                    let _ = std::fs::remove_file(&raw_mp4);
+                    return Err(e);
+                }
             }
 
             // Step 3: effectcraft-cli transparent VFX / Rune overlay
@@ -2096,7 +2521,7 @@ async fn execute_worker_step(
                     "--json".to_string(),
                 ];
                 let _ =
-                    run_hidden_command(effect_bin, &e_args, 120, "Cinema Step 3: effectcraft-cli")
+                    run_hidden_command(effect_bin, &e_args, 120, "Cinema Step 3: effectcraft-cli", cancel)
                         .await;
             }
 
@@ -2161,6 +2586,7 @@ async fn execute_worker_step(
                 &a_args,
                 180,
                 "Cinema Step 4: ToneForge -14 LUFS Master",
+                cancel,
             )
             .await?;
             let audio_meta: Value =
@@ -2237,7 +2663,7 @@ async fn execute_worker_step(
                     final_mp4_str.clone(),
                 ]
             };
-            run_hidden_command(ffmpeg_bin, &mux_args, 300, "Cinema Step 5: FFmpeg H.264+AAC Mux")
+            run_hidden_command(ffmpeg_bin, &mux_args, 300, "Cinema Step 5: FFmpeg H.264+AAC Mux", cancel)
                 .await?;
             let _ = std::fs::remove_file(&raw_mp4);
 
@@ -2247,6 +2673,7 @@ async fn execute_worker_step(
                     &["probe".to_string(), final_mp4_str.clone()],
                     30,
                     "filmcraft-cli probe",
+                    cancel,
                 )
                 .await;
             }
@@ -2260,30 +2687,24 @@ async fn execute_worker_step(
 
             let _ = tokio::task::spawn_blocking(move || {
                 if let Ok(conn) = open_akunarch_db_at(&db_save) {
-                    if let Ok(Some(mut p)) =
-                        crate::projects::get_project_by_slug(&conn, &slug_save)
-                    {
-                        p.manifest.cinema.video_path = Some(mp4_save);
+                    let _ = crate::projects::mutate_project_manifest(&conn, &slug_save, |manifest| {
+                        manifest.cinema.video_path = Some(mp4_save);
                         if Path::new(&thumb_save).is_file() {
-                            p.manifest.cinema.thumbnail_path = Some(thumb_save.clone());
-                            if p.manifest.local_image_path.is_none() {
-                                p.manifest.local_image_path = Some(thumb_save);
+                            manifest.cinema.thumbnail_path = Some(thumb_save.clone());
+                            if manifest.local_image_path.is_none() {
+                                manifest.local_image_path = Some(thumb_save);
                             }
                         }
                         if let Some(vp) = vfx_save {
-                            p.manifest.cinema.vfx_overlay_path = Some(vp);
+                            manifest.cinema.vfx_overlay_path = Some(vp);
                         }
-                        p.manifest.cinema.mastered_audio_path = Some(wav_save);
-                        p.manifest.cinema.mastered_lufs = Some(mastered_lufs as f32);
-                        p.manifest.cinema.mastered_true_peak_dbtp = Some(mastered_dbtp as f32);
-                        p.manifest.cinema.duration_sec = duration_sec;
-                        p.manifest.cinema.fps = fps as u32;
-                        let _ = crate::projects::update_project_manifest(
-                            &conn,
-                            Some(&slug_save),
-                            p.manifest,
-                        );
-                    }
+                        manifest.cinema.mastered_audio_path = Some(wav_save);
+                        manifest.cinema.mastered_lufs = Some(mastered_lufs as f32);
+                        manifest.cinema.mastered_true_peak_dbtp = Some(mastered_dbtp as f32);
+                        manifest.cinema.duration_sec = duration_sec;
+                        manifest.cinema.fps = fps as u32;
+                        Ok(())
+                    });
                 }
             })
             .await;
@@ -2509,23 +2930,31 @@ pub async fn release_comfyui_vram(comfyui_base_url: Option<&str>) -> VramRelease
     release_comfyui_vram_inner(url).await
 }
 
+fn http_probe_client() -> &'static reqwest::Client {
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(std::time::Duration::from_millis(1800))
+            .build()
+            .unwrap_or_default()
+    })
+}
+
 async fn comfyui_alive(base_url: &str) -> bool {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_millis(1500))
-        .build()
-        .unwrap_or_default();
     let endpoint = format!("{}/system_stats", base_url.trim_end_matches('/'));
-    matches!(client.get(&endpoint).send().await, Ok(r) if r.status().is_success())
+    matches!(
+        http_probe_client()
+            .get(&endpoint)
+            .timeout(std::time::Duration::from_millis(1500))
+            .send()
+            .await,
+        Ok(r) if r.status().is_success()
+    )
 }
 
 async fn release_comfyui_vram_inner(base_url: &str) -> VramReleaseResult {
     let endpoint = format!("{}/free", base_url.trim_end_matches('/'));
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_millis(1800))
-        .build()
-        .unwrap_or_default();
-
-    let resp = client
+    let resp = http_probe_client()
         .post(&endpoint)
         .json(&json!({
             "unload_models": true,
@@ -2699,7 +3128,15 @@ mod tests {
             "Start-Process -NoNewWindow -FilePath ping.exe -ArgumentList '-n 40 {marker}'; Start-Sleep -Seconds 40"
         );
         let args = vec!["-NoProfile".to_string(), "-Command".to_string(), script];
-        let err = run_hidden_command(POWERSHELL_EXE, &args, 3, "test cây tiến trình").await.unwrap_err();
+        let err = run_hidden_command(
+            POWERSHELL_EXE,
+            &args,
+            3,
+            "test cây tiến trình",
+            &WorkerCancelToken::default(),
+        )
+        .await
+        .unwrap_err();
         assert!(err.contains("Quá thời gian"), "{err}");
         tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
         let probe = std::process::Command::new(POWERSHELL_EXE)
@@ -2809,6 +3246,9 @@ mod tests {
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            personal_lock_path: None,
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Arc::new(std::sync::Mutex::new(None)),
         };
 
         // Enqueue 3 jobs back-to-back
@@ -2872,6 +3312,9 @@ Connection: close
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new(format!("http://127.0.0.1:{port}")),
+            personal_lock_path: None,
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Arc::new(std::sync::Mutex::new(None)),
         };
         let job = queue
             .enqueue(EnqueueGpuJobInput {
@@ -2893,5 +3336,228 @@ Connection: close
         assert_eq!(done.error_log, "");
 
         let _ = std::fs::remove_file(&tmp_db);
+    }
+
+    fn make_minimal_glb(doc: &Value) -> Vec<u8> {
+        let mut json_bytes = serde_json::to_vec(doc).unwrap();
+        while json_bytes.len() % 4 != 0 {
+            json_bytes.push(b' ');
+        }
+        let total_len = (20 + json_bytes.len()) as u32;
+        let mut out = Vec::with_capacity(total_len as usize);
+        out.extend_from_slice(&0x4654_6C67u32.to_le_bytes()); // glTF
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&total_len.to_le_bytes());
+        out.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+        out.extend_from_slice(&0x4E4F_534Au32.to_le_bytes()); // JSON
+        out.extend_from_slice(&json_bytes);
+        out
+    }
+
+    #[test]
+    fn bug01_blender_source_glb_respects_non_ktx2_glb_and_archives_stale_master() {
+        let dir = std::env::temp_dir().join(format!(
+            "akunarch_bug01_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(101)
+        ));
+        let cw = dir.join("clockwork");
+        let master_dir = cw.join("_master");
+        std::fs::create_dir_all(&master_dir).unwrap();
+
+        let runtime_glb = cw.join("demo.glb");
+        let stale_master = master_dir.join("demo.glb");
+        std::fs::write(&stale_master, make_minimal_glb(&json!({ "asset": { "version": "2.0" }, "extras": { "old": true } }))).unwrap();
+        std::fs::write(&runtime_glb, make_minimal_glb(&json!({ "asset": { "version": "2.0" } }))).unwrap();
+
+        assert_eq!(glb_uses_ktx2_basisu(&runtime_glb), Some(false));
+        assert_eq!(
+            blender_source_glb(&runtime_glb.to_string_lossy()),
+            runtime_glb.to_string_lossy().to_string(),
+            "fresh non-KTX2 runtime .glb must NOT divert to stale _master"
+        );
+
+        let archived = archive_stale_master_glb(&runtime_glb).expect("archive stale _master");
+        assert!(!stale_master.exists(), "stale _master must be moved aside");
+        assert!(archived.is_file(), "archived history copy must exist");
+
+        let ktx_glb = cw.join("ktx_demo.glb");
+        let ktx_master = master_dir.join("ktx_demo.glb");
+        std::fs::write(&ktx_master, make_minimal_glb(&json!({ "asset": { "version": "2.0" } }))).unwrap();
+        std::fs::write(
+            &ktx_glb,
+            make_minimal_glb(&json!({
+                "asset": { "version": "2.0" },
+                "extensionsUsed": ["KHR_texture_basisu"]
+            })),
+        )
+        .unwrap();
+        assert_eq!(glb_uses_ktx2_basisu(&ktx_glb), Some(true));
+        assert_eq!(
+            blender_source_glb(&ktx_glb.to_string_lossy()),
+            ktx_master.to_string_lossy().to_string(),
+            "KTX2 runtime .glb must still use _master for Blender renders"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn bug04_bug06_bug15_bug23_slug_lookup_get_job_lock_hold_and_cancelled_skip() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "akunarch_bug04_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(104)
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let tmp_db = tmp_dir.join("akunarch.db");
+        let proj_root = tmp_dir.join("projects");
+        let lock_file = tmp_dir.join("personal_comfyui_8189.lock");
+
+        let proj_id = {
+            let conn = open_akunarch_db_at(&tmp_db).unwrap();
+            crate::projects::create_project_in_root(
+                &conn,
+                &proj_root,
+                crate::projects::CreateProjectInput {
+                    slug: "eryndor-clocktower-concept".into(),
+                    title: "Tháp Eryndor".into(),
+                    title_en: "Eryndor Clocktower".into(),
+                    kind: "clockwork".into(),
+                    planet: "akunalia".into(),
+                    region_slug: "eryndor".into(),
+                    era: "".into(),
+                    era_year: None,
+                    lat: None,
+                    lng: None,
+                    biome: "temperate".into(),
+                    chunk_x: 0,
+                    chunk_z: 0,
+                    cowriter_entity_id: None,
+                    cowriter_key: "".into(),
+                    unlock_chapter: Some(1),
+                    description_vi: "".into(),
+                    description_en: "".into(),
+                    local_image_path: None,
+                    concept_paths: vec![],
+                    bgm_audio_path: None,
+                    glb_path: None,
+                },
+            )
+            .unwrap()
+            .id
+        };
+
+        let queue = GpuJobQueue {
+            db_path: tmp_db.clone(),
+            gpu_mutex: Arc::new(Mutex::new(None)),
+            wakeup: Arc::new(Notify::new()),
+            active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            personal_lock_path: Some(lock_file.clone()),
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+        };
+
+        let j1 = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "blender".into(),
+                payload: json!({ "mode": "probe", "project_slug": "eryndor-clocktower-concept" }),
+            })
+            .unwrap();
+        assert_eq!(j1.project_id, Some(proj_id), "BUG-15: project_slug must resolve project_id");
+        assert_eq!(queue.get_job(j1.id).unwrap().id, j1.id, "BUG-23: get_job fetches exact id");
+
+        let j2 = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "blender".into(),
+                payload: json!({ "mode": "probe" }),
+            })
+            .unwrap();
+        let cancelled = queue.cancel_job(j2.id).unwrap();
+        assert_eq!(cancelled.status, "cancelled");
+
+        // BUG-06: personal lock file with live PID + matching exe holds the queue before launching
+        let me_exe = crate::child_procs::process_identity(std::process::id())
+            .map(|i| i.exe)
+            .unwrap_or_default();
+        std::fs::write(
+            &lock_file,
+            json!({ "pid": std::process::id(), "exe": me_exe }).to_string(),
+        )
+        .unwrap();
+        assert!(!queue.try_process_next_queued_job().await);
+        std::fs::remove_file(&lock_file).unwrap();
+
+        assert!(queue.try_process_next_queued_job().await);
+        assert!(!queue.try_process_next_queued_job().await);
+        assert_eq!(queue.get_job(j1.id).unwrap().status, "completed");
+        assert_eq!(queue.get_job(j2.id).unwrap().status, "cancelled");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn bug05_cancel_running_command_kills_grandchild_process_tree() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "akunarch_bug05_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(105)
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let pid_file = tmp_dir.join("grandchild.pid");
+
+        let notify = Arc::new(Notify::new());
+        let flag = Arc::new(AtomicBool::new(false));
+        let token = WorkerCancelToken {
+            notify: notify.clone(),
+            cancelled: flag.clone(),
+            personal_comfyui_url: "http://127.0.0.1:9".to_string(),
+            personal_lock_path: None,
+        };
+
+        let ps_script = format!(
+            "$p = Start-Process -FilePath 'C:\\Windows\\System32\\PING.EXE' -ArgumentList '-n','60','127.0.0.68' -WindowStyle Hidden -PassThru; Set-Content -LiteralPath '{}' -Value $p.Id; Start-Sleep -Seconds 30",
+            pid_file.to_string_lossy().replace('\'', "''")
+        );
+        let args = vec![
+            "-NoProfile".to_string(),
+            "-Command".to_string(),
+            ps_script,
+        ];
+
+        let runner = tokio::spawn(async move {
+            run_hidden_command(POWERSHELL_EXE, &args, 60, "test_cancel_tree", &token).await
+        });
+
+        let mut grandchild_pid: Option<u32> = None;
+        for _ in 0..40 {
+            if let Ok(raw) = std::fs::read_to_string(&pid_file) {
+                if let Ok(pid) = raw.trim().parse::<u32>() {
+                    grandchild_pid = Some(pid);
+                    break;
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        let gpid = grandchild_pid.expect("powershell must spawn grandchild ping.exe");
+        assert!(
+            crate::child_procs::process_identity(gpid).is_some(),
+            "grandchild ping.exe must be alive before cancel"
+        );
+
+        flag.store(true, Ordering::SeqCst);
+        notify.notify_waiters();
+
+        let res = runner.await.unwrap();
+        assert_eq!(res.unwrap_err(), CANCELLED_SENTINEL);
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert!(
+            crate::child_procs::process_identity(gpid).is_none(),
+            "BUG-05: cancelling running worker must kill entire descendant process tree"
+        );
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

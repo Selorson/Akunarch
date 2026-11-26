@@ -269,14 +269,19 @@
 				},
 				() => teardown?.()
 			);
-			if (disposed) {
+			let earlyEvicted = false;
+			teardown = () => {
+				earlyEvicted = true;
 				lease.release();
+			};
+			if (disposed) {
+				teardown();
 				return;
 			}
 			const renderer = lease.renderer;
 			const ktx2Loader = await getSharedKtx2Loader(renderer);
-			if (disposed) {
-				lease.release();
+			if (disposed || earlyEvicted || !lease.active) {
+				teardown();
 				return;
 			}
 
@@ -350,20 +355,6 @@
 			const loader = new GLTFLoader();
 			loader.setDRACOLoader(draco);
 			loader.setKTX2Loader(ktx2Loader);
-			loader.load(
-				mediaUrl(glbPath),
-				(gltf) => {
-					if (disposed) {
-						// Về muộn sau khi đã thoát rig3d → dọn ngay, không gắn vào cảnh
-						disposeObject3DDeep(gltf.scene);
-						return;
-					}
-					scene.add(gltf.scene);
-					requestRender();
-				},
-				undefined,
-				() => {}
-			);
 
 			const ro = new ResizeObserver(() => {
 				if (disposed || !lease.active) return;
@@ -376,6 +367,38 @@
 				requestRender();
 			});
 			ro.observe(host);
+
+			let tornDown = false;
+			teardown = () => {
+				if (tornDown) return;
+				tornDown = true;
+				rigCtrl = null;
+				loop.dispose();
+				ro.disconnect();
+				controls.removeEventListener('change', requestRender);
+				controls.dispose();
+				disposeObject3DDeep(scene);
+				disposeComposer(composer);
+				msaaTarget.dispose();
+				idleTarget.dispose();
+				draco.dispose();
+				lease.release();
+			};
+
+			loader.load(
+				mediaUrl(glbPath),
+				(gltf) => {
+					if (disposed || tornDown || !lease.active) {
+						// Về muộn sau khi đã thoát rig3d hoặc bị thu hồi lease → dọn ngay, không gắn vào cảnh
+						disposeObject3DDeep(gltf.scene);
+						return;
+					}
+					scene.add(gltf.scene);
+					requestRender();
+				},
+				undefined,
+				() => {}
+			);
 
 			rigCtrl = {
 				syncRigFromCamera: () => {
@@ -397,55 +420,41 @@
 					const prevAspect = camera.aspect;
 					const prevW = Math.max(320, host.clientWidth);
 					const prevH = Math.max(200, host.clientHeight);
-					renderer.setPixelRatio(1);
-					renderer.setSize(w, h, false);
-					composer.setPixelRatio(1);
-					composer.setSize(w, h);
-					camera.aspect = w / h;
-					camera.fov = episode?.camera_rig.fov_deg ?? 36;
-					camera.updateProjectionMatrix();
-					renderer.toneMappingExposure = episode?.camera_rig.exposure ?? 1.08;
-				applyBackground(renderer.toneMappingExposure);
-
-					// render rồi toDataURL ngay trong cùng tác vụ → không cần preserveDrawingBuffer
-					composer.render();
-					const beauty = renderer.domElement.toDataURL('image/png');
-
 					const prevMat = scene.overrideMaterial;
-					const depthMat = new THREE.MeshDepthMaterial();
-					scene.overrideMaterial = depthMat;
-					renderer.setRenderTarget(null);
-					renderer.render(scene, camera);
-					const depth = renderer.domElement.toDataURL('image/png');
-					scene.overrideMaterial = prevMat;
-					depthMat.dispose();
+					let depthMat: InstanceType<typeof THREE.MeshDepthMaterial> | null = null;
+					try {
+						renderer.setPixelRatio(1);
+						renderer.setSize(w, h, false);
+						composer.setPixelRatio(1);
+						composer.setSize(w, h);
+						camera.aspect = w / h;
+						camera.fov = episode?.camera_rig.fov_deg ?? 36;
+						camera.updateProjectionMatrix();
+						renderer.toneMappingExposure = episode?.camera_rig.exposure ?? 1.08;
+						applyBackground(renderer.toneMappingExposure);
 
-					renderer.setPixelRatio(dpr());
-					renderer.setSize(prevW, prevH, false);
-					composer.setPixelRatio(dpr());
-					composer.setSize(prevW, prevH);
-					camera.aspect = prevAspect;
-					camera.updateProjectionMatrix();
-					requestRender();
-					return { beauty, depth };
+						// render rồi toDataURL ngay trong cùng tác vụ → không cần preserveDrawingBuffer
+						composer.render();
+						const beauty = renderer.domElement.toDataURL('image/png');
+
+						depthMat = new THREE.MeshDepthMaterial();
+						scene.overrideMaterial = depthMat;
+						renderer.setRenderTarget(null);
+						renderer.render(scene, camera);
+						const depth = renderer.domElement.toDataURL('image/png');
+						return { beauty, depth };
+					} finally {
+						scene.overrideMaterial = prevMat;
+						depthMat?.dispose();
+						renderer.setPixelRatio(dpr());
+						renderer.setSize(prevW, prevH, false);
+						composer.setPixelRatio(dpr());
+						composer.setSize(prevW, prevH);
+						camera.aspect = prevAspect;
+						camera.updateProjectionMatrix();
+						requestRender();
+					}
 				}
-			};
-
-			let tornDown = false;
-			teardown = () => {
-				if (tornDown) return;
-				tornDown = true;
-				rigCtrl = null;
-				loop.dispose();
-				ro.disconnect();
-				controls.removeEventListener('change', requestRender);
-				controls.dispose();
-				disposeObject3DDeep(scene);
-				disposeComposer(composer);
-				msaaTarget.dispose();
-				idleTarget.dispose();
-				draco.dispose();
-				lease.release();
 			};
 			requestRender();
 		})().catch((err) => {
@@ -660,17 +669,21 @@
 				b64,
 				false
 			);
+			const exactSaved = updated.saved_path ?? null;
 			if (target === 'backdrop' && selectedNode) {
-				const newest = updated.manifest.concept_paths[updated.manifest.concept_paths.length - 1];
+				const newest =
+					exactSaved ?? updated.manifest.concept_paths[updated.manifest.concept_paths.length - 1];
 				if (newest) selectedNode.backdrop_path = newest;
 			} else if (target === 'voice' && selectedNode) {
-				const newestAudio = updated.manifest.audio_paths[updated.manifest.audio_paths.length - 1];
+				const newestAudio =
+					exactSaved ?? updated.manifest.audio_paths[updated.manifest.audio_paths.length - 1];
 				if (newestAudio) {
 					if (uploadingVoiceLang === 'vi') selectedNode.voice_vi_path = newestAudio;
 					else selectedNode.voice_en_path = newestAudio;
 				}
 			} else if (target === 'portrait' && episode.cast[uploadingCastIdx]) {
-				const newest = updated.manifest.concept_paths[updated.manifest.concept_paths.length - 1];
+				const newest =
+					exactSaved ?? updated.manifest.concept_paths[updated.manifest.concept_paths.length - 1];
 				if (newest) episode.cast[uploadingCastIdx].portrait_path = newest;
 			}
 			await handleSaveEpisode();

@@ -31,7 +31,23 @@ export function projectCreate(s, input) {
 	return s.invoke('projects_create', { input });
 }
 
-export const ASSET_KINDS = ['concept', 'image', 'glb', 'model', 'clockwork', 'audio', 'bgm'];
+export const ASSET_KINDS = [
+	'concept',
+	'image',
+	'glb',
+	'model',
+	'clockwork',
+	'mechanism',
+	'mechanism_glb',
+	'splat',
+	'chunk_splat',
+	'audio',
+	'bgm',
+	'voice',
+	'tts',
+	'video',
+	'intro'
+];
 
 export function projectImportFile(s, slug, assetKind, sourcePath, setPrimary = false) {
 	return s.invoke('projects_import_external_file', { slug, assetKind, sourcePath, setPrimary });

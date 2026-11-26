@@ -254,32 +254,30 @@ pub fn stitch_chunk_with_neighbors_in_root(
     slug: &str,
 ) -> Result<ChunkStitchReport, String> {
     let clean_slug = sanitize_project_slug(slug)?;
-    let all_projects = list_projects(conn)?;
-    let target_proj = all_projects
-        .iter()
-        .find(|p| p.slug == clean_slug)
-        .cloned()
+    let target_proj = get_project_by_slug(conn, &clean_slug)?
         .ok_or_else(|| format!("Không tìm thấy dự án Chunk '{clean_slug}'."))?;
+    let all_projects = list_projects(conn)?;
 
     let res = CHUNK_GRID_RES;
-    let planet = target_proj.manifest.planet.clone();
-    let cx = target_proj.manifest.chunk_x;
-    let cz = target_proj.manifest.chunk_z;
+    let mut cur_manifest = crate::projects::read_manifest_strict(Path::new(&target_proj.folder_path))?;
+    let planet = cur_manifest.planet.clone();
+    let cx = cur_manifest.chunk_x;
+    let cz = cur_manifest.chunk_z;
 
-    let mut cur_manifest = target_proj.manifest.clone();
     cur_manifest.chunks.grid_resolution = res;
     if cur_manifest.chunks.heightmap_values.len() != res * res {
         cur_manifest.chunks.heightmap_values =
             build_raw_chunk_heightmap(&planet, &cur_manifest.biome, cx, cz, 1.0);
     }
 
-    let mut neighbor_map: HashMap<(i32, i32), ProjectRecord> = HashMap::new();
+    let mut neighbor_map: HashMap<(i32, i32), (String, crate::projects::ProjectManifest)> = HashMap::new();
     for p in all_projects {
         if p.slug != clean_slug
-            && p.manifest.kind == "open_world"
-            && p.manifest.planet.eq_ignore_ascii_case(&planet)
+            && p.kind == "open_world"
+            && p.planet.eq_ignore_ascii_case(&planet)
         {
-            neighbor_map.insert((p.manifest.chunk_x, p.manifest.chunk_z), p);
+            let nb_m = crate::projects::read_manifest_strict(Path::new(&p.folder_path))?;
+            neighbor_map.insert((nb_m.chunk_x, nb_m.chunk_z), (p.slug, nb_m));
         }
     }
 
@@ -288,8 +286,7 @@ pub fn stitch_chunk_with_neighbors_in_root(
     let mut updated_neighbors: Vec<(String, crate::projects::ProjectManifest)> = Vec::new();
 
     // 1. West neighbor `[cx - 1, cz]`: its East column (`ix = res - 1`) == our West column (`ix = 0`)
-    if let Some(nb) = neighbor_map.get(&(cx - 1, cz)) {
-        let mut nb_m = nb.manifest.clone();
+    if let Some((nb_slug, mut nb_m)) = neighbor_map.remove(&(cx - 1, cz)) {
         nb_m.chunks.grid_resolution = res;
         if nb_m.chunks.heightmap_values.len() != res * res {
             nb_m.chunks.heightmap_values =
@@ -303,13 +300,12 @@ pub fn stitch_chunk_with_neighbors_in_root(
             .collect();
         blend_west_edge(&mut cur_manifest.chunks.heightmap_values, res, &shared, band);
         blend_east_edge(&mut nb_m.chunks.heightmap_values, res, &shared, band);
-        stitched_slugs.push(nb.slug.clone());
-        updated_neighbors.push((nb.slug.clone(), nb_m));
+        stitched_slugs.push(nb_slug.clone());
+        updated_neighbors.push((nb_slug, nb_m));
     }
 
     // 2. East neighbor `[cx + 1, cz]`: its West column (`ix = 0`) == our East column (`ix = res - 1`)
-    if let Some(nb) = neighbor_map.get(&(cx + 1, cz)) {
-        let mut nb_m = nb.manifest.clone();
+    if let Some((nb_slug, mut nb_m)) = neighbor_map.remove(&(cx + 1, cz)) {
         nb_m.chunks.grid_resolution = res;
         if nb_m.chunks.heightmap_values.len() != res * res {
             nb_m.chunks.heightmap_values =
@@ -323,13 +319,12 @@ pub fn stitch_chunk_with_neighbors_in_root(
             .collect();
         blend_east_edge(&mut cur_manifest.chunks.heightmap_values, res, &shared, band);
         blend_west_edge(&mut nb_m.chunks.heightmap_values, res, &shared, band);
-        stitched_slugs.push(nb.slug.clone());
-        updated_neighbors.push((nb.slug.clone(), nb_m));
+        stitched_slugs.push(nb_slug.clone());
+        updated_neighbors.push((nb_slug, nb_m));
     }
 
     // 3. North neighbor `[cx, cz - 1]`: its South row (`iz = res - 1`) == our North row (`iz = 0`)
-    if let Some(nb) = neighbor_map.get(&(cx, cz - 1)) {
-        let mut nb_m = nb.manifest.clone();
+    if let Some((nb_slug, mut nb_m)) = neighbor_map.remove(&(cx, cz - 1)) {
         nb_m.chunks.grid_resolution = res;
         if nb_m.chunks.heightmap_values.len() != res * res {
             nb_m.chunks.heightmap_values =
@@ -343,13 +338,12 @@ pub fn stitch_chunk_with_neighbors_in_root(
             .collect();
         blend_north_edge(&mut cur_manifest.chunks.heightmap_values, res, &shared, band);
         blend_south_edge(&mut nb_m.chunks.heightmap_values, res, &shared, band);
-        stitched_slugs.push(nb.slug.clone());
-        updated_neighbors.push((nb.slug.clone(), nb_m));
+        stitched_slugs.push(nb_slug.clone());
+        updated_neighbors.push((nb_slug, nb_m));
     }
 
     // 4. South neighbor `[cx, cz + 1]`: its North row (`iz = 0`) == our South row (`iz = res - 1`)
-    if let Some(nb) = neighbor_map.get(&(cx, cz + 1)) {
-        let mut nb_m = nb.manifest.clone();
+    if let Some((nb_slug, mut nb_m)) = neighbor_map.remove(&(cx, cz + 1)) {
         nb_m.chunks.grid_resolution = res;
         if nb_m.chunks.heightmap_values.len() != res * res {
             nb_m.chunks.heightmap_values =
@@ -363,8 +357,8 @@ pub fn stitch_chunk_with_neighbors_in_root(
             .collect();
         blend_south_edge(&mut cur_manifest.chunks.heightmap_values, res, &shared, band);
         blend_north_edge(&mut nb_m.chunks.heightmap_values, res, &shared, band);
-        stitched_slugs.push(nb.slug.clone());
-        updated_neighbors.push((nb.slug.clone(), nb_m));
+        stitched_slugs.push(nb_slug.clone());
+        updated_neighbors.push((nb_slug, nb_m));
     }
 
     // Re-lock exact border equality on East/West after North/South pass so corners are 100% bit-identical
@@ -662,9 +656,69 @@ pub fn pack_chunk_zip_in_root(
             "radius": az.radius,
             "volume": az.volume,
             "archive_path": archive_audio,
-            "local_audio_path": az.audio_path,
         }));
     }
+
+    // 3b. Sanitize placements & VN triggers for portable Selorson archive (BUG-11: zero host absolute paths, resolved via blender_source_glb)
+    let portable_placements: Vec<serde_json::Value> = proj
+        .manifest
+        .chunks
+        .placements
+        .iter()
+        .map(|pl| {
+            let src_glb = crate::gpu_queue::blender_source_glb(&pl.glb_path);
+            let fname = Path::new(src_glb.trim())
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("model.glb");
+            let model_slug = if !pl.slug_ref.trim().is_empty() {
+                pl.slug_ref.trim().to_string()
+            } else {
+                Path::new(fname)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("model")
+                    .to_string()
+            };
+            json!({
+                "id": pl.id,
+                "slug": model_slug,
+                "title": pl.label,
+                "model_path": format!("models/{fname}"),
+                "x": pl.x,
+                "y": pl.y,
+                "z": pl.z,
+                "rot_y_deg": pl.rot_y_deg,
+                "scale": pl.scale,
+            })
+        })
+        .collect();
+
+    let portable_vn_triggers: Vec<serde_json::Value> = proj
+        .manifest
+        .chunks
+        .vn_triggers
+        .iter()
+        .map(|vt| {
+            let mut cloned = vt.clone();
+            if let Some(obj) = cloned.as_object_mut() {
+                obj.remove("local_episode_path");
+                if let Some(ep_slug) = obj
+                    .get("episode_slug")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                {
+                    obj.insert(
+                        "episode_archive_name".to_string(),
+                        json!(format!("vn_episode_{ep_slug}.zip")),
+                    );
+                }
+            }
+            cloned
+        })
+        .collect();
 
     // 4. Chunk manifest inside archive
     let chunk_manifest = json!({
@@ -684,12 +738,13 @@ pub fn pack_chunk_zip_in_root(
         "foliage_density": proj.manifest.chunks.foliage_density,
         "max_seam_error_m": stitch_rep.max_seam_error_m,
         "stitched_neighbors": stitch_rep.stitched_neighbors,
+        "heightmap_archive_path": "heightmap_16bit.png",
         "splat_archive_path": splat_archive_rel,
         "heightmap_values": proj.manifest.chunks.heightmap_values,
-        "placements": proj.manifest.chunks.placements,
+        "placements": portable_placements,
         "audio_zones": bundled_audio_zones,
         "spawn_points": proj.manifest.chunks.spawn_points,
-        "vn_triggers": proj.manifest.chunks.vn_triggers,
+        "vn_triggers": portable_vn_triggers,
     });
     let manifest_bytes = serde_json::to_vec_pretty(&chunk_manifest)
         .map_err(|e| format!("Lỗi tuần tự hóa chunk_manifest.json: {e}"))?;
@@ -1567,6 +1622,124 @@ mod tests {
         assert!(bad_issues.iter().any(|i| i.rule_code == "RULE_36_NO_EM_DASH"));
         assert!(bad_issues.iter().any(|i| i.rule_code == "RULE_36_NO_PARTICLE_A"));
         assert!(bad_issues.iter().any(|i| i.rule_code == "RULE_34_SUBTEXT_ONLY"));
+
+        let _ = std::fs::remove_dir_all(&tmp_root);
+    }
+
+    #[test]
+    fn bug03_and_bug11_pack_chunk_zip_strips_host_paths_and_stitch_protects_corrupt_neighbor() {
+        use std::io::Read;
+
+        let conn = Connection::open_in_memory().unwrap();
+        init_schema(&conn).unwrap();
+        let tmp_root = std::env::temp_dir().join(format!(
+            "akunarch_bug11_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(111)
+        ));
+
+        for (slug, cx) in [("chunk-port-0-0", 0), ("chunk-port-1-0", 1)] {
+            create_project_in_root(
+                &conn,
+                &tmp_root,
+                CreateProjectInput {
+                    slug: slug.into(),
+                    title: format!("Ô Di Động [{cx}, 0]"),
+                    title_en: format!("Portable Chunk [{cx}, 0]"),
+                    kind: "open_world".into(),
+                    planet: "akunalia".into(),
+                    region_slug: "zyberon".into(),
+                    era: "".into(),
+                    era_year: None,
+                    lat: None,
+                    lng: None,
+                    biome: "zyberon".into(),
+                    chunk_x: cx,
+                    chunk_z: 0,
+                    cowriter_entity_id: None,
+                    cowriter_key: "".into(),
+                    unlock_chapter: Some(1),
+                    description_vi: "".into(),
+                    description_en: "".into(),
+                    local_image_path: None,
+                    concept_paths: vec![],
+                    bgm_audio_path: None,
+                    glb_path: None,
+                },
+            )
+            .unwrap();
+            let _ = generate_chunk_terrain_in_root(&conn, &tmp_root, slug, None, Some(1.0)).unwrap();
+        }
+
+        let prop_glb = tmp_root.join("chunk-port-0-0").join("clockwork").join("altar.glb");
+        let zone_ogg = tmp_root.join("chunk-port-0-0").join("audio").join("wind.ogg");
+        std::fs::write(&prop_glb, b"glTF\x02\x00\x00\x00\x14\x00\x00\x00\x00\x00\x00\x00JSON").unwrap();
+        std::fs::write(&zone_ogg, b"OggS").unwrap();
+
+        crate::projects::mutate_project_manifest_in_root(&conn, &tmp_root, "chunk-port-0-0", |m| {
+            m.chunks.placements.push(crate::projects::ChunkPlacementItem {
+                id: "pl1".into(),
+                label: "Đài Tế".into(),
+                slug_ref: "crescent-ward-altar".into(),
+                glb_path: prop_glb.to_string_lossy().to_string(),
+                x: 4.0,
+                y: 0.0,
+                z: -8.0,
+                rot_y_deg: 45.0,
+                scale: 1.0,
+            });
+            m.chunks.audio_zones.push(crate::projects::AmbientAudioZone {
+                id: "az1".into(),
+                label: "Gió Đèo".into(),
+                audio_path: zone_ogg.to_string_lossy().to_string(),
+                x: 0.0,
+                z: 0.0,
+                radius: 20.0,
+                volume: 0.7,
+            });
+            m.chunks.vn_triggers.push(json!({
+                "id": "vt1",
+                "label": "Cổng Nam",
+                "episode_slug": "vn-secret",
+                "local_episode_path": r"E:\Akunarch\projects\vn-secret\stage_vn\episode.json",
+                "x": 1.0,
+                "z": 2.0,
+                "radius": 5.0
+            }));
+            Ok(())
+        })
+        .unwrap();
+
+        let packed = pack_chunk_zip_in_root(&conn, &tmp_root, "chunk-port-0-0").unwrap();
+        let zip_file = std::fs::File::open(&packed.zip_path).unwrap();
+        let mut archive = zip::ZipArchive::new(zip_file).unwrap();
+        let mut manifest_str = String::new();
+        archive
+            .by_name("chunk_manifest.json")
+            .unwrap()
+            .read_to_string(&mut manifest_str)
+            .unwrap();
+
+        assert!(!manifest_str.contains("local_audio_path"), "must not leak local_audio_path");
+        assert!(!manifest_str.contains("local_episode_path"), "must not leak local_episode_path");
+        assert!(!manifest_str.contains(r"E:\Akunarch"), "must not leak host E:\\ path");
+        assert!(
+            !manifest_str.contains(&tmp_root.to_string_lossy().to_string()),
+            "must not leak host temp folder path"
+        );
+        let cm: serde_json::Value = serde_json::from_str(&manifest_str).unwrap();
+        assert_eq!(cm["placements"][0]["title"], "Đài Tế");
+        assert_eq!(cm["placements"][0]["slug"], "crescent-ward-altar");
+        assert_eq!(cm["placements"][0]["model_path"], "models/altar.glb");
+        assert_eq!(cm["audio_zones"][0]["archive_path"], "audio/zone_00_az1.ogg");
+        assert_eq!(cm["vn_triggers"][0]["episode_archive_name"], "vn_episode_vn-secret.zip");
+
+        // BUG-03: corrupt neighbor project.akun.json must return Err and never overwrite neighbor file
+        let neighbor_manifest = tmp_root.join("chunk-port-1-0").join("project.akun.json");
+        std::fs::write(&neighbor_manifest, b"{corrupt").unwrap();
+        let err = stitch_chunk_with_neighbors_in_root(&conn, &tmp_root, "chunk-port-0-0")
+            .expect_err("corrupt neighbor manifest must fail stitch");
+        assert!(err.contains("project.akun.json") || err.contains("JSON"));
+        assert_eq!(std::fs::read(&neighbor_manifest).unwrap(), b"{corrupt");
 
         let _ = std::fs::remove_dir_all(&tmp_root);
     }

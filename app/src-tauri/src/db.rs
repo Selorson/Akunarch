@@ -1,7 +1,11 @@
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+
+static INITIALIZED_DB_PATHS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
 
 /// Resolves the live data directory for Akunarch (`%LOCALAPPDATA%\Akunarch` by default,
 /// or `AKUNARCH_DATA_DIR` when overridden for isolated tests).
@@ -43,17 +47,38 @@ pub fn open_akunarch_db_at(path: &Path) -> Result<Connection, String> {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("Không tạo được thư mục dữ liệu {}: {e}", parent.display()))?;
     }
+    let existed_before = path.is_file();
     let conn = Connection::open(path)
         .map_err(|e| format!("Không mở được akunarch.db tại {}: {e}", path.display()))?;
-    conn.execute_batch(
-        "PRAGMA journal_mode = WAL;
-         PRAGMA synchronous = NORMAL;
-         PRAGMA foreign_keys = ON;
-         PRAGMA busy_timeout = 5000;",
-    )
-    .map_err(|e| format!("Lỗi cấu hình PRAGMA cho akunarch.db: {e}"))?;
 
-    init_schema(&conn)?;
+    let cache_key = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let already_init = existed_before && {
+        let set_mutex = INITIALIZED_DB_PATHS.get_or_init(|| Mutex::new(HashSet::new()));
+        let set = set_mutex.lock().unwrap_or_else(|e| e.into_inner());
+        set.contains(&cache_key)
+    };
+
+    if already_init {
+        conn.execute_batch(
+            "PRAGMA synchronous = NORMAL;
+             PRAGMA foreign_keys = ON;
+             PRAGMA busy_timeout = 5000;",
+        )
+        .map_err(|e| format!("Lỗi cấu hình PRAGMA cho akunarch.db: {e}"))?;
+    } else {
+        conn.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA synchronous = NORMAL;
+             PRAGMA foreign_keys = ON;
+             PRAGMA busy_timeout = 5000;",
+        )
+        .map_err(|e| format!("Lỗi cấu hình PRAGMA cho akunarch.db: {e}"))?;
+        init_schema(&conn)?;
+        let set_mutex = INITIALIZED_DB_PATHS.get_or_init(|| Mutex::new(HashSet::new()));
+        let mut set = set_mutex.lock().unwrap_or_else(|e| e.into_inner());
+        set.insert(cache_key);
+    }
+
     Ok(conn)
 }
 
@@ -437,5 +462,32 @@ mod tests {
             get_setting(&conn, "selorson_base_url").as_deref(),
             Some("http://127.0.0.1:8001")
         );
+    }
+
+    #[test]
+    fn bug17_open_akunarch_db_at_caches_init_and_reinitializes_if_recreated() {
+        let dir = std::env::temp_dir().join(format!("akunarch_bug17_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("cached.db");
+
+        {
+            let c1 = open_akunarch_db_at(&db_path).unwrap();
+            set_setting(&c1, "probe_key", "v1").unwrap();
+            let c2 = open_akunarch_db_at(&db_path).unwrap();
+            assert_eq!(get_setting(&c2, "probe_key").as_deref(), Some("v1"));
+        }
+
+        // Delete DB files and reopen at identical path -> cache must detect missing file and re-init schema
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        {
+            let c3 = open_akunarch_db_at(&db_path).unwrap();
+            assert_eq!(get_setting(&c3, "probe_key"), None);
+            set_setting(&c3, "probe_key", "v2").unwrap();
+            assert_eq!(get_setting(&c3, "probe_key").as_deref(), Some("v2"));
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

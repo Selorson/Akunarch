@@ -236,6 +236,7 @@ def main() -> None:
             prop_support_checks=[],
             t_start=t_start,
         )
+        _mb.archive_stale_master_glb(out_glb)
 
         parts_meta = [
             {

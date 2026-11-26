@@ -45,6 +45,8 @@ def main() -> None:
     frames = max(12, int(opts.get("frames", "48")))
     width = max(320, int(opts.get("width", "1280")))
     height = max(240, int(opts.get("height", "720")))
+    width -= width % 2
+    height -= height % 2
     fps = max(12, int(opts.get("fps", "24")))
     ffmpeg_bin = Path(opts.get("ffmpeg", str(FFMPEG_DEFAULT)))
 

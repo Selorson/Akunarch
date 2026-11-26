@@ -3,7 +3,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { appStatus, connectApp } from './app.mjs';
+import { appStatus, connectApp, createSessionGetter } from './app.mjs';
 import { projectList, projectGet, projectPatch, projectCreate, projectImportFile, ASSET_KINDS } from './projects.mjs';
 import { gpuEnqueue, gpuJobs, gpuWait, gpuCancel } from './gpu.mjs';
 import { uiOpenProject, uiScreenshot } from './ui.mjs';
@@ -13,11 +13,7 @@ import { selorsonAudit, selorsonPushDraft } from './selorson.mjs';
 const WORKER_KINDS = ['blender', 'comfyui', 'worldgen', 'hunyuan3d', 'tts', 'materialcraft', 'effectcraft', 'filmcraft', 'toneforge'];
 const Obj = z.record(z.string(), z.unknown());
 
-let session = null;
-async function app() {
-	if (!session?.open) session = await connectApp();
-	return session;
-}
+const app = createSessionGetter(connectApp);
 
 const text = (v) => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v, null, 2) }] });
 const run = (fn) => async (args) => {
@@ -81,7 +77,7 @@ tool(
 	{ job_id: z.number().int(), timeout_sec: z.number().int().min(5).max(3600).optional() },
 	async ({ job_id, timeout_sec }) => text(await gpuWait(await app(), job_id, timeout_sec ?? 600))
 );
-tool('gpu_cancel', 'Huỷ job còn ở trạng thái queued.', { job_id: z.number().int() }, async ({ job_id }) =>
+tool('gpu_cancel', 'Huỷ job đang ở trạng thái queued hoặc running (thu hồi cả cây tiến trình con).', { job_id: z.number().int() }, async ({ job_id }) =>
 	text(await gpuCancel(await app(), job_id))
 );
 

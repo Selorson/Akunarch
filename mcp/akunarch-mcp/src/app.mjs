@@ -1,7 +1,7 @@
 // Kết nối akunarch.exe đã cài (dữ liệu thật) qua cổng CDP, gọi lệnh IPC bằng window.__TAURI__.core.invoke.
 import { spawn, execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import http from 'node:http';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -38,10 +38,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const AKUNARCH_DB = join(process.env.LOCALAPPDATA ?? 'C:\\Users\\Admin\\AppData\\Local', 'Akunarch', 'akunarch.db');
 
-/** Job GPU đang chạy/chờ trong hàng đợi của app (đọc DB chỉ-đọc). Tắt app lúc này là giết job đang chạy. */
+/** Job GPU đang chạy/chờ trong hàng đợi của app (đọc DB chỉ-đọc, an toàn kể cả khi DB chưa tạo hoặc đang bận WAL). */
 export function busyJobsFromDb(path = AKUNARCH_DB) {
-	const db = new DatabaseSync(path, { readOnly: true });
+	if (!existsSync(path)) return [];
+	const db = new DatabaseSync(path, { readOnly: true, timeout: 3000 });
 	try {
+		db.exec('PRAGMA query_only = ON');
 		return db
 			.prepare(`SELECT id, status, json_extract(payload_json, '$.mode') AS mode FROM gpu_jobs WHERE status IN ('running', 'queued') ORDER BY id`)
 			.all();
@@ -205,4 +207,25 @@ export async function connectApp({
 	}
 	cdp.close();
 	throw new Error('App đã mở nhưng cầu IPC Tauri chưa sẵn sàng.');
+}
+
+/** Single-flight session cache: nhiều tool MCP gọi song song chỉ kích hoạt duy nhất 1 lần `connectApp()`. */
+export function createSessionGetter(connectFn = connectApp) {
+	let session = null;
+	let inflight = null;
+	return async function getApp() {
+		if (session?.open) return session;
+		if (!inflight) {
+			inflight = (async () => {
+				try {
+					const next = await connectFn();
+					session = next;
+					return next;
+				} finally {
+					inflight = null;
+				}
+			})();
+		}
+		return inflight;
+	};
 }

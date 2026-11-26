@@ -209,6 +209,8 @@ def main() -> None:
     fps = max(12, min(60, int(opts.get("fps", "24"))))
     width = max(480, int(opts.get("width", "1280")))
     height = max(270, int(opts.get("height", "720")))
+    width -= width % 2
+    height -= height % 2
     samples = max(8, min(256, int(opts.get("samples", "20"))))
     still_only = opts.get("still-only", "0").strip() in ("1", "true", "yes")
     mood = opts.get("mood", "golden_hour")

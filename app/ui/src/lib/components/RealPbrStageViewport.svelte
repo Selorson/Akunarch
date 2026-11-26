@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { api, isTauriRuntime, mediaUrl } from '$lib/ipc';
-	import type { ClockworkPartMeta, MangaPlateCapture } from '$lib/types';
+	import type { ClockworkPartMeta, GpuJobRow, MangaPlateCapture } from '$lib/types';
 	import { acquireStage, type StageLease } from '$lib/webgl/webgl-stage';
 	import { createOnDemandLoop, type OnDemandLoop } from '$lib/webgl/on-demand-loop';
 	import { disposeComposer, disposeObject3DDeep } from '$lib/webgl/dispose';
@@ -49,6 +49,7 @@
 		previewRenderPath?: string | null;
 		/** P0: bản cơ khí (clip `assemble` + `idle`) — có thì hiện công tắc Bản thật / Bản cơ khí. */
 		mechanismGlbPath?: string | null;
+		gpuJobs?: GpuJobRow[];
 		onSculptFromConcept: (conceptPath: string | null) => void;
 		onRequestImportGlb: () => void;
 		onRequestPickAiMesh: () => void;
@@ -81,6 +82,7 @@
 		mangaPlates = [],
 		previewRenderPath = null,
 		mechanismGlbPath = null,
+		gpuJobs = [],
 		onSculptFromConcept,
 		onRequestImportGlb,
 		onRequestPickAiMesh,
@@ -245,22 +247,41 @@
 
 	// C2 (b): người dùng bấm "Tạo ảnh xem trước"
 	let previewQueued = $state(false);
+	let previewJobId = $state<number | null>(null);
 	async function requestPreviewCard() {
 		if (!activeGlbPath || previewQueued) return;
 		previewQueued = true;
 		try {
-			await api.gpuEnqueueJob(null, 'blender', {
+			const row = await api.gpuEnqueueJob(null, 'blender', {
 				mode: 'render_preview_card',
 				project_slug: slug,
 				glb_path: activeGlbPath
 			});
+			previewJobId = row.id;
 		} catch {
 			previewQueued = false;
+			previewJobId = null;
 		}
 	}
 	$effect(() => {
 		void slug;
+		void previewRenderPath;
 		previewQueued = false;
+		previewJobId = null;
+	});
+	$effect(() => {
+		const jid = previewJobId;
+		if (jid === null) return;
+		const matched = gpuJobs.find((j) => j.id === jid);
+		if (
+			matched &&
+			(matched.status === 'completed' ||
+				matched.status === 'failed' ||
+				matched.status === 'cancelled')
+		) {
+			previewQueued = false;
+			previewJobId = null;
+		}
 	});
 
 	// C2 (c): mở dự án → ảnh xem trước thiếu hoặc cũ hơn .glb thì xếp hàng render nền (1 lần/dự án/.glb/phiên)
@@ -363,14 +384,19 @@
 					},
 					() => cleanupFn?.()
 				);
-				if (disposed) {
+				let earlyEvicted = false;
+				cleanupFn = () => {
+					earlyEvicted = true;
 					lease.release();
+				};
+				if (disposed) {
+					cleanupFn();
 					return;
 				}
 				const renderer = lease.renderer;
 				const ktx2Loader = await getSharedKtx2Loader(renderer);
-				if (disposed) {
-					lease.release();
+				if (disposed || earlyEvicted || !lease.active) {
+					cleanupFn();
 					return;
 				}
 
@@ -526,8 +552,8 @@
 
 				const gltfUrl = mediaUrl(activeGlb);
 				const gltf = await gltfLoader.loadAsync(gltfUrl);
-				if (disposed) {
-					// Nạp xong sau khi sân khấu đã đóng: cleanupFn đã chạy, chỉ còn cây .glb vừa về
+				if (disposed || tornDown || !lease.active) {
+					// Nạp xong sau khi sân khấu đã đóng hoặc bị thu hồi lease: cleanupFn đã chạy, chỉ còn cây .glb vừa về
 					disposeObject3DDeep(gltf.scene);
 					return;
 				}
@@ -946,6 +972,14 @@
 						pause: () => loop.setContinuous('mixer', false)
 					};
 					(window as unknown as { __akunarchStage?: StageAnimHook }).__akunarchStage = animHook;
+				} else {
+					animHook = {
+						clips: clipNames,
+						seek: () => requestRender(),
+						play: () => requestRender(),
+						pause: () => {}
+					};
+					(window as unknown as { __akunarchStage?: StageAnimHook }).__akunarchStage = animHook;
 				}
 
 				// Resize observer keeps viewport crisp across any window size
@@ -1282,12 +1316,12 @@
 			{/if}
 
 			{#if loadingGlb}
-				<div class="stage-overlay-msg">
+				<div class="stage-overlay-msg stage-loading-overlay">
 					<div class="spinner-ring"></div>
 					<div>Đang giải mã Draco &amp; nạp vật liệu PBR 2K từ <code>{fileBaseName(glbPath)}</code>...</div>
 				</div>
 			{:else if loadError}
-				<div class="stage-overlay-msg webgl-fallback">
+				<div class="stage-overlay-msg webgl-fallback stage-error-banner">
 					<strong>Không nạp được mô hình .glb:</strong>
 					<div class="mono" style="margin-top: 6px; color: #ffa8a8;">{loadError}</div>
 					<div style="margin-top: 10px; display: flex; gap: 8px;">

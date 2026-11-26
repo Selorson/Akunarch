@@ -51,73 +51,78 @@ def world_bounds(scene):
 def main():
     a = amg.parse_args()
     glb, out = Path(a["glb"]), Path(a["out"])
-    w, h = int(a.get("width", 1920)), int(a.get("height", 1080))
+    w = max(2, int(a.get("width", 1920)))
+    h = max(2, int(a.get("height", 1080)))
+    w -= w % 2
+    h -= h % 2
     slug, mech_path = resolve_spec(glb, a.get("slug"), a.get("mech"))
-    scene, _t0, mech, _n, _p = amg.build_scene(slug, mech_path)
-
-    for ob in scene.objects:   # chỉ phát clip lắp ráp
-        if ob.animation_data:
-            for tr in ob.animation_data.nla_tracks:
-                tr.mute = tr.name != "assemble"
-    last = mech.beats_total * amg.FRAMES_PER_BEAT
-    scene.frame_start, scene.frame_end = 0, last
-    scene.render.fps = amg.FPS
-
-    bounds = [world_bounds(scene)]
-    scene.frame_set(last)
-    bounds.append(world_bounds(scene))
-    scene.frame_set(0)
-    lo = Vector(map(min, bounds[0][0], bounds[1][0]))
-    hi = Vector(map(max, bounds[0][1], bounds[1][1]))
-    H = max(hi.z - lo.z, 1e-3)
-    cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
-
-    target = bpy.data.objects.new("CAM_target", None)
-    scene.collection.objects.link(target)
-    cam = bpy.data.objects.new("CAM", bpy.data.cameras.new("CAM"))
-    cam.data.lens = 40
-    cam.data.clip_start = H * 0.002
-    cam.data.clip_end = H * 50
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    tt = cam.constraints.new("TRACK_TO")
-    tt.target, tt.track_axis, tt.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
-    for f in range(last + 1):
-        az, el, d, tz = camera_at(f / amg.FRAMES_PER_BEAT)
-        ra, re = math.radians(az), math.radians(el)
-        cam.location = (cx + d * H * math.cos(re) * math.cos(ra), cy + d * H * math.cos(re) * math.sin(ra), lo.z + tz * H + d * H * math.sin(re))
-        target.location = (cx, cy, lo.z + tz * H)
-        cam.keyframe_insert("location", frame=f)
-        target.keyframe_insert("location", frame=f)
-
-    world = bpy.data.worlds.new("studio")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.0034, 0.0042, 0.0085, 1.0)   # #090d16
-    scene.world = world
-    for name, typ, energy, color, loc in (
-        ("KEY", "AREA", 900.0, (1.0, 0.92, 0.80), (H * 1.2, -H * 1.1, H * 1.6)),
-        ("RIM", "AREA", 500.0, (0.62, 0.80, 1.0), (-H * 1.3, H * 1.2, H * 1.2)),
-        ("FILL", "AREA", 160.0, (0.86, 0.9, 1.0), (-H * 0.4, -H * 1.6, H * 0.4)),
-    ):
-        lt = bpy.data.lights.new(name, typ)
-        lt.energy, lt.color = energy * H * H, color
-        lt.size = H * 0.8
-        lo_ = bpy.data.objects.new(name, lt)
-        lo_.location = loc
-        c = lo_.constraints.new("TRACK_TO")
-        c.target, c.track_axis, c.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
-        scene.collection.objects.link(lo_)
-
-    for eng in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
-        try:
-            scene.render.engine = eng
-            break
-        except TypeError:
-            continue
-    scene.render.resolution_x, scene.render.resolution_y = w, h
-    scene.render.image_settings.file_format = "PNG"
     frames = Path(tempfile.mkdtemp(prefix="akun_mechintro_"))
+    baked_dir: Path | None = None
     try:
+        scene, _t0, mech, _n, _p = amg.build_scene(slug, mech_path)
+        baked_dir = Path(amg.kit.BAKED_DIR)
+
+        for ob in scene.objects:   # chỉ phát clip lắp ráp
+            if ob.animation_data:
+                for tr in ob.animation_data.nla_tracks:
+                    tr.mute = tr.name != "assemble"
+        last = mech.beats_total * amg.FRAMES_PER_BEAT
+        scene.frame_start, scene.frame_end = 0, last
+        scene.render.fps = amg.FPS
+
+        bounds = [world_bounds(scene)]
+        scene.frame_set(last)
+        bounds.append(world_bounds(scene))
+        scene.frame_set(0)
+        lo = Vector(map(min, bounds[0][0], bounds[1][0]))
+        hi = Vector(map(max, bounds[0][1], bounds[1][1]))
+        H = max(hi.z - lo.z, 1e-3)
+        cx, cy = (lo.x + hi.x) / 2, (lo.y + hi.y) / 2
+
+        target = bpy.data.objects.new("CAM_target", None)
+        scene.collection.objects.link(target)
+        cam = bpy.data.objects.new("CAM", bpy.data.cameras.new("CAM"))
+        cam.data.lens = 40
+        cam.data.clip_start = H * 0.002
+        cam.data.clip_end = H * 50
+        scene.collection.objects.link(cam)
+        scene.camera = cam
+        tt = cam.constraints.new("TRACK_TO")
+        tt.target, tt.track_axis, tt.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
+        for f in range(last + 1):
+            az, el, d, tz = camera_at(f / amg.FRAMES_PER_BEAT)
+            ra, re = math.radians(az), math.radians(el)
+            cam.location = (cx + d * H * math.cos(re) * math.cos(ra), cy + d * H * math.cos(re) * math.sin(ra), lo.z + tz * H + d * H * math.sin(re))
+            target.location = (cx, cy, lo.z + tz * H)
+            cam.keyframe_insert("location", frame=f)
+            target.keyframe_insert("location", frame=f)
+
+        world = bpy.data.worlds.new("studio")
+        world.use_nodes = True
+        world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.0034, 0.0042, 0.0085, 1.0)   # #090d16
+        scene.world = world
+        for name, typ, energy, color, loc in (
+            ("KEY", "AREA", 900.0, (1.0, 0.92, 0.80), (H * 1.2, -H * 1.1, H * 1.6)),
+            ("RIM", "AREA", 500.0, (0.62, 0.80, 1.0), (-H * 1.3, H * 1.2, H * 1.2)),
+            ("FILL", "AREA", 160.0, (0.86, 0.9, 1.0), (-H * 0.4, -H * 1.6, H * 0.4)),
+        ):
+            lt = bpy.data.lights.new(name, typ)
+            lt.energy, lt.color = energy * H * H, color
+            lt.size = H * 0.8
+            lo_ = bpy.data.objects.new(name, lt)
+            lo_.location = loc
+            c = lo_.constraints.new("TRACK_TO")
+            c.target, c.track_axis, c.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
+            scene.collection.objects.link(lo_)
+
+        for eng in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
+            try:
+                scene.render.engine = eng
+                break
+            except TypeError:
+                continue
+        scene.render.resolution_x, scene.render.resolution_y = w, h
+        scene.render.image_settings.file_format = "PNG"
         scene.render.filepath = str(frames / "f_")
         bpy.ops.render.render(animation=True)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -132,7 +137,10 @@ def main():
         print(f"=== [MECH INTRO] {out} ({out.stat().st_size / 1048576:.1f} MB, {last + 1} khung) ===")
     finally:
         shutil.rmtree(frames, ignore_errors=True)
-        shutil.rmtree(amg.kit.BAKED_DIR, ignore_errors=True)
+        target_baked = baked_dir or getattr(amg.kit, "BAKED_DIR", None)
+        if target_baked is not None and "akun_cw_baked_" in str(target_baked):
+            shutil.rmtree(target_baked, ignore_errors=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

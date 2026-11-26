@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Ghép 2 ảnh cạnh nhau cùng chiều cao (concept ↔ ảnh chụp/render 3D) để tự kiểm Luật #7.
 .EXAMPLE
@@ -14,9 +14,14 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$a = [Drawing.Image]::FromFile((Resolve-Path $Left).Path)
-$b = [Drawing.Image]::FromFile((Resolve-Path $Right).Path)
+$a = [Drawing.Image]::FromFile((Resolve-Path -LiteralPath $Left).Path)
+$b = $null
+$bmp = $null
+$g = $null
+$font = $null
+$brush = $null
 try {
+    $b = [Drawing.Image]::FromFile((Resolve-Path -LiteralPath $Right).Path)
     $wa = [int]($a.Width * $Height / $a.Height)
     $wb = [int]($b.Width * $Height / $b.Height)
     $gap = 16
@@ -30,11 +35,17 @@ try {
     $brush = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(231, 210, 158))
     $g.DrawString($LeftLabel, $font, $brush, 12, 10)
     $g.DrawString($RightLabel, $font, $brush, $wa + $gap + 12, 10)
-    $g.Dispose()
-    New-Item -ItemType Directory -Force (Split-Path $Out) | Out-Null
+    $outParent = Split-Path -Parent $Out
+    if ($outParent) {
+        [System.IO.Directory]::CreateDirectory($outParent) | Out-Null
+    }
     $bmp.Save($Out, [Drawing.Imaging.ImageFormat]::Png)
-    $bmp.Dispose()
     Write-Output $Out
 } finally {
-    $a.Dispose(); $b.Dispose()
+    if ($brush) { $brush.Dispose() }
+    if ($font) { $font.Dispose() }
+    if ($g) { $g.Dispose() }
+    if ($bmp) { $bmp.Dispose() }
+    if ($b) { $b.Dispose() }
+    if ($a) { $a.Dispose() }
 }

@@ -166,8 +166,9 @@ def _propagate(m: Mechanism):
 
     info: dict[str, tuple[float, tuple[float, float]]] = {}
     parent: dict[str, str | None] = {}
+    link: dict[str, str] = {}   # bánh → cách nhận chuyển động từ cha: "shaft" | "mesh"
     if m.escape_gear not in m.gears:
-        return info, parent, adj
+        return info, parent, adj, link
     inf = (-math.inf, math.inf)
 
     def window(gid, w):
@@ -176,7 +177,6 @@ def _propagate(m: Mechanism):
 
     info[m.escape_gear] = (1.0, window(m.escape_gear, inf))
     parent[m.escape_gear] = None
-    link: dict[str, str] = {}   # bánh → cách nhận chuyển động từ cha: "shaft" | "mesh"
     q = deque([m.escape_gear])
     while q:
         a = q.popleft()

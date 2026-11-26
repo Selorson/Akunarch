@@ -49,6 +49,8 @@
 	});
 
 	let draft = $state<ProjectManifest | null>(null);
+	let loadedCinemaSlug = $state<string | null>(null);
+	let baselineCinemaJson = $state('');
 	let showCreateCinema = $state(false);
 	let newCinSlug = $state('cinema-zyberon-awakening');
 	let newCinTitleVi = $state('Khúc Thức Giấc Thánh Điện Zyberon');
@@ -72,6 +74,8 @@
 		untrack(() => {
 			if (!cur) {
 				draft = null;
+				loadedCinemaSlug = null;
+				baselineCinemaJson = '';
 				return;
 			}
 			const cloned = JSON.parse(JSON.stringify(cur.manifest)) as ProjectManifest;
@@ -80,6 +84,7 @@
 			cloned.cinema.vfx_preset ??= 'rune_sparks';
 			cloned.cinema.comfyui_enabled ??= false;
 			cloned.cinema.comfyui_prompt ??= '';
+			cloned.cinema.comfyui_workflow_path ??= null;
 			if (!cloned.cinema.keyframes || cloned.cinema.keyframes.length === 0) {
 				cloned.cinema.keyframes = [
 					{
@@ -131,7 +136,23 @@
 					}
 				];
 			}
+			if (cur.slug === loadedCinemaSlug && draft && JSON.stringify(draft) !== baselineCinemaJson) {
+				// BUG-26: giữ nguyên timeline/phụ đề đang sửa dở, chỉ đồng bộ đường dẫn kết xuất nền
+				draft.cinema.video_path = cloned.cinema.video_path;
+				draft.cinema.thumbnail_path = cloned.cinema.thumbnail_path;
+				draft.cinema.vfx_overlay_path = cloned.cinema.vfx_overlay_path;
+				draft.cinema.mastered_audio_path = cloned.cinema.mastered_audio_path;
+				draft.cinema.mastered_lufs = cloned.cinema.mastered_lufs;
+				draft.cinema.mastered_true_peak_dbtp = cloned.cinema.mastered_true_peak_dbtp;
+				draft.audio_paths = cloned.audio_paths;
+				if (!draft.local_image_path && cloned.local_image_path) {
+					draft.local_image_path = cloned.local_image_path;
+				}
+				return;
+			}
 			draft = cloned;
+			loadedCinemaSlug = cur.slug;
+			baselineCinemaJson = JSON.stringify(cloned);
 		});
 	});
 
@@ -147,11 +168,13 @@
 	async function saveCinemaDraft() {
 		if (!activeCinema || !draft) return;
 		await onSaveManifest(draft, activeCinema.slug);
+		baselineCinemaJson = JSON.stringify(draft);
 	}
 
 	async function handleRunFullCinemaPipeline() {
 		if (!activeCinema || !draft) return;
 		await onSaveManifest(draft, activeCinema.slug);
+		baselineCinemaJson = JSON.stringify(draft);
 		await onEnqueueGpuForProject(
 			activeCinema,
 			'filmcraft',
@@ -163,7 +186,8 @@
 				width: 1280,
 				height: 720,
 				mood: renderMood,
-				comfyui_enabled: Boolean(draft.cinema.comfyui_enabled)
+				comfyui_enabled: Boolean(draft.cinema.comfyui_enabled),
+				comfyui_workflow: draft.cinema.comfyui_workflow_path?.trim() || undefined
 			},
 			`Dựng phim tuần tự 5 bước (Cycles OptiX → EffectCraft → ToneForge -14 LUFS → H.264 .MP4)`
 		);
@@ -172,6 +196,7 @@
 	async function handleRunVfxOverlayOnly() {
 		if (!activeCinema || !draft) return;
 		await onSaveManifest(draft, activeCinema.slug);
+		baselineCinemaJson = JSON.stringify(draft);
 		await onEnqueueGpuForProject(
 			activeCinema,
 			'effectcraft',
@@ -187,6 +212,7 @@
 	async function handleRunToneForgeMasterOnly() {
 		if (!activeCinema || !draft) return;
 		await onSaveManifest(draft, activeCinema.slug);
+		baselineCinemaJson = JSON.stringify(draft);
 		await onEnqueueGpuForProject(
 			activeCinema,
 			'toneforge',
@@ -245,14 +271,27 @@
 				b64,
 				role !== 'voice'
 			);
-			const newestAudio = updated.manifest.audio_paths[updated.manifest.audio_paths.length - 1];
-			if (role === 'voice' && newestAudio) {
-				draft.cinema.voice_track_path = newestAudio;
+			const exactSaved =
+				updated.saved_path ??
+				updated.manifest.audio_paths[updated.manifest.audio_paths.length - 1] ??
+				null;
+			draft.audio_paths = [...updated.manifest.audio_paths];
+			if (updated.manifest.bgm_audio_path) {
+				draft.bgm_audio_path = updated.manifest.bgm_audio_path;
+			}
+			if (role === 'voice' && exactSaved) {
+				draft.cinema.voice_track_path = exactSaved;
 				await onSaveManifest(draft, activeCinema.slug);
-			} else if (role === 'bgm' && newestAudio) {
-				draft.cinema.bgm_track_path = newestAudio;
+				baselineCinemaJson = JSON.stringify(draft);
+			} else if (role === 'bgm' && exactSaved) {
+				draft.cinema.bgm_track_path = exactSaved;
 				await onSaveManifest(draft, activeCinema.slug);
+				baselineCinemaJson = JSON.stringify(draft);
 			} else {
+				if (updated.saved_path) {
+					draft.cinema.video_path = updated.saved_path;
+				}
+				baselineCinemaJson = JSON.stringify(draft);
 				await onProjectMutated(updated, `Đã nạp '${file.name}' vào dự án Điện ảnh.`);
 			}
 		} catch (err) {
@@ -581,6 +620,16 @@
 					<input type="checkbox" bind:checked={draft.cinema.comfyui_enabled} />
 					<span>Kết nối ComfyUI (127.0.0.1:8188 + tự động <code>/free</code> VRAM)</span>
 				</label>
+				{#if draft.cinema.comfyui_enabled}
+					<label class="field-lbl" style="margin-top:6px;">
+						<span>Đường dẫn Workflow <code>.api.json</code> đã kiểm thử</span>
+						<input
+							class="input mono"
+							placeholder="E:\Akunarch\bin\comfy_workflows\..."
+							bind:value={draft.cinema.comfyui_workflow_path}
+						/>
+					</label>
+				{/if}
 			</div>
 
 			<!-- Audio & ToneForge Mastering -->

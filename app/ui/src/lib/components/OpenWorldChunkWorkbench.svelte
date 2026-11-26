@@ -555,14 +555,19 @@
 				},
 				() => teardown?.()
 			);
-			if (disposed) {
+			let earlyEvicted = false;
+			teardown = () => {
+				earlyEvicted = true;
 				lease.release();
+			};
+			if (disposed) {
+				teardown();
 				return;
 			}
 			const renderer = lease.renderer;
 			const ktx2Loader = await getSharedKtx2Loader(renderer);
-			if (disposed) {
-				lease.release();
+			if (disposed || earlyEvicted || !lease.active) {
+				teardown();
 				return;
 			}
 
@@ -755,35 +760,37 @@
 				},
 				captureMangaPlates2K: () => {
 					const prevAspect = camera.aspect;
-					const targetW = 2560;
-					const targetH = 1440;
-
-					renderer.setPixelRatio(1);
-					renderer.setSize(targetW, targetH, false);
-					camera.aspect = targetW / targetH;
-					camera.updateProjectionMatrix();
-
-					// render() rồi toDataURL() ngay trong cùng tác vụ → không cần preserveDrawingBuffer
-					renderer.render(scene, camera);
-					const beauty = renderer.domElement.toDataURL('image/png');
-
 					const prevOverride = scene.overrideMaterial;
 					const prevBg = scene.background;
-					const depthMat = new T.MeshDepthMaterial();
-					scene.overrideMaterial = depthMat;
-					scene.background = new T.Color('#000000');
-					renderer.render(scene, camera);
-					const depth = renderer.domElement.toDataURL('image/png');
-					scene.overrideMaterial = prevOverride;
-					scene.background = prevBg;
-					depthMat.dispose();
+					const targetW = 2560;
+					const targetH = 1440;
+					let depthMat: THREE.MeshDepthMaterial | null = null;
+					try {
+						renderer.setPixelRatio(1);
+						renderer.setSize(targetW, targetH, false);
+						camera.aspect = targetW / targetH;
+						camera.updateProjectionMatrix();
 
-					renderer.setPixelRatio(dpr());
-					renderer.setSize(Math.max(320, host.clientWidth), Math.max(240, host.clientHeight), false);
-					camera.aspect = prevAspect;
-					camera.updateProjectionMatrix();
-					loop.invalidate();
-					return { beauty, depth };
+						// render() rồi toDataURL() ngay trong cùng tác vụ → không cần preserveDrawingBuffer
+						renderer.render(scene, camera);
+						const beauty = renderer.domElement.toDataURL('image/png');
+
+						depthMat = new T.MeshDepthMaterial();
+						scene.overrideMaterial = depthMat;
+						scene.background = new T.Color('#000000');
+						renderer.render(scene, camera);
+						const depth = renderer.domElement.toDataURL('image/png');
+						return { beauty, depth };
+					} finally {
+						scene.overrideMaterial = prevOverride;
+						scene.background = prevBg;
+						depthMat?.dispose();
+						renderer.setPixelRatio(dpr());
+						renderer.setSize(Math.max(320, host.clientWidth), Math.max(240, host.clientHeight), false);
+						camera.aspect = prevAspect;
+						camera.updateProjectionMatrix();
+						loop.invalidate();
+					}
 				}
 			};
 
@@ -814,8 +821,13 @@
 					if (entry.template) disposeObject3DDeep(entry.template, {}, seen);
 				}
 				s.glbCache.clear();
-				// Gồm địa hình ô chính + ô kề, 4 texture Poly Haven dùng chung, nước, cỏ, vòng nhạc/trigger
+				// Gồm địa hình ô chính + ô kề, nước, cỏ, vòng nhạc/trigger
 				disposeObject3DDeep(scene, {}, seen);
+				// Dọn tường minh 4 texture Poly Haven 2K dùng chung kể cả khi s.terrain đang rỗng
+				s.textures.grass.dispose();
+				s.textures.cliff.dispose();
+				s.textures.sand.dispose();
+				s.textures.snow.dispose();
 				s.waterGeo.dispose();
 				s.waterMat.dispose();
 				draco.dispose();
@@ -1812,7 +1824,7 @@
 					{#each activeChunk.manifest.chunks.placements ?? [] as pl (pl.id)}
 						<div class="mini-row">
 							<div>
-								<strong>{pl.title}</strong>
+								<strong>{pl.title || pl.slug || pl.id}</strong>
 								<div class="mono" style="font-size:10.5px; color:var(--text-muted)">
 									({pl.x}m, {pl.y}m, {pl.z}m) · rot {pl.rot_y_deg}° · ×{pl.scale}
 								</div>

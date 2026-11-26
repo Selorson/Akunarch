@@ -4,9 +4,23 @@ use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 use zip::write::SimpleFileOptions;
+
+static MANIFEST_SLUG_LOCKS: OnceLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = OnceLock::new();
+
+/// Per-slug mutex preventing concurrent Read-Modify-Write lost updates between UI/MCP and background `GpuJobQueue` callbacks.
+pub fn project_manifest_lock(slug: &str) -> Arc<Mutex<()>> {
+    let key = sanitize_project_slug(slug).unwrap_or_else(|_| slug.trim().to_ascii_lowercase());
+    let map_mutex = MANIFEST_SLUG_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut map = map_mutex.lock().unwrap_or_else(|e| e.into_inner());
+    map.entry(key)
+        .or_insert_with(|| Arc::new(Mutex::new(())))
+        .clone()
+}
 
 pub const PROJECT_SUBDIRS: &[&str] = &[
     "concepts",
@@ -76,13 +90,25 @@ impl Default for ClockworkConfig {
     }
 }
 
+fn deserialize_opt_or_str<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChunkPlacementItem {
     pub id: String,
-    #[serde(default, alias = "title")]
+    #[serde(rename = "title", alias = "label", default)]
     pub label: String,
-    #[serde(default, alias = "slug")]
-    pub slug_ref: Option<String>,
+    #[serde(
+        rename = "slug",
+        alias = "slug_ref",
+        default,
+        deserialize_with = "deserialize_opt_or_str"
+    )]
+    pub slug_ref: String,
     pub glb_path: String,
     #[serde(default)]
     pub x: f64,
@@ -208,6 +234,8 @@ pub struct CinemaConfig {
     #[serde(default)]
     pub comfyui_prompt: String,
     #[serde(default)]
+    pub comfyui_workflow_path: Option<String>,
+    #[serde(default)]
     pub source_glb_path: Option<String>,
     #[serde(default)]
     pub voice_track_path: Option<String>,
@@ -238,6 +266,7 @@ impl Default for CinemaConfig {
             vfx_overlay_path: None,
             comfyui_enabled: false,
             comfyui_prompt: String::new(),
+            comfyui_workflow_path: None,
             source_glb_path: None,
             voice_track_path: None,
             bgm_track_path: None,
@@ -404,6 +433,8 @@ pub struct ProjectRecord {
     pub created_at: String,
     pub updated_at: String,
     pub manifest: ProjectManifest,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -563,82 +594,90 @@ pub fn create_project_in_root(
     let kind = validate_kind(&input.kind)?;
     let planet = validate_planet(&input.planet)?;
 
-    let existing: Option<i64> = conn
-        .query_row(
-            "SELECT id FROM projects WHERE slug = ?1",
-            params![slug],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(|e| e.to_string())?;
-    if existing.is_some() {
-        return Err(format!("Dự án có slug '{slug}' đã tồn tại trong Akunarch."));
-    }
+    with_slug_locks(&slug, None, || {
+        let existing: Option<i64> = conn
+            .query_row(
+                "SELECT id FROM projects WHERE slug = ?1",
+                params![slug],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if existing.is_some() {
+            return Err(format!("Dự án có slug '{slug}' đã tồn tại trong Akunarch."));
+        }
 
-    let folder = ensure_project_folder_tree(projects_root, &slug)?;
-    let unlock_chapter = input.unlock_chapter.unwrap_or(1).max(1);
+        let folder = ensure_project_folder_tree(projects_root, &slug)?;
+        let unlock_chapter = input.unlock_chapter.unwrap_or(1).max(1);
 
-    let manifest = ProjectManifest {
-        schema_version: "2.0".to_string(),
-        slug: slug.clone(),
-        title: title.clone(),
-        title_en: input.title_en.trim().to_string(),
-        kind: kind.clone(),
-        planet: planet.clone(),
-        region_slug: input.region_slug.trim().to_string(),
-        era: input.era.trim().to_string(),
-        era_year: input.era_year,
-        lat: input.lat,
-        lng: input.lng,
-        biome: if input.biome.trim().is_empty() {
-            "temperate".to_string()
-        } else {
-            input.biome.trim().to_string()
-        },
-        chunk_x: input.chunk_x,
-        chunk_z: input.chunk_z,
-        world_size: 256.0,
-        cowriter_entity_id: input.cowriter_entity_id,
-        cowriter_key: input.cowriter_key.trim().to_string(),
-        unlock_chapter,
-        description_vi: input.description_vi.trim().to_string(),
-        description_en: input.description_en.trim().to_string(),
-        local_image_path: input
-            .local_image_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(String::from),
-        concept_paths: input.concept_paths,
-        bgm_audio_path: input
-            .bgm_audio_path
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(String::from),
-        audio_paths: Vec::new(),
-        manga_plates: Vec::new(),
-        clockwork: ClockworkConfig {
-            glb_path: input
-                .glb_path
+        let manifest = ProjectManifest {
+            schema_version: "2.0".to_string(),
+            slug: slug.clone(),
+            title: title.clone(),
+            title_en: input.title_en.trim().to_string(),
+            kind: kind.clone(),
+            planet: planet.clone(),
+            region_slug: input.region_slug.trim().to_string(),
+            era: input.era.trim().to_string(),
+            era_year: input.era_year,
+            lat: input.lat,
+            lng: input.lng,
+            biome: if input.biome.trim().is_empty() {
+                "temperate".to_string()
+            } else {
+                input.biome.trim().to_string()
+            },
+            chunk_x: input.chunk_x,
+            chunk_z: input.chunk_z,
+            world_size: 256.0,
+            cowriter_entity_id: input.cowriter_entity_id,
+            cowriter_key: input.cowriter_key.trim().to_string(),
+            unlock_chapter,
+            description_vi: input.description_vi.trim().to_string(),
+            description_en: input.description_en.trim().to_string(),
+            local_image_path: input
+                .local_image_path
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(String::from),
-            ..ClockworkConfig::default()
-        },
-        chunks: ChunkConfig::default(),
-        stage_vn: StageVnConfig::default(),
-        cinema: CinemaConfig::default(),
-        sync_policy: SyncPolicyConfig {
-            source_app: "Akunarch".to_string(),
-            force_draft: true,
-        },
-    };
+            concept_paths: input.concept_paths,
+            bgm_audio_path: input
+                .bgm_audio_path
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from),
+            audio_paths: Vec::new(),
+            manga_plates: Vec::new(),
+            clockwork: ClockworkConfig {
+                glb_path: input
+                    .glb_path
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(String::from),
+                ..ClockworkConfig::default()
+            },
+            chunks: ChunkConfig::default(),
+            stage_vn: StageVnConfig::default(),
+            cinema: CinemaConfig::default(),
+            sync_policy: SyncPolicyConfig {
+                source_app: "Akunarch".to_string(),
+                force_draft: true,
+            },
+        };
 
-    write_manifest_file(&folder, &manifest)?;
-    upsert_project_row_from_manifest(conn, &folder, &manifest, true)?;
-    get_project_by_slug(conn, &slug)?.ok_or_else(|| "Không đọc lại được dự án vừa tạo.".to_string())
+        write_manifest_file(&folder, &manifest)?;
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|e| format!("Lỗi mở transaction akunarch.db: {e}"))?;
+        upsert_project_row_from_manifest(&tx, &folder, &manifest, true)?;
+        tx.commit()
+            .map_err(|e| format!("Lỗi commit dự án mới vào akunarch.db: {e}"))?;
+        get_project_by_slug(conn, &slug)?
+            .ok_or_else(|| "Không đọc lại được dự án vừa tạo.".to_string())
+    })
 }
 
 pub fn update_project_manifest(
@@ -670,6 +709,64 @@ fn relocate_opt_path(opt: &mut Option<String>, old_folder: &Path, new_folder: &P
     false
 }
 
+fn relocate_json_value_paths(val: &mut Value, old_folder: &Path, new_folder: &Path) -> bool {
+    match val {
+        Value::String(s) => relocate_single_path(s, old_folder, new_folder),
+        Value::Array(arr) => {
+            let mut changed = false;
+            for item in arr {
+                changed |= relocate_json_value_paths(item, old_folder, new_folder);
+            }
+            changed
+        }
+        Value::Object(map) => {
+            let mut changed = false;
+            for v in map.values_mut() {
+                changed |= relocate_json_value_paths(v, old_folder, new_folder);
+            }
+            changed
+        }
+        _ => false,
+    }
+}
+
+fn relocate_vn_episode_on_disk(old_folder: &Path, new_folder: &Path) {
+    if old_folder == new_folder {
+        return;
+    }
+    let ep_path = new_folder.join("stage_vn").join("episode.json");
+    let Ok(raw) = std::fs::read_to_string(&ep_path) else {
+        return;
+    };
+    let Ok(mut val) = serde_json::from_str::<Value>(&raw) else {
+        return;
+    };
+    let mut changed = relocate_json_value_paths(&mut val, old_folder, new_folder);
+    if let (Some(old_slug), Some(new_slug)) = (
+        old_folder.file_name().and_then(|n| n.to_str()),
+        new_folder.file_name().and_then(|n| n.to_str()),
+    ) {
+        if let Some(obj) = val.as_object_mut() {
+            for slug_key in ["slug", "episode_slug"] {
+                if obj.get(slug_key).and_then(Value::as_str) == Some(old_slug) {
+                    obj.insert(slug_key.to_string(), Value::String(new_slug.to_string()));
+                    changed = true;
+                }
+            }
+        }
+    }
+    if changed {
+        if let Ok(pretty) = serde_json::to_string_pretty(&val) {
+            let tmp = new_folder.join("stage_vn").join("episode.json.tmp");
+            if std::fs::write(&tmp, format!("{pretty}\n")).is_ok() {
+                let _ = std::fs::rename(&tmp, &ep_path);
+            } else {
+                let _ = std::fs::remove_file(&tmp);
+            }
+        }
+    }
+}
+
 fn relocate_manifest_paths(
     manifest: &mut ProjectManifest,
     old_folder: &Path,
@@ -693,10 +790,23 @@ fn relocate_manifest_paths(
     }
     changed |= relocate_opt_path(&mut manifest.clockwork.glb_path, old_folder, new_folder);
     changed |= relocate_opt_path(
+        &mut manifest.clockwork.preview_render_path,
+        old_folder,
+        new_folder,
+    );
+    changed |= relocate_opt_path(
+        &mut manifest.clockwork.mechanism_glb_path,
+        old_folder,
+        new_folder,
+    );
+    changed |= relocate_opt_path(
         &mut manifest.clockwork.intro_video_path,
         old_folder,
         new_folder,
     );
+    for part in &mut manifest.clockwork.parts {
+        changed |= relocate_json_value_paths(part, old_folder, new_folder);
+    }
     changed |= relocate_opt_path(&mut manifest.chunks.pack_zip_path, old_folder, new_folder);
     changed |= relocate_opt_path(&mut manifest.chunks.heightmap_path, old_folder, new_folder);
     changed |= relocate_opt_path(&mut manifest.chunks.splat_path, old_folder, new_folder);
@@ -705,6 +815,9 @@ fn relocate_manifest_paths(
     }
     for az in &mut manifest.chunks.audio_zones {
         changed |= relocate_single_path(&mut az.audio_path, old_folder, new_folder);
+    }
+    for trig in &mut manifest.chunks.vn_triggers {
+        changed |= relocate_json_value_paths(trig, old_folder, new_folder);
     }
     changed |= relocate_opt_path(
         &mut manifest.stage_vn.episode_zip_path,
@@ -719,6 +832,11 @@ fn relocate_manifest_paths(
     changed |= relocate_opt_path(&mut manifest.cinema.video_path, old_folder, new_folder);
     changed |= relocate_opt_path(&mut manifest.cinema.thumbnail_path, old_folder, new_folder);
     changed |= relocate_opt_path(&mut manifest.cinema.vfx_overlay_path, old_folder, new_folder);
+    changed |= relocate_opt_path(
+        &mut manifest.cinema.comfyui_workflow_path,
+        old_folder,
+        new_folder,
+    );
     changed |= relocate_opt_path(&mut manifest.cinema.source_glb_path, old_folder, new_folder);
     changed |= relocate_opt_path(&mut manifest.cinema.voice_track_path, old_folder, new_folder);
     changed |= relocate_opt_path(&mut manifest.cinema.bgm_track_path, old_folder, new_folder);
@@ -730,7 +848,109 @@ fn relocate_manifest_paths(
     changed
 }
 
+fn with_slug_locks<T, F: FnOnce() -> Result<T, String>>(
+    slug_a: &str,
+    slug_b: Option<&str>,
+    f: F,
+) -> Result<T, String> {
+    let key_a = sanitize_project_slug(slug_a).unwrap_or_else(|_| slug_a.trim().to_ascii_lowercase());
+    let key_b = slug_b
+        .map(|b| sanitize_project_slug(b).unwrap_or_else(|_| b.trim().to_ascii_lowercase()))
+        .filter(|b| !b.is_empty() && *b != key_a);
+    if let Some(kb) = key_b {
+        let (first_key, second_key) = if key_a <= kb {
+            (key_a.as_str(), kb.as_str())
+        } else {
+            (kb.as_str(), key_a.as_str())
+        };
+        let l1 = project_manifest_lock(first_key);
+        let l2 = project_manifest_lock(second_key);
+        let _g1 = l1.lock().unwrap_or_else(|e| e.into_inner());
+        let _g2 = l2.lock().unwrap_or_else(|e| e.into_inner());
+        f()
+    } else {
+        let l1 = project_manifest_lock(&key_a);
+        let _g1 = l1.lock().unwrap_or_else(|e| e.into_inner());
+        f()
+    }
+}
+
+/// Strictly reads and parses `<folder>/project.akun.json`.
+/// Never fabricates an empty fallback `ProjectManifest` — protects against wiping data if the file is 0-byte or malformed.
+pub fn read_manifest_strict(folder: &Path) -> Result<ProjectManifest, String> {
+    let manifest_path = folder.join("project.akun.json");
+    let raw = std::fs::read_to_string(&manifest_path).map_err(|e| {
+        format!(
+            "Không đọc được hồ sơ dự án tại {}: {e}",
+            manifest_path.display()
+        )
+    })?;
+    if raw.trim().is_empty() {
+        return Err(format!(
+            "Hồ sơ dự án tại {} đang rỗng (0 byte); từ chối ghi đè bằng cấu hình mặc định.",
+            manifest_path.display()
+        ));
+    }
+    serde_json::from_str::<ProjectManifest>(&raw).map_err(|e| {
+        format!(
+            "Lỗi cú pháp JSON trong {}: {e}",
+            manifest_path.display()
+        )
+    })
+}
+
+/// Synchronized Read-Modify-Write helper for background workers (`GpuJobQueue`) and partial updates.
+pub fn mutate_project_manifest<F>(
+    conn: &Connection,
+    slug: &str,
+    mutate_fn: F,
+) -> Result<ProjectRecord, String>
+where
+    F: FnOnce(&mut ProjectManifest) -> Result<(), String>,
+{
+    mutate_project_manifest_in_root(conn, &akunarch_projects_root(), slug, mutate_fn)
+}
+
+pub fn mutate_project_manifest_in_root<F>(
+    conn: &Connection,
+    projects_root: &Path,
+    slug: &str,
+    mutate_fn: F,
+) -> Result<ProjectRecord, String>
+where
+    F: FnOnce(&mut ProjectManifest) -> Result<(), String>,
+{
+    let clean_slug = sanitize_project_slug(slug)?;
+    with_slug_locks(&clean_slug, None, || {
+        let mut proj = get_project_by_slug(conn, &clean_slug)?
+            .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
+        mutate_fn(&mut proj.manifest)?;
+        let target_slug = sanitize_project_slug(&proj.manifest.slug)?;
+        if target_slug != clean_slug {
+            return Err("mutate_project_manifest không cho phép đổi slug trực tiếp.".to_string());
+        }
+        update_project_manifest_locked(conn, projects_root, Some(&clean_slug), &mut proj.manifest)
+    })
+}
+
 pub fn update_project_manifest_in_root(
+    conn: &Connection,
+    projects_root: &Path,
+    original_slug: Option<&str>,
+    manifest: &mut ProjectManifest,
+) -> Result<ProjectRecord, String> {
+    let new_slug = sanitize_project_slug(&manifest.slug)?;
+    let lookup_slug = original_slug
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .and_then(|s| sanitize_project_slug(s).ok())
+        .unwrap_or_else(|| new_slug.clone());
+    with_slug_locks(&lookup_slug, Some(&new_slug), || {
+        update_project_manifest_locked(conn, projects_root, Some(&lookup_slug), manifest)
+    })
+}
+
+fn update_project_manifest_locked(
     conn: &Connection,
     projects_root: &Path,
     original_slug: Option<&str>,
@@ -755,10 +975,28 @@ pub fn update_project_manifest_in_root(
         .and_then(|s| sanitize_project_slug(s).ok())
         .unwrap_or_else(|| new_slug.clone());
 
-    let prev_record = get_project_by_slug(conn, &lookup_slug)?;
+    let prev_db_row: Option<(String, String, String)> = conn
+        .query_row(
+            "SELECT folder_path, kind, planet FROM projects WHERE slug = ?1",
+            params![lookup_slug],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    let prev_disk_manifest = prev_db_row
+        .as_ref()
+        .and_then(|(fp, _, _)| read_manifest_strict(Path::new(fp)).ok());
 
     if lookup_slug != new_slug {
-        if get_project_by_slug(conn, &new_slug)?.is_some() {
+        let taken: Option<i64> = conn
+            .query_row(
+                "SELECT id FROM projects WHERE slug = ?1",
+                params![new_slug],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if taken.is_some() {
             return Err(format!(
                 "Không thể đổi sang slug '{new_slug}' vì dự án khác đã sử dụng slug này."
             ));
@@ -770,9 +1008,9 @@ pub fn update_project_manifest_in_root(
                 target_folder.display()
             ));
         }
-        let old_folder = prev_record
+        let old_folder = prev_db_row
             .as_ref()
-            .map(|r| PathBuf::from(&r.folder_path))
+            .map(|(fp, _, _)| PathBuf::from(fp))
             .unwrap_or_else(|| projects_root.join(&lookup_slug));
         if old_folder.exists() && !lookup_slug.eq_ignore_ascii_case(&new_slug) {
             std::fs::rename(&old_folder, &target_folder).map_err(|e| {
@@ -783,47 +1021,52 @@ pub fn update_project_manifest_in_root(
             })?;
         }
         relocate_manifest_paths(manifest, &old_folder, &target_folder);
-        conn.execute(
-            "UPDATE projects SET slug = ?2, folder_path = ?3 WHERE slug = ?1",
-            params![
-                lookup_slug,
-                new_slug,
-                target_folder.to_string_lossy().to_string()
-            ],
-        )
-        .map_err(|e| format!("Lỗi cập nhật slug dự án trong akunarch.db: {e}"))?;
+        relocate_vn_episode_on_disk(&old_folder, &target_folder);
     }
 
     let folder = ensure_project_folder_tree(projects_root, &manifest.slug)?;
     write_manifest_file(&folder, manifest)?;
-    upsert_project_row_from_manifest(conn, &folder, manifest, true)?;
 
-    if let Some(prev) = prev_record {
-        if prev.manifest.kind == "open_world"
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("Lỗi mở transaction akunarch.db: {e}"))?;
+    if lookup_slug != new_slug {
+        tx.execute(
+            "UPDATE projects SET slug = ?2, folder_path = ?3 WHERE slug = ?1",
+            params![
+                lookup_slug,
+                new_slug,
+                folder.to_string_lossy().to_string()
+            ],
+        )
+        .map_err(|e| format!("Lỗi cập nhật slug dự án trong akunarch.db: {e}"))?;
+    }
+    upsert_project_row_from_manifest(&tx, &folder, manifest, true)?;
+
+    if let Some(prev_m) = prev_disk_manifest {
+        if prev_m.kind == "open_world"
             && (manifest.kind != "open_world"
-                || manifest.planet != prev.manifest.planet
-                || manifest.chunk_x != prev.manifest.chunk_x
-                || manifest.chunk_z != prev.manifest.chunk_z)
+                || manifest.planet != prev_m.planet
+                || manifest.chunk_x != prev_m.chunk_x
+                || manifest.chunk_z != prev_m.chunk_z)
         {
-            let still_owned = list_projects(conn)?.iter().any(|other| {
+            let still_owned = list_projects(&tx)?.iter().any(|other| {
                 other.slug != new_slug
                     && other.manifest.kind == "open_world"
-                    && other.manifest.planet == prev.manifest.planet
-                    && other.manifest.chunk_x == prev.manifest.chunk_x
-                    && other.manifest.chunk_z == prev.manifest.chunk_z
+                    && other.manifest.planet == prev_m.planet
+                    && other.manifest.chunk_x == prev_m.chunk_x
+                    && other.manifest.chunk_z == prev_m.chunk_z
             });
             if !still_owned {
-                let _ = conn.execute(
+                let _ = tx.execute(
                     "DELETE FROM world_chunks WHERE planet = ?1 AND chunk_x = ?2 AND chunk_z = ?3",
-                    params![
-                        prev.manifest.planet,
-                        prev.manifest.chunk_x,
-                        prev.manifest.chunk_z
-                    ],
+                    params![prev_m.planet, prev_m.chunk_x, prev_m.chunk_z],
                 );
             }
         }
     }
+    tx.commit()
+        .map_err(|e| format!("Lỗi commit cập nhật dự án vào akunarch.db: {e}"))?;
 
     get_project_by_slug(conn, &manifest.slug)?
         .ok_or_else(|| "Không tìm thấy dự án sau khi cập nhật.".to_string())
@@ -831,10 +1074,24 @@ pub fn update_project_manifest_in_root(
 
 fn write_manifest_file(folder: &Path, manifest: &ProjectManifest) -> Result<PathBuf, String> {
     let manifest_path = folder.join("project.akun.json");
+    let tmp_path = folder.join("project.akun.json.tmp");
     let pretty = serde_json::to_string_pretty(manifest)
         .map_err(|e| format!("Lỗi tuần tự hóa project.akun.json: {e}"))?;
-    std::fs::write(&manifest_path, format!("{pretty}\n"))
-        .map_err(|e| format!("Không ghi được {}: {e}", manifest_path.display()))?;
+    let payload = format!("{pretty}\n");
+    let write_res = (|| -> std::io::Result<()> {
+        let mut file = std::fs::File::create(&tmp_path)?;
+        file.write_all(payload.as_bytes())?;
+        file.sync_all()?;
+        Ok(())
+    })();
+    if let Err(e) = write_res {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(format!("Không ghi được file tạm {}: {e}", tmp_path.display()));
+    }
+    if let Err(e) = std::fs::rename(&tmp_path, &manifest_path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(format!("Không thay thế nguyên tử {}: {e}", manifest_path.display()));
+    }
     Ok(manifest_path)
 }
 
@@ -948,6 +1205,7 @@ pub fn rescan_projects_in_root(
         .map_err(|e| format!("Không mở được thư mục projects {}: {e}", projects_root.display()))?;
 
     let mut discovered_slugs = std::collections::HashSet::new();
+    let mut skipped_existing_folders = std::collections::HashSet::new();
 
     if let Ok(entries) = std::fs::read_dir(projects_root) {
         let mut folders: Vec<PathBuf> = entries
@@ -963,9 +1221,11 @@ pub fn rescan_projects_in_root(
                 continue;
             }
             let Ok(raw) = std::fs::read_to_string(&manifest_file) else {
+                skipped_existing_folders.insert(folder);
                 continue;
             };
             let Ok(mut manifest) = serde_json::from_str::<ProjectManifest>(&raw) else {
+                skipped_existing_folders.insert(folder);
                 continue;
             };
 
@@ -1027,6 +1287,9 @@ pub fn rescan_projects_in_root(
             }
 
             let relocated = relocate_manifest_paths(&mut manifest, &folder, &active_folder);
+            if active_folder != folder {
+                relocate_vn_episode_on_disk(&folder, &active_folder);
+            }
             let needs_manifest_rewrite =
                 manifest.slug != clean_slug || active_folder != folder || relocated;
             manifest.slug = clean_slug.clone();
@@ -1076,36 +1339,73 @@ pub fn rescan_projects_in_root(
     }
 
     // Prune ghost rows whose project.akun.json was deleted from disk under projects_root
-    let mut stale_ids: Vec<i64> = Vec::new();
-    if let Ok(mut stmt) = conn.prepare("SELECT id, slug, folder_path FROM projects") {
+    let mut stale_rows: Vec<(i64, String)> = Vec::new();
+    if let Ok(mut stmt) = conn.prepare("SELECT id, slug, kind, folder_path FROM projects") {
         if let Ok(rows) = stmt.query_map([], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, String>(1)?,
                 r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
             ))
         }) {
             for row in rows.flatten() {
-                let (pid, pslug, fpath) = row;
+                let (pid, pslug, pkind, fpath) = row;
                 let fp = Path::new(&fpath);
                 let in_this_root = fp.starts_with(projects_root);
                 let manifest_exists = fp.join("project.akun.json").is_file();
+                if skipped_existing_folders.contains(fp) {
+                    continue;
+                }
                 if (in_this_root && !discovered_slugs.contains(&pslug)) || !manifest_exists {
-                    stale_ids.push(pid);
+                    stale_rows.push((pid, pkind));
                 }
             }
         }
     }
-    for pid in stale_ids {
-        let _ = conn.execute(
-            "UPDATE gpu_jobs SET project_id = NULL WHERE project_id = ?1",
-            params![pid],
-        );
-        let _ = conn.execute(
-            "UPDATE sync_logs SET project_id = NULL WHERE project_id = ?1",
-            params![pid],
-        );
-        let _ = conn.execute("DELETE FROM projects WHERE id = ?1", params![pid]);
+    if !stale_rows.is_empty() {
+        let had_stale_open_world = stale_rows.iter().any(|(_, k)| k == "open_world");
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|e| format!("Lỗi mở transaction dọn dự án mồ côi: {e}"))?;
+        for (pid, _) in &stale_rows {
+            let _ = tx.execute(
+                "UPDATE gpu_jobs SET project_id = NULL WHERE project_id = ?1",
+                params![pid],
+            );
+            let _ = tx.execute(
+                "UPDATE sync_logs SET project_id = NULL WHERE project_id = ?1",
+                params![pid],
+            );
+            let _ = tx.execute("DELETE FROM projects WHERE id = ?1", params![pid]);
+        }
+        if had_stale_open_world {
+            let live_chunk_coords: std::collections::HashSet<(String, i32, i32)> =
+                list_projects(&tx)?
+                    .into_iter()
+                    .filter(|p| p.manifest.kind == "open_world")
+                    .map(|p| (p.manifest.planet, p.manifest.chunk_x, p.manifest.chunk_z))
+                    .collect();
+            let mut existing_chunks: Vec<(i64, String, i32, i32)> = Vec::new();
+            if let Ok(mut wc_stmt) =
+                tx.prepare("SELECT id, planet, chunk_x, chunk_z FROM world_chunks")
+            {
+                if let Ok(wc_rows) = wc_stmt.query_map([], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+                }) {
+                    for wc in wc_rows.flatten() {
+                        existing_chunks.push(wc);
+                    }
+                }
+            }
+            for (wc_id, planet, cx, cz) in existing_chunks {
+                if !live_chunk_coords.contains(&(planet, cx, cz)) {
+                    let _ = tx.execute("DELETE FROM world_chunks WHERE id = ?1", params![wc_id]);
+                }
+            }
+        }
+        tx.commit()
+            .map_err(|e| format!("Lỗi commit dọn dự án mồ côi: {e}"))?;
     }
 
     list_projects(conn)
@@ -1184,6 +1484,7 @@ pub fn list_projects(conn: &Connection) -> Result<Vec<ProjectRecord>, String> {
                 created_at: r.get(11)?,
                 updated_at: r.get(12)?,
                 manifest,
+                saved_path: None,
             })
         })
         .map_err(|e| format!("Lỗi duyệt danh sách dự án: {e}"))?;
@@ -1196,8 +1497,74 @@ pub fn list_projects(conn: &Connection) -> Result<Vec<ProjectRecord>, String> {
 }
 
 pub fn get_project_by_slug(conn: &Connection, slug: &str) -> Result<Option<ProjectRecord>, String> {
-    let all = list_projects(conn)?;
-    Ok(all.into_iter().find(|p| p.slug == slug))
+    let row = conn
+        .query_row(
+            "SELECT id, slug, title, kind, planet, region_slug, cowriter_entity_id, chapter_no,
+                    folder_path, status, last_synced_at, created_at, updated_at
+             FROM projects
+             WHERE slug = ?1",
+            params![slug],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, String>(5)?,
+                    r.get::<_, Option<i64>>(6)?,
+                    r.get::<_, Option<i32>>(7)?,
+                    r.get::<_, String>(8)?,
+                    r.get::<_, String>(9)?,
+                    r.get::<_, Option<String>>(10)?,
+                    r.get::<_, String>(11)?,
+                    r.get::<_, String>(12)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|e| format!("Lỗi truy vấn dự án '{slug}': {e}"))?;
+
+    let Some((
+        id,
+        row_slug,
+        title,
+        kind,
+        planet,
+        region_slug,
+        cowriter_entity_id,
+        chapter_no,
+        folder_path,
+        status,
+        last_synced_at,
+        created_at,
+        updated_at,
+    )) = row
+    else {
+        return Ok(None);
+    };
+
+    let folder = Path::new(&folder_path);
+    let manifest_path_buf = folder.join("project.akun.json");
+    let manifest = read_manifest_strict(folder)?;
+    Ok(Some(ProjectRecord {
+        id,
+        slug: row_slug,
+        title,
+        kind,
+        planet,
+        region_slug,
+        cowriter_entity_id,
+        chapter_no,
+        folder_path,
+        manifest_path: manifest_path_buf.to_string_lossy().to_string(),
+        status,
+        last_synced_at,
+        created_at,
+        updated_at,
+        manifest,
+        saved_path: None,
+    }))
 }
 
 pub fn export_project_akunbundle(conn: &Connection, slug: &str) -> Result<String, String> {
@@ -1433,56 +1800,73 @@ pub fn import_external_file_in_root(
     set_primary: bool,
 ) -> Result<ProjectRecord, String> {
     let clean_slug = sanitize_project_slug(slug)?;
-    let mut project = get_project_by_slug(conn, &clean_slug)?
-        .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
-    let (subdir, allowed_exts) = asset_kind_subdir_and_exts(asset_kind)?;
+    with_slug_locks(&clean_slug, None, || {
+        let mut project = get_project_by_slug(conn, &clean_slug)?
+            .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
+        let (subdir, allowed_exts) = asset_kind_subdir_and_exts(asset_kind)?;
 
-    let src = Path::new(source_path.trim());
-    if !src.is_file() {
-        return Err(format!("Tệp nguồn không tồn tại trên ổ đĩa: {}", src.display()));
-    }
-    let raw_fname = src
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or_else(|| "Tên tệp nguồn không hợp lệ.".to_string())?;
-    let safe_fname = sanitize_asset_filename(raw_fname, allowed_exts)?;
+        let src = Path::new(source_path.trim());
+        if !src.is_file() {
+            return Err(format!("Tệp nguồn không tồn tại trên ổ đĩa: {}", src.display()));
+        }
+        let raw_fname = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| "Tên tệp nguồn không hợp lệ.".to_string())?;
+        let safe_fname = sanitize_asset_filename(raw_fname, allowed_exts)?;
 
-    let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
-    let target_dir = folder.join(subdir);
-    // Đầu ra của job GPU đã nằm sẵn trong thư mục con của dự án → giữ nguyên tên (không sinh bản sao `_` thứ hai)
-    let already_inside = src
-        .parent()
-        .and_then(|p| std::fs::canonicalize(p).ok())
-        .zip(std::fs::canonicalize(&target_dir).ok())
-        .is_some_and(|(a, b)| a == b);
-    let dest_path = if already_inside { src.to_path_buf() } else { target_dir.join(&safe_fname) };
+        let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
+        let target_dir = folder.join(subdir);
+        // Đầu ra của job GPU đã nằm sẵn trong thư mục con của dự án → giữ nguyên tên (không sinh bản sao `_` thứ hai)
+        let already_inside = src
+            .parent()
+            .and_then(|p| std::fs::canonicalize(p).ok())
+            .zip(std::fs::canonicalize(&target_dir).ok())
+            .is_some_and(|(a, b)| a == b);
+        let dest_path = if already_inside {
+            src.to_path_buf()
+        } else {
+            target_dir.join(&safe_fname)
+        };
 
-    let same_file = std::fs::canonicalize(src)
-        .ok()
-        .zip(std::fs::canonicalize(&dest_path).ok())
-        .is_some_and(|(a, b)| a == b);
-    if !same_file {
-        std::fs::copy(src, &dest_path).map_err(|e| {
-            format!(
-                "Không sao chép được '{}' vào '{}': {e}",
-                src.display(),
-                dest_path.display()
-            )
-        })?;
-    }
+        let same_file = std::fs::canonicalize(src)
+            .ok()
+            .zip(std::fs::canonicalize(&dest_path).ok())
+            .is_some_and(|(a, b)| a == b);
+        if !same_file {
+            std::fs::copy(src, &dest_path).map_err(|e| {
+                format!(
+                    "Không sao chép được '{}' vào '{}': {e}",
+                    src.display(),
+                    dest_path.display()
+                )
+            })?;
+        }
+        if subdir == "clockwork" {
+            let _ = crate::gpu_queue::archive_stale_master_glb(&dest_path);
+        }
 
-    if is_mechanism_kind(asset_kind) {
-        project.manifest.clockwork.mechanism_glb_path = Some(dest_path.to_string_lossy().to_string());
-    } else {
-        apply_imported_asset_to_manifest(
+        if is_mechanism_kind(asset_kind) {
+            project.manifest.clockwork.mechanism_glb_path =
+                Some(dest_path.to_string_lossy().to_string());
+        } else {
+            apply_imported_asset_to_manifest(
+                &mut project.manifest,
+                subdir,
+                &dest_path,
+                Some(src),
+                set_primary,
+            );
+        }
+        let mut updated = update_project_manifest_locked(
+            conn,
+            projects_root,
+            Some(&clean_slug),
             &mut project.manifest,
-            subdir,
-            &dest_path,
-            Some(src),
-            set_primary,
-        );
-    }
-    update_project_manifest_in_root(conn, projects_root, Some(&clean_slug), &mut project.manifest)
+        )?;
+        updated.saved_path = Some(dest_path.to_string_lossy().to_string());
+        Ok(updated)
+    })
 }
 
 pub fn upload_asset_bytes(
@@ -1514,34 +1898,53 @@ pub fn upload_asset_bytes_in_root(
     set_primary: bool,
 ) -> Result<ProjectRecord, String> {
     let clean_slug = sanitize_project_slug(slug)?;
-    let mut project = get_project_by_slug(conn, &clean_slug)?
-        .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
-    let (subdir, allowed_exts) = asset_kind_subdir_and_exts(asset_kind)?;
-    let safe_fname = sanitize_asset_filename(file_name, allowed_exts)?;
+    with_slug_locks(&clean_slug, None, || {
+        let mut project = get_project_by_slug(conn, &clean_slug)?
+            .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
+        let (subdir, allowed_exts) = asset_kind_subdir_and_exts(asset_kind)?;
+        let safe_fname = sanitize_asset_filename(file_name, allowed_exts)?;
 
-    let raw_b64 = bytes_base64
-        .trim()
-        .split_once(',')
-        .map(|(_, payload)| payload)
-        .unwrap_or_else(|| bytes_base64.trim());
-    let decoded = base64::engine::general_purpose::STANDARD
-        .decode(raw_b64)
-        .map_err(|e| format!("Dữ liệu tệp tải lên không đúng chuẩn Base64: {e}"))?;
-    if decoded.is_empty() {
-        return Err("Tệp tải lên rỗng (0 bytes).".to_string());
-    }
+        let raw_b64 = bytes_base64
+            .trim()
+            .split_once(',')
+            .map(|(_, payload)| payload)
+            .unwrap_or_else(|| bytes_base64.trim());
+        let decoded = base64::engine::general_purpose::STANDARD
+            .decode(raw_b64)
+            .map_err(|e| format!("Dữ liệu tệp tải lên không đúng chuẩn Base64: {e}"))?;
+        if decoded.is_empty() {
+            return Err("Tệp tải lên rỗng (0 bytes).".to_string());
+        }
 
-    let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
-    let dest_path = folder.join(subdir).join(&safe_fname);
-    std::fs::write(&dest_path, &decoded)
-        .map_err(|e| format!("Không ghi được tệp {}: {e}", dest_path.display()))?;
+        let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
+        let dest_path = folder.join(subdir).join(&safe_fname);
+        std::fs::write(&dest_path, &decoded)
+            .map_err(|e| format!("Không ghi được tệp {}: {e}", dest_path.display()))?;
+        if subdir == "clockwork" {
+            let _ = crate::gpu_queue::archive_stale_master_glb(&dest_path);
+        }
 
-    if is_mechanism_kind(asset_kind) {
-        project.manifest.clockwork.mechanism_glb_path = Some(dest_path.to_string_lossy().to_string());
-    } else {
-        apply_imported_asset_to_manifest(&mut project.manifest, subdir, &dest_path, None, set_primary);
-    }
-    update_project_manifest_in_root(conn, projects_root, Some(&clean_slug), &mut project.manifest)
+        if is_mechanism_kind(asset_kind) {
+            project.manifest.clockwork.mechanism_glb_path =
+                Some(dest_path.to_string_lossy().to_string());
+        } else {
+            apply_imported_asset_to_manifest(
+                &mut project.manifest,
+                subdir,
+                &dest_path,
+                None,
+                set_primary,
+            );
+        }
+        let mut updated = update_project_manifest_locked(
+            conn,
+            projects_root,
+            Some(&clean_slug),
+            &mut project.manifest,
+        )?;
+        updated.saved_path = Some(dest_path.to_string_lossy().to_string());
+        Ok(updated)
+    })
 }
 
 fn decode_png_payload(raw: &str, label: &str) -> Result<Vec<u8>, String> {
@@ -1591,64 +1994,66 @@ pub fn save_manga_plates_in_root(
     depth_png_base64: &str,
 ) -> Result<MangaPlateExportResult, String> {
     let clean_slug = sanitize_project_slug(slug)?;
-    let mut project = get_project_by_slug(conn, &clean_slug)?
-        .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
-    let beauty_bytes = decode_png_payload(beauty_png_base64, "beauty_plate.png")?;
-    let depth_bytes = decode_png_payload(depth_png_base64, "depth_map.png")?;
+    with_slug_locks(&clean_slug, None, || {
+        let mut project = get_project_by_slug(conn, &clean_slug)?
+            .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
+        let beauty_bytes = decode_png_payload(beauty_png_base64, "beauty_plate.png")?;
+        let depth_bytes = decode_png_payload(depth_png_base64, "depth_map.png")?;
 
-    let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
-    let plates_dir = folder.join("manga_plates");
-    std::fs::create_dir_all(&plates_dir)
-        .map_err(|e| format!("Không tạo được thư mục manga_plates: {e}"))?;
+        let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
+        let plates_dir = folder.join("manga_plates");
+        std::fs::create_dir_all(&plates_dir)
+            .map_err(|e| format!("Không tạo được thư mục manga_plates: {e}"))?;
 
-    // 1. Canonical latest plate pair (`beauty_plate.png` + `depth_map.png`)
-    let canonical_beauty = plates_dir.join("beauty_plate.png");
-    let canonical_depth = plates_dir.join("depth_map.png");
-    std::fs::write(&canonical_beauty, &beauty_bytes)
-        .map_err(|e| format!("Không ghi được {}: {e}", canonical_beauty.display()))?;
-    std::fs::write(&canonical_depth, &depth_bytes)
-        .map_err(|e| format!("Không ghi được {}: {e}", canonical_depth.display()))?;
+        // 1. Canonical latest plate pair (`beauty_plate.png` + `depth_map.png`)
+        let canonical_beauty = plates_dir.join("beauty_plate.png");
+        let canonical_depth = plates_dir.join("depth_map.png");
+        std::fs::write(&canonical_beauty, &beauty_bytes)
+            .map_err(|e| format!("Không ghi được {}: {e}", canonical_beauty.display()))?;
+        std::fs::write(&canonical_depth, &depth_bytes)
+            .map_err(|e| format!("Không ghi được {}: {e}", canonical_depth.display()))?;
 
-    // 2. Timestamped archive copies so multiple camera angles are preserved
-    let now = Utc::now();
-    let stamp = now.format("%Y%m%d_%H%M%S").to_string();
-    let idx = project.manifest.manga_plates.len() + 1;
-    let plate_id = format!("plate_{idx:02}_{stamp}");
-    let arch_beauty = plates_dir.join(format!("{plate_id}_beauty.png"));
-    let arch_depth = plates_dir.join(format!("{plate_id}_depth.png"));
-    let _ = std::fs::write(&arch_beauty, &beauty_bytes);
-    let _ = std::fs::write(&arch_depth, &depth_bytes);
+        // 2. Timestamped archive copies so multiple camera angles are preserved
+        let now = Utc::now();
+        let stamp = now.format("%Y%m%d_%H%M%S").to_string();
+        let idx = project.manifest.manga_plates.len() + 1;
+        let plate_id = format!("plate_{idx:02}_{stamp}");
+        let arch_beauty = plates_dir.join(format!("{plate_id}_beauty.png"));
+        let arch_depth = plates_dir.join(format!("{plate_id}_depth.png"));
+        let _ = std::fs::write(&arch_beauty, &beauty_bytes);
+        let _ = std::fs::write(&arch_depth, &depth_bytes);
 
-    let capture = MangaPlateCapture {
-        id: plate_id,
-        label: label
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(String::from)
-            .unwrap_or_else(|| format!("Góc quay Manga #{idx} ({width}×{height})")),
-        beauty_path: arch_beauty.to_string_lossy().to_string(),
-        depth_path: arch_depth.to_string_lossy().to_string(),
-        width,
-        height,
-        created_at: now.to_rfc3339(),
-    };
-    project.manifest.manga_plates.insert(0, capture.clone());
-    if project.manifest.manga_plates.len() > 24 {
-        project.manifest.manga_plates.truncate(24);
-    }
+        let capture = MangaPlateCapture {
+            id: plate_id,
+            label: label
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .unwrap_or_else(|| format!("Góc quay Manga #{idx} ({width}×{height})")),
+            beauty_path: arch_beauty.to_string_lossy().to_string(),
+            depth_path: arch_depth.to_string_lossy().to_string(),
+            width,
+            height,
+            created_at: now.to_rfc3339(),
+        };
+        project.manifest.manga_plates.insert(0, capture.clone());
+        if project.manifest.manga_plates.len() > 24 {
+            project.manifest.manga_plates.truncate(24);
+        }
 
-    let updated = update_project_manifest_in_root(
-        conn,
-        projects_root,
-        Some(&clean_slug),
-        &mut project.manifest,
-    )?;
+        let updated = update_project_manifest_locked(
+            conn,
+            projects_root,
+            Some(&clean_slug),
+            &mut project.manifest,
+        )?;
 
-    Ok(MangaPlateExportResult {
-        plate: capture,
-        beauty_plate_path: canonical_beauty.to_string_lossy().to_string(),
-        depth_map_path: canonical_depth.to_string_lossy().to_string(),
-        project: updated,
+        Ok(MangaPlateExportResult {
+            plate: capture,
+            beauty_plate_path: canonical_beauty.to_string_lossy().to_string(),
+            depth_map_path: canonical_depth.to_string_lossy().to_string(),
+            project: updated,
+        })
     })
 }
 
@@ -2164,6 +2569,213 @@ mod tests {
         assert!(manga_res.beauty_plate_path.ends_with(r"manga_plates\beauty_plate.png"));
         assert!(manga_res.depth_map_path.ends_with(r"manga_plates\depth_map.png"));
         assert_eq!(manga_res.project.manifest.manga_plates.len(), 1);
+
+        let _ = std::fs::remove_dir_all(&tmp_root);
+    }
+
+    #[test]
+    fn bug03_strict_manifest_rejects_corrupt_json_and_concurrent_mutations_preserve_fields() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "akunarch_bug03_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(103)
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let db_path = tmp_dir.join("akunarch.db");
+        let proj_root = tmp_dir.join("projects");
+        let conn = crate::db::open_akunarch_db_at(&db_path).unwrap();
+
+        let created = create_project_in_root(
+            &conn,
+            &proj_root,
+            CreateProjectInput {
+                slug: "atomic-citadel".into(),
+                title: "Thành Trì Nguyên Tử".into(),
+                title_en: "Atomic Citadel".into(),
+                kind: "clockwork".into(),
+                planet: "akunalia".into(),
+                region_slug: "eryndor".into(),
+                era: "".into(),
+                era_year: None,
+                lat: None,
+                lng: None,
+                biome: "temperate".into(),
+                chunk_x: 0,
+                chunk_z: 0,
+                cowriter_entity_id: None,
+                cowriter_key: "".into(),
+                unlock_chapter: Some(1),
+                description_vi: "Kiểm tra ghi nguyên tử.".into(),
+                description_en: "Atomic write test.".into(),
+                local_image_path: None,
+                concept_paths: vec![],
+                bgm_audio_path: None,
+                glb_path: None,
+            },
+        )
+        .unwrap();
+
+        let manifest_file = Path::new(&created.folder_path).join("project.akun.json");
+        let good_bytes = std::fs::read(&manifest_file).unwrap();
+
+        // 1. Corrupt / 0-byte manifest must NEVER be overwritten with empty defaults
+        std::fs::write(&manifest_file, b"").unwrap();
+        assert!(
+            mutate_project_manifest_in_root(&conn, &proj_root, "atomic-citadel", |m| {
+                m.era = "Mới".into();
+                Ok(())
+            })
+            .is_err(),
+            "0-byte manifest must error instead of silently resetting to defaults"
+        );
+        assert_eq!(std::fs::read(&manifest_file).unwrap().len(), 0);
+
+        // Restore valid JSON and run 2 concurrent mutations across threads
+        std::fs::write(&manifest_file, &good_bytes).unwrap();
+        let db1 = db_path.clone();
+        let root1 = proj_root.clone();
+        let t1 = std::thread::spawn(move || {
+            let c1 = crate::db::open_akunarch_db_at(&db1).unwrap();
+            mutate_project_manifest_in_root(&c1, &root1, "atomic-citadel", |m| {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                m.cinema.vfx_preset = "ember_sparks".into();
+                Ok(())
+            })
+            .unwrap();
+        });
+
+        let db2 = db_path.clone();
+        let root2 = proj_root.clone();
+        let t2 = std::thread::spawn(move || {
+            let c2 = crate::db::open_akunarch_db_at(&db2).unwrap();
+            mutate_project_manifest_in_root(&c2, &root2, "atomic-citadel", |m| {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                m.bgm_audio_path = Some("audio/master.flac".into());
+                Ok(())
+            })
+            .unwrap();
+        });
+
+        t1.join().unwrap();
+        t2.join().unwrap();
+
+        let reloaded = get_project_by_slug(&conn, "atomic-citadel").unwrap().unwrap();
+        assert_eq!(reloaded.manifest.cinema.vfx_preset, "ember_sparks");
+        assert_eq!(reloaded.manifest.bgm_audio_path.as_deref(), Some("audio/master.flac"));
+
+        let disk_manifest = read_manifest_strict(Path::new(&created.folder_path)).unwrap();
+        assert_eq!(disk_manifest.cinema.vfx_preset, "ember_sparks");
+        assert_eq!(disk_manifest.bgm_audio_path.as_deref(), Some("audio/master.flac"));
+
+        let leftover_tmps: Vec<_> = std::fs::read_dir(&created.folder_path)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(leftover_tmps.is_empty(), "atomic write must leave zero .tmp files");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn bug14_and_bug19_chunk_placement_serde_and_slug_rename_relocates_all_paths() {
+        // BUG-14: deserialize legacy label/slug_ref, serialize canonical title/slug
+        let legacy: ChunkPlacementItem = serde_json::from_value(serde_json::json!({
+            "id": "pl_1",
+            "label": "Đài Thiên Văn",
+            "slug_ref": "eryndor-clocktower-concept",
+            "glb_path": "E:/tmp/tower.glb",
+            "x": 10.0,
+            "y": 0.0,
+            "z": -5.0
+        }))
+        .unwrap();
+        assert_eq!(legacy.label, "Đài Thiên Văn");
+        assert_eq!(legacy.slug_ref, "eryndor-clocktower-concept");
+        let serialized = serde_json::to_value(&legacy).unwrap();
+        assert_eq!(serialized["title"], "Đài Thiên Văn");
+        assert_eq!(serialized["slug"], "eryndor-clocktower-concept");
+        assert!(serialized.get("label").is_none());
+        assert!(serialized.get("slug_ref").is_none());
+
+        // BUG-19: renaming project slug relocates mechanism_glb_path, preview_render_path, vn_triggers, and stage_vn/episode.json
+        let conn = Connection::open_in_memory().unwrap();
+        init_schema(&conn).unwrap();
+        let tmp_root = std::env::temp_dir().join(format!(
+            "akunarch_bug19_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(119)
+        ));
+        let p = create_project_in_root(
+            &conn,
+            &tmp_root,
+            CreateProjectInput {
+                slug: "old-spire".into(),
+                title: "Tháp Cũ".into(),
+                title_en: "Old Spire".into(),
+                kind: "vn_episode".into(),
+                planet: "akunalia".into(),
+                region_slug: "eryndor".into(),
+                era: "".into(),
+                era_year: None,
+                lat: None,
+                lng: None,
+                biome: "temperate".into(),
+                chunk_x: 0,
+                chunk_z: 0,
+                cowriter_entity_id: None,
+                cowriter_key: "".into(),
+                unlock_chapter: Some(1),
+                description_vi: "".into(),
+                description_en: "".into(),
+                local_image_path: None,
+                concept_paths: vec![],
+                bgm_audio_path: None,
+                glb_path: None,
+            },
+        )
+        .unwrap();
+
+        let old_folder = PathBuf::from(&p.folder_path);
+        let ep_path = old_folder.join("stage_vn").join("episode.json");
+        let voice_old = old_folder.join("stage_vn").join("voice_n1.wav");
+        std::fs::write(
+            &ep_path,
+            serde_json::to_vec_pretty(&serde_json::json!({
+                "episode_slug": "old-spire",
+                "nodes": [{
+                    "id": "n1",
+                    "voice_audio_path": voice_old.to_string_lossy()
+                }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let mut m = p.manifest.clone();
+        m.slug = "new-spire".into();
+        m.clockwork.mechanism_glb_path = Some(old_folder.join("clockwork").join("mech.glb").to_string_lossy().to_string());
+        m.clockwork.preview_render_path = Some(old_folder.join("clockwork").join("preview.png").to_string_lossy().to_string());
+        m.stage_vn.episode_json_path = Some(ep_path.to_string_lossy().to_string());
+        m.chunks.vn_triggers.push(serde_json::json!({
+            "id": "vt1",
+            "label": "Cổng",
+            "local_episode_path": ep_path.to_string_lossy()
+        }));
+
+        let updated = update_project_manifest_in_root(&conn, &tmp_root, Some("old-spire"), &mut m).unwrap();
+        let new_prefix = tmp_root.join("new-spire").to_string_lossy().to_string();
+        assert!(updated.manifest.clockwork.mechanism_glb_path.as_deref().unwrap().starts_with(&new_prefix));
+        assert!(updated.manifest.clockwork.preview_render_path.as_deref().unwrap().starts_with(&new_prefix));
+        assert!(updated.manifest.chunks.vn_triggers[0]["local_episode_path"]
+            .as_str()
+            .unwrap()
+            .starts_with(&new_prefix));
+
+        let relocated_ep: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(tmp_root.join("new-spire").join("stage_vn").join("episode.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(relocated_ep["episode_slug"], "new-spire");
+        assert!(relocated_ep["nodes"][0]["voice_audio_path"].as_str().unwrap().starts_with(&new_prefix));
 
         let _ = std::fs::remove_dir_all(&tmp_root);
     }

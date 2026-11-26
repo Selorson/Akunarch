@@ -61,10 +61,30 @@ pub fn plan_reap(
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     for child in &ledger.children {
-        if !same_process(child, live(child.pid).as_ref()) {
-            continue;
+        let mut stack = Vec::new();
+        match live(child.pid) {
+            Some(ref live_proc) if same_process(child, Some(live_proc)) => {
+                stack.push((child.pid, child.created));
+            }
+            Some(_) => {
+                // PID đã bị tiến trình khác tái sử dụng → không đụng tới PID này hay con của nó
+                continue;
+            }
+            None => {
+                // Tiến trình vỏ bọc trực tiếp (powershell.exe / python runner) đã thoát trước khi app chết,
+                // và PID chưa bị ai tái sử dụng → tìm các con trực tiếp sinh ra sau child.created để dọn mồ côi
+                if child.created == 0 || child.exe.trim().is_empty() {
+                    continue;
+                }
+                for (p, pp, c) in snapshot {
+                    if let Some(c) = c {
+                        if *pp == child.pid && *p != child.pid && *c >= child.created {
+                            stack.push((*p, *c));
+                        }
+                    }
+                }
+            }
         }
-        let mut stack = vec![(child.pid, child.created)];
         while let Some((pid, created)) = stack.pop() {
             if !seen.insert(pid) {
                 continue;
@@ -134,6 +154,64 @@ impl Drop for ChildGuard {
             }
         }
     }
+}
+
+/// Job Object riêng cho từng lệnh `run_hidden_command` (`KILL_ON_JOB_CLOSE`).
+/// Khi lệnh kết thúc, quá hạn hoặc bị hủy qua `gpu_cancel_job`, `Drop` đóng handle Job Object →
+/// nhân Windows tự kết liễu tức thì toàn bộ cây tiến trình con + cháu (Blender, ComfyUI :8188, toktx, node...).
+pub struct ScopedJobObject {
+    #[cfg(windows)]
+    handle: Option<isize>,
+}
+
+impl ScopedJobObject {
+    pub fn new_and_assign(child: &tokio::process::Child) -> Self {
+        #[cfg(windows)]
+        {
+            if let Some(raw_h) = child.raw_handle() {
+                if let Some(job) = sys::create_kill_on_close_job() {
+                    let ok = unsafe {
+                        windows_sys::Win32::System::JobObjects::AssignProcessToJobObject(
+                            job,
+                            raw_h as windows_sys::Win32::Foundation::HANDLE,
+                        )
+                    };
+                    if ok != 0 {
+                        return Self {
+                            handle: Some(job as isize),
+                        };
+                    }
+                    unsafe {
+                        windows_sys::Win32::Foundation::CloseHandle(job);
+                    }
+                }
+            }
+            Self { handle: None }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = child;
+            Self {}
+        }
+    }
+}
+
+impl Drop for ScopedJobObject {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        if let Some(h) = self.handle.take() {
+            unsafe {
+                windows_sys::Win32::Foundation::CloseHandle(
+                    h as windows_sys::Win32::Foundation::HANDLE,
+                );
+            }
+        }
+    }
+}
+
+/// Đọc danh tính thực của một PID đang sống (dùng cho kiểm tra lockfile ComfyUI riêng cổng 8189).
+pub fn process_identity(pid: u32) -> Option<ProcIdentity> {
+    sys::identity(pid)
 }
 
 /// Gán con vào job của app và ghi sổ (sổ chỉ ghi khi `init` đã chạy — test không đụng file thật).
@@ -466,6 +544,24 @@ mod tests {
         assert_eq!(got[0], (100, 5000), "gốc giết trước");
         got.sort();
         assert_eq!(got, vec![(100, 5000), (110, 5100), (111, 5200)]);
+    }
+
+    #[test]
+    fn bug05_reaps_orphaned_grandchildren_when_wrapper_root_already_exited() {
+        let ledger = ChildLedger {
+            owner: Some(id(9, 1, "akunarch.exe")),
+            children: vec![id(100, 5000, PY)],
+        };
+        // Wrapper PID 100 đã tự thoát nhưng chưa bị tái sử dụng PID → con 110 & cháu 111 vẫn phải bị thu hồi
+        let live = |_pid: u32| None;
+        let snapshot = [
+            (110, 100, Some(5100)),
+            (111, 110, Some(5200)),
+            (120, 100, Some(4000)), // tạo trước 5000 → không phải con của phiên này
+        ];
+        let mut got = plan_reap(&ledger, &live, &snapshot);
+        got.sort();
+        assert_eq!(got, vec![(110, 5100), (111, 5200)]);
     }
 
     #[test]

@@ -436,6 +436,7 @@ export interface ProjectManifest {
 		vfx_overlay_path?: string | null;
 		comfyui_enabled?: boolean;
 		comfyui_prompt?: string;
+		comfyui_workflow_path?: string | null;
 		source_glb_path?: string | null;
 		voice_track_path?: string | null;
 		bgm_track_path?: string | null;
@@ -467,6 +468,7 @@ export interface ProjectRecord {
 	created_at: string;
 	updated_at: string;
 	manifest: ProjectManifest;
+	saved_path?: string | null;
 }
 
 export interface CreateProjectInput {

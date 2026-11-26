@@ -161,7 +161,8 @@ def convert_image_to_splat_ply(
     if not input_image.is_file():
         raise FileNotFoundError(f"Input image does not exist: {input_image}")
 
-    bgr = cv2.imread(str(input_image), cv2.IMREAD_COLOR)
+    raw_bytes = np.fromfile(str(input_image), dtype=np.uint8)
+    bgr = cv2.imdecode(raw_bytes, cv2.IMREAD_COLOR) if raw_bytes.size > 0 else None
     if bgr is None:
         raise RuntimeError(f"OpenCV failed to decode image: {input_image}")
     rgb_full = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
@@ -189,7 +190,10 @@ def convert_image_to_splat_ply(
                 .cpu()
                 .numpy()
             )
-            cv2.imwrite(str(depth_png), inv_depth_u8)
+            ok, enc = cv2.imencode(".png", inv_depth_u8)
+            if not ok:
+                raise RuntimeError(f"OpenCV failed to encode depth PNG: {depth_png}")
+            enc.tofile(str(depth_png))
 
         # Build curved 3D amphitheater diorama geometry in Three.js Y-up coordinates:
         #   +X = right, +Y = up, -Z = forward into the landscape

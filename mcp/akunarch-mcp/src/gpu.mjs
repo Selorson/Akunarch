@@ -17,6 +17,20 @@ export function gpuJobs(s, limit = 20) {
 	return s.invoke('gpu_list_jobs', { limit });
 }
 
+export async function gpuGetJob(s, jobId) {
+	try {
+		const row = await s.invoke('gpu_get_job', { jobId });
+		if (row) return row;
+	} catch (err) {
+		const msg = String(err?.message ?? err);
+		// Nếu nhị phân akunarch.exe đang mở chưa Hot-Swap lệnh gpu_get_job thì lùi về gpu_list_jobs
+		if (!msg.includes('gpu_get_job') && !msg.includes('unknown')) throw err;
+	}
+	const fallback = (await gpuJobs(s, 200)).find((j) => j.id === jobId);
+	if (!fallback) throw new Error(`Không thấy job #${jobId}.`);
+	return fallback;
+}
+
 export function gpuCancel(s, jobId) {
 	return s.invoke('gpu_cancel_job', { jobId });
 }
@@ -38,12 +52,5 @@ export async function pollUntilDone(
 }
 
 export function gpuWait(s, jobId, timeoutSec = 1800) {
-	return pollUntilDone(
-		async () => {
-			const job = (await gpuJobs(s, 200)).find((j) => j.id === jobId);
-			if (!job) throw new Error(`Không thấy job #${jobId} trong 200 job gần nhất.`);
-			return job;
-		},
-		{ timeoutMs: timeoutSec * 1000 }
-	);
+	return pollUntilDone(() => gpuGetJob(s, jobId), { timeoutMs: timeoutSec * 1000 });
 }

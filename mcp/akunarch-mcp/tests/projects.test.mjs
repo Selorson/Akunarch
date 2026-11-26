@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeManifest, projectPatch, projectGet } from '../src/projects.mjs';
+import { ASSET_KINDS, mergeManifest, projectPatch, projectGet } from '../src/projects.mjs';
 
 test('mergeManifest giữ mọi trường không có trong patch', () => {
 	const cur = { slug: 'a', planet: 'akunalia', clockwork: { glb_path: 'g', preview_render_path: 'p', parts: [1, 2] }, stage_vn: { episode_title: 't' } };
@@ -34,4 +34,11 @@ test('projectPatch gửi manifest đầy đủ và originalSlug', async () => {
 test('projectGet báo lỗi rõ khi không có slug', async () => {
 	const s = { invoke: async () => [] };
 	await assert.rejects(projectGet(s, 'khong-co'), /Không có dự án 'khong-co'/);
+});
+
+test('BUG-10: ASSET_KINDS đồng bộ đủ 15 loại tài nguyên với Rust backend', () => {
+	for (const k of ['concept', 'glb', 'mechanism', 'mechanism_glb', 'splat', 'chunk_splat', 'audio', 'bgm', 'voice', 'tts', 'video', 'intro']) {
+		assert.ok(ASSET_KINDS.includes(k), `thiếu assetKind '${k}'`);
+	}
+	assert.equal(ASSET_KINDS.length, 15);
 });

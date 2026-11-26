@@ -129,6 +129,9 @@
 - **Ảnh xem trước tối ở lòng công trình** (đèn studio không rọi vào trong). Khi nghi một bộ phận "mất" hay "nhỏ", đọc bounding box trong `.glb` trước; vòng 1 Eryndor tưởng tầng bánh răng bé, thật ra đúng 6,3 m nhưng quá mỏng.
 - **Sân khấu app** đặt camera mỗi lần mở có thể khác nhau. Muốn ảnh nhịp so sánh được thì chụp liền trong một lần mở (`seekSec` qua `window.__akunarchStage`).
 - **Server MCP chỉ nạp mã mới khi mở phiên mới.** Trong phiên đang chạy, gọi thẳng `src/*.mjs` bằng script Node.
+- **`validate()` chỉ đo khoảng cách tâm, không đo cao độ.** Hai bánh lệch nhau 6 m vẫn "ăn khớp", bánh nhỏ hơn thân trục vẫn qua. Mọi bản cơ khí nên có test hình học kiểu `tests/test_temple_of_zyberon_top_train.py` (đồng phẳng, chân răng > trục, trục trùng tâm không chồng, tránh vùng cấm). *(2026-11-16, Claude)*
+- **Thay một khối kiến trúc trong bản cơ khí:** đo bao của khối mới (Blender nền), lập bảng vùng cấm theo z, rồi kiểm BVH overlap khối bao của bánh/trục trước khi viết mã. Sau khi dựng, kiểm lại trên chính `.glb`. Vật cản hay bị quên: núi và má cầu thang lấn lên mặt tầng. *(2026-11-16, Claude)*
+- **Chụp 4 góc bằng nút "↻ Xoay" qua CDP:** bấm nút, chờ 13,636 s, bấm lại = ¼ vòng; tua nhịp bằng `window.__akunarchStage.seek(giây)`. `ui_open_project` cùng dự án **không** đặt lại camera; thấy góc lạ thì đóng hẳn sân khấu rồi mở lại. *(2026-11-16, Claude)*
 
 ## 11. ComfyUI, FLUX, TRELLIS.2 qua hàng đợi (2026-11-14, Claude)
 - **Mode `comfy_workflow`** (worker `comfyui`) gọi `bin/scripts/comfy_run_workflow.py`:
@@ -167,3 +170,10 @@
 - **Git Bash không có `bc`.** Python heredoc có thể làm hỏng `\` trong chuỗi regex; sửa file có backslash bằng tool Edit.
 - **Theo dõi app đang chạy của anh (NeuroForge):** chỉ đọc danh sách tiến trình + bộ đếm, ưu tiên `BelowNormal`, che khoá bí mật, log thô ngoài git.
 
+## 14. Chi tiết nặn từ ảnh cắt concept (2026-11-16, Claude — E3 Kyoto)
+- **TRELLIS.2 (`316.value=true`) có thể trả về tấm phù điêu dẹt** (dày 2–6 cm, đúng khung ảnh) với ảnh cắt từ concept phối cảnh — gặp ở cây phong và đồi; đổi tham số, mask alpha riêng đều vẫn dẹt. **Luôn đo bao `.glb` ngay sau job** (`_archive\p_all\scratch\e3\probe_glb.py`, ảnh điểm `scatter_glb.py`) trước khi tin kết quả.
+- **Nhánh Pixal3D (`316.value=false`, mặc định của template) dựng được 3D thật từ ảnh cắt phối cảnh**, nhưng lưới nằm trong **khung camera** (nhìn xuống theo góc ngẩng): mặt đất trong ảnh thành mảng dốc ~20–26°. Khi nhập: bỏ mảng đất thừa rồi xoay bù quanh X (E3: −22°).
+- **Mask từ `LoadImage` của ComfyUI = 1 − alpha** (vùng trong suốt = 1), ngược với BiRefNet (vật thể = 1). Muốn tắt BiRefNet (`248.switch=false`) mà dùng mask riêng thì vật thể phải có alpha 0.
+- **Ảnh cắt bị mái/cây che** cho lưới rộng gấp 2 cao (đồi); co đều theo chiều cao làm lưới tràn sa bàn. Co theo 3 trục và xoay dọc mép sa bàn.
+- **Test đo hộp bao bằng góc AABB cục bộ đã xoay** sẽ phình với vật lớn xoay chéo (phong xoay 37°: 31,6 m dù thật ±14,5). Nướng phép xoay vào lưới con, giữ hướng trên node nhóm.
+- **Mặt khuất của chi tiết TRELLIS lấy từ ảnh nền trắng có thể ra trắng nhợt** (đồi trái E3 nhìn như tuyết ở góc sau) — soát bằng QA 4 góc; nhân màu (`tint`) hoặc cho ảnh vào có nền tối.

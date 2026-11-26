@@ -179,12 +179,12 @@ pub(crate) mod sys {
         TH32CS_SNAPPROCESS,
     };
     use windows_sys::Win32::System::Performance::{
-        PdhAddEnglishCounterW, PdhCollectQueryData, PdhGetFormattedCounterArrayW, PdhOpenQueryW,
-        PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE,
-        PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA,
+        PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
+        PdhOpenQueryW, PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA, PDH_FMT_COUNTERVALUE_ITEM_W,
+        PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA,
     };
 
-    struct Pdh {
+    pub(crate) struct Pdh {
         query: PDH_HQUERY,
         proc_mem: PDH_HCOUNTER,
         adapter_mem: PDH_HCOUNTER,
@@ -192,7 +192,24 @@ pub(crate) mod sys {
     // Handle PDH chỉ dùng sau Mutex, một luồng tại một thời điểm.
     unsafe impl Send for Pdh {}
 
-    static PDH: Mutex<Option<Pdh>> = Mutex::new(None);
+    impl Drop for Pdh {
+        fn drop(&mut self) {
+            if !self.query.is_null() {
+                unsafe {
+                    let _ = PdhCloseQuery(self.query);
+                }
+                self.query = std::ptr::null_mut();
+            }
+        }
+    }
+
+    pub(crate) enum PdhState {
+        Uninitialized,
+        Ready(Pdh),
+        Unavailable,
+    }
+
+    static PDH: Mutex<PdhState> = Mutex::new(PdhState::Uninitialized);
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -212,7 +229,7 @@ pub(crate) mod sys {
     fn open() -> Option<Pdh> {
         unsafe {
             let mut query: PDH_HQUERY = std::ptr::null_mut();
-            if PdhOpenQueryW(std::ptr::null(), 0, &mut query) != 0 {
+            if PdhOpenQueryW(std::ptr::null(), 0, &mut query) != 0 || query.is_null() {
                 return None;
             }
             let mut proc_mem: PDH_HCOUNTER = std::ptr::null_mut();
@@ -222,6 +239,7 @@ pub(crate) mod sys {
             if PdhAddEnglishCounterW(query, p1.as_ptr(), 0, &mut proc_mem) != 0
                 || PdhAddEnglishCounterW(query, p2.as_ptr(), 0, &mut adapter_mem) != 0
             {
+                let _ = PdhCloseQuery(query);
                 return None;
             }
             Some(Pdh {
@@ -312,10 +330,13 @@ pub(crate) mod sys {
         let Ok(mut guard) = PDH.lock() else {
             return AppVramSample::default();
         };
-        if guard.is_none() {
-            *guard = open();
+        if matches!(*guard, PdhState::Uninitialized) {
+            *guard = match open() {
+                Some(p) => PdhState::Ready(p),
+                None => PdhState::Unavailable,
+            };
         }
-        let Some(pdh) = guard.as_ref() else {
+        let PdhState::Ready(ref pdh) = *guard else {
             return AppVramSample::default();
         };
         // Lần đọc đầu có thể lỗi "sample not valid" → thử lại 1 lần
@@ -433,5 +454,8 @@ mod tests {
         let s = sample_app_vram_blocking();
         assert!(s.available, "PDH phải đọc được GPU Process Memory + chọn được LUID GPU rời");
         assert!(s.app_mb >= 0);
+        // BUG-27: lặp nhiều lần liên tiếp phải tái sử dụng query PDH ổn định mà không rò handle
+        let s2 = sample_app_vram_blocking();
+        assert!(s2.available);
     }
 }

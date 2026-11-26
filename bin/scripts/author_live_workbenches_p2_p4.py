@@ -816,8 +816,8 @@ def build_phase2_adjacent_chunks(
             "placements": [
                 {
                     "id": "pl_zyberon_temple",
-                    "slug_ref": "temple-of-zyberon",
-                    "label": "Đại Đền Ngũ Giác Zyberon",
+                    "slug": "temple-of-zyberon",
+                    "title": "Đại Đền Ngũ Giác Zyberon",
                     "glb_path": str(zyberon_glb),
                     "x": 0.0,
                     "y": 0.0,
@@ -867,8 +867,8 @@ def build_phase2_adjacent_chunks(
             "placements": [
                 {
                     "id": "pl_eastern_reliquary_dais",
-                    "slug_ref": "avalon-mage-sanctum",
-                    "label": "Thánh Đàn Cổ Thụ Bờ Đông",
+                    "slug": "avalon-mage-sanctum",
+                    "title": "Thánh Đàn Cổ Thụ Bờ Đông",
                     "glb_path": str(sanctum_glb),
                     "x": 8.0,
                     "y": 0.0,
@@ -968,6 +968,41 @@ def build_phase2_adjacent_chunks(
         # Pack chunk_akunalia_<x>_<z>.zip
         zip_name = f"chunk_akunalia_{cdef['chunk_x']}_{cdef['chunk_z']}.zip"
         pack_zip = chunks_dir / zip_name
+        portable_placements = [
+            {
+                "id": pl["id"],
+                "slug": pl["slug"],
+                "title": pl["title"],
+                "model_path": f"models/{Path(pl['glb_path']).name}",
+                "x": pl["x"],
+                "y": pl["y"],
+                "z": pl["z"],
+                "rot_y_deg": pl["rot_y_deg"],
+                "scale": pl["scale"],
+            }
+            for pl in cdef["placements"]
+        ]
+        portable_audio_zones = [
+            {
+                "id": az["id"],
+                "label": az["label"],
+                "x": az["x"],
+                "z": az["z"],
+                "radius": az["radius"],
+                "volume": az["volume"],
+                "archive_path": f"audio/{bgm_wav.name}",
+            }
+            for az in audio_zones
+        ]
+        portable_vn_triggers = [
+            {
+                k: v
+                for k, v in vt.items()
+                if k != "local_episode_path"
+            }
+            | ({"episode_archive_name": f"vn_episode_{vt['episode_slug']}.zip"} if vt.get("episode_slug") else {})
+            for vt in cdef["vn_triggers"]
+        ]
         chunk_meta = {
             "slug": slug,
             "planet": "akunalia",
@@ -978,14 +1013,16 @@ def build_phase2_adjacent_chunks(
             "water_level": 1.6,
             "foliage_density": 0.68,
             "grid_resolution": GRID_RES,
-            "placements": cdef["placements"],
-            "audio_zones": audio_zones,
+            "heightmap_archive_path": "heightmap_16bit.png",
+            "splat_archive_path": f"splat/{splat_ply.name}",
+            "placements": portable_placements,
+            "audio_zones": portable_audio_zones,
             "spawn_points": cdef["spawn_points"],
-            "vn_triggers": cdef["vn_triggers"],
+            "vn_triggers": portable_vn_triggers,
         }
         with zipfile.ZipFile(pack_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             zf.write(hm_png, arcname="heightmap_16bit.png")
-            zf.write(splat_ply, arcname=f"splats/{splat_ply.name}")
+            zf.write(splat_ply, arcname=f"splat/{splat_ply.name}")
             zf.write(bgm_wav, arcname=f"audio/{bgm_wav.name}")
             zf.writestr("chunk_manifest.json", json.dumps(chunk_meta, ensure_ascii=False, indent=2))
 

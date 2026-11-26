@@ -455,8 +455,264 @@ fn contains_phrase_boundary(haystack_lower: &str, phrase: &str) -> bool {
     false
 }
 
-/// Runs Pre-Flight QA & Canon Audit (`Rule #5`, `Rule #34`, `Rule #36`, `Zero-Spoiler`, file checks).
+/// Kiểm tra nhị phân `.glb` trước khi đẩy sang Selorson (`BUG-02`):
+/// 1) Xác thực chữ ký glTF 2.0 (`magic == 0x46546C67`, `version == 2`, `total_len == file_len`), JSON chunk và BIN chunk hợp lệ.
+/// 2) Nếu có texture KTX2 (`image/ktx2` hoặc `KHR_texture_basisu`), đọc header 16 byte KTX2 trong BIN chunk (hoặc `data:` URI)
+///    và chặn ngay nếu `vkFormat` là `145` / `146` (`VK_FORMAT_BC7_UNORM_BLOCK` / `VK_FORMAT_BC7_SRGB_BLOCK`) vốn chỉ chạy trên Desktop Windows.
+pub fn validate_glb_for_selorson(path: &Path, field_label: &str) -> Vec<QaFinding> {
+    use base64::Engine;
+    use std::io::{Read, Seek, SeekFrom};
+
+    const KTX2_MAGIC: [u8; 12] = [
+        0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A,
+    ];
+    let mut findings = Vec::new();
+    let disp = path.display();
+
+    let mut file = match std::fs::File::open(path) {
+        Ok(f) => f,
+        Err(e) => {
+            findings.push(QaFinding {
+                severity: "blocker".into(),
+                rule_code: "MISSING_LOCAL_FILE".into(),
+                message: format!("Không mở được tệp mô hình tại {field_label} ({disp}): {e}"),
+            });
+            return findings;
+        }
+    };
+    let file_len = match file.metadata() {
+        Ok(m) => m.len(),
+        Err(e) => {
+            findings.push(QaFinding {
+                severity: "blocker".into(),
+                rule_code: "INVALID_GLB_BINARY".into(),
+                message: format!("Không đọc được kích thước tệp {field_label} ({disp}): {e}"),
+            });
+            return findings;
+        }
+    };
+    if file_len < 20 {
+        findings.push(QaFinding {
+            severity: "blocker".into(),
+            rule_code: "INVALID_GLB_BINARY".into(),
+            message: format!(
+                "Tệp {field_label} ({disp}) quá ngắn ({file_len} bytes < 20 bytes header glTF 2.0)."
+            ),
+        });
+        return findings;
+    }
+
+    let mut hdr = [0u8; 20];
+    if file.read_exact(&mut hdr).is_err() {
+        findings.push(QaFinding {
+            severity: "blocker".into(),
+            rule_code: "INVALID_GLB_BINARY".into(),
+            message: format!("Không đọc được header glTF 2.0 của {field_label} ({disp})."),
+        });
+        return findings;
+    }
+    let magic = u32::from_le_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]);
+    let version = u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]);
+    let total_len = u32::from_le_bytes([hdr[8], hdr[9], hdr[10], hdr[11]]) as u64;
+    let json_len = u32::from_le_bytes([hdr[12], hdr[13], hdr[14], hdr[15]]) as u64;
+    let json_type = u32::from_le_bytes([hdr[16], hdr[17], hdr[18], hdr[19]]);
+
+    if magic != 0x4654_6C67 || version != 2 {
+        findings.push(QaFinding {
+            severity: "blocker".into(),
+            rule_code: "INVALID_GLB_BINARY".into(),
+            message: format!(
+                "Tệp {field_label} ({disp}) không có chữ ký glTF 2.0 hợp lệ (magic=0x{magic:08X}, version={version})."
+            ),
+        });
+        return findings;
+    }
+    if total_len != file_len {
+        findings.push(QaFinding {
+            severity: "blocker".into(),
+            rule_code: "INVALID_GLB_BINARY".into(),
+            message: format!(
+                "Tệp {field_label} ({disp}) bị cụt hoặc lệch kích thước (header khai {total_len} bytes nhưng đĩa có {file_len} bytes)."
+            ),
+        });
+        return findings;
+    }
+    if json_type != 0x4E4F_534A || json_len > 64 * 1024 * 1024 || 20 + json_len > file_len {
+        findings.push(QaFinding {
+            severity: "blocker".into(),
+            rule_code: "INVALID_GLB_BINARY".into(),
+            message: format!(
+                "Chunk JSON đầu tiên của {field_label} ({disp}) không hợp lệ (type=0x{json_type:08X}, len={json_len})."
+            ),
+        });
+        return findings;
+    }
+
+    let mut json_buf = vec![0u8; json_len as usize];
+    if file.read_exact(&mut json_buf).is_err() {
+        findings.push(QaFinding {
+            severity: "blocker".into(),
+            rule_code: "INVALID_GLB_BINARY".into(),
+            message: format!("Không đọc được nội dung JSON chunk của {field_label} ({disp})."),
+        });
+        return findings;
+    }
+    let doc: Value = match serde_json::from_slice(&json_buf) {
+        Ok(v) => v,
+        Err(e) => {
+            findings.push(QaFinding {
+                severity: "blocker".into(),
+                rule_code: "INVALID_GLB_BINARY".into(),
+                message: format!("JSON chunk trong {field_label} ({disp}) bị hỏng: {e}"),
+            });
+            return findings;
+        }
+    };
+
+    let mut bin_data_start: Option<u64> = None;
+    let mut bin_data_len: u64 = 0;
+    let next_chunk_pos = 20 + json_len;
+    if next_chunk_pos < file_len {
+        if next_chunk_pos + 8 > file_len {
+            findings.push(QaFinding {
+                severity: "blocker".into(),
+                rule_code: "INVALID_GLB_BINARY".into(),
+                message: format!("Chunk BIN trong {field_label} ({disp}) thiếu header 8 byte."),
+            });
+            return findings;
+        }
+        let mut bin_hdr = [0u8; 8];
+        if file.read_exact(&mut bin_hdr).is_err() {
+            findings.push(QaFinding {
+                severity: "blocker".into(),
+                rule_code: "INVALID_GLB_BINARY".into(),
+                message: format!("Không đọc được header BIN chunk của {field_label} ({disp})."),
+            });
+            return findings;
+        }
+        let b_len = u32::from_le_bytes([bin_hdr[0], bin_hdr[1], bin_hdr[2], bin_hdr[3]]) as u64;
+        let b_type = u32::from_le_bytes([bin_hdr[4], bin_hdr[5], bin_hdr[6], bin_hdr[7]]);
+        if b_type != 0x004E_4942 || next_chunk_pos + 8 + b_len > file_len {
+            findings.push(QaFinding {
+                severity: "blocker".into(),
+                rule_code: "INVALID_GLB_BINARY".into(),
+                message: format!(
+                    "Chunk BIN của {field_label} ({disp}) bị lỗi biên dữ liệu (type=0x{b_type:08X}, len={b_len})."
+                ),
+            });
+            return findings;
+        }
+        bin_data_start = Some(next_chunk_pos + 8);
+        bin_data_len = b_len;
+    }
+
+    let uses_basisu = ["extensionsUsed", "extensionsRequired"].iter().any(|k| {
+        doc.get(*k)
+            .and_then(Value::as_array)
+            .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some("KHR_texture_basisu")))
+    });
+    let buffer_views = doc
+        .get("bufferViews")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let images = doc
+        .get("images")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+
+    for (img_idx, img) in images.iter().enumerate() {
+        let is_ktx2 = img
+            .get("mimeType")
+            .and_then(Value::as_str)
+            .is_some_and(|m| m.eq_ignore_ascii_case("image/ktx2"))
+            || uses_basisu;
+        if !is_ktx2 {
+            continue;
+        }
+        let mut ktx_hdr = [0u8; 16];
+        let mut got_hdr = false;
+
+        if let Some(bv_idx) = img.get("bufferView").and_then(Value::as_u64) {
+            let Some(bv) = buffer_views.get(bv_idx as usize) else {
+                findings.push(QaFinding {
+                    severity: "blocker".into(),
+                    rule_code: "INVALID_GLB_BINARY".into(),
+                    message: format!(
+                        "Ảnh #{img_idx} trong {field_label} ({disp}) trỏ tới bufferView #{bv_idx} không tồn tại."
+                    ),
+                });
+                return findings;
+            };
+            let bv_offset = bv.get("byteOffset").and_then(Value::as_u64).unwrap_or(0);
+            let bv_len = bv.get("byteLength").and_then(Value::as_u64).unwrap_or(0);
+            let Some(b_start) = bin_data_start else {
+                findings.push(QaFinding {
+                    severity: "blocker".into(),
+                    rule_code: "INVALID_GLB_BINARY".into(),
+                    message: format!(
+                        "Ảnh KTX2 #{img_idx} trong {field_label} ({disp}) cần BIN chunk nhưng tệp không có BIN chunk."
+                    ),
+                });
+                return findings;
+            };
+            if bv_len < 16 || bv_offset + bv_len > bin_data_len {
+                findings.push(QaFinding {
+                    severity: "blocker".into(),
+                    rule_code: "INVALID_GLB_BINARY".into(),
+                    message: format!(
+                        "bufferView #{bv_idx} của ảnh KTX2 #{img_idx} trong {field_label} ({disp}) vượt biên BIN chunk."
+                    ),
+                });
+                return findings;
+            }
+            if file.seek(SeekFrom::Start(b_start + bv_offset)).is_ok()
+                && file.read_exact(&mut ktx_hdr).is_ok()
+            {
+                got_hdr = true;
+            }
+        } else if let Some(uri) = img.get("uri").and_then(Value::as_str) {
+            if let Some((_, b64)) = uri.split_once(";base64,") {
+                let prefix: String = b64.chars().filter(|c| !c.is_whitespace()).take(32).collect();
+                if let Ok(decoded) = base64::engine::general_purpose::STANDARD.decode(prefix) {
+                    if decoded.len() >= 16 {
+                        ktx_hdr.copy_from_slice(&decoded[..16]);
+                        got_hdr = true;
+                    }
+                }
+            }
+        }
+
+        if got_hdr && ktx_hdr[..12] == KTX2_MAGIC {
+            let vk_format =
+                u32::from_le_bytes([ktx_hdr[12], ktx_hdr[13], ktx_hdr[14], ktx_hdr[15]]);
+            if vk_format == 145 || vk_format == 146 {
+                findings.push(QaFinding {
+                    severity: "blocker".into(),
+                    rule_code: "DESKTOP_ONLY_BC7_GLB".into(),
+                    message: format!(
+                        "Chặn đồng bộ {field_label} ({disp}): ảnh KTX2 #{img_idx} đang nén định dạng BC7 (vkFormat={vk_format}) chỉ dành cho Akunarch Desktop Windows, làm vỡ trình duyệt iOS/macOS/Android trên Selorson. Hãy giữ bản gốc _master chuẩn JPEG/PNG hoặc xuất lại mô hình đa nền tảng."
+                    ),
+                });
+                return findings;
+            }
+        }
+    }
+
+    findings
+}
+
+/// Runs Pre-Flight QA & Canon Audit (`Rule #5`, `Rule #34`, `Rule #36`, `Zero-Spoiler`, file & binary `.glb` checks).
 pub fn audit_project_for_sync(manifest: &ProjectManifest, force_draft: bool) -> QaAuditReport {
+    audit_project_for_sync_in_folder(manifest, None, force_draft)
+}
+
+pub fn audit_project_for_sync_in_folder(
+    manifest: &ProjectManifest,
+    project_folder: Option<&Path>,
+    force_draft: bool,
+) -> QaAuditReport {
     let mut findings = Vec::new();
 
     // 1. Rule #5 Draft-First
@@ -568,6 +824,10 @@ pub fn audit_project_for_sync(manifest: &ProjectManifest, force_draft: bool) -> 
         ("bgm_audio_path", manifest.bgm_audio_path.as_deref()),
         ("clockwork.glb_path", manifest.clockwork.glb_path.as_deref()),
         (
+            "clockwork.mechanism_glb_path",
+            manifest.clockwork.mechanism_glb_path.as_deref(),
+        ),
+        (
             "clockwork.intro_video_path",
             manifest.clockwork.intro_video_path.as_deref(),
         ),
@@ -604,29 +864,117 @@ pub fn audit_project_for_sync(manifest: &ProjectManifest, force_draft: bool) -> 
         }
     }
 
-    // 5b. Deep VN Episode & Cinema Subtitle Prose Audit (Rule #36 + Rule #34)
-    if let Some(ep_json_path) = manifest
+    for (idx, pl) in manifest.chunks.placements.iter().enumerate() {
+        let raw_p = pl.glb_path.trim();
+        if raw_p.is_empty() || !Path::new(raw_p).is_file() {
+            findings.push(QaFinding {
+                severity: "blocker".into(),
+                rule_code: "MISSING_LOCAL_FILE".into(),
+                message: format!(
+                    "Tệp mô hình tại chunks.placements[{idx}].glb_path không tồn tại trên ổ đĩa: {raw_p}"
+                ),
+            });
+        } else {
+            let resolved = crate::gpu_queue::blender_source_glb(raw_p);
+            findings.extend(validate_glb_for_selorson(
+                Path::new(&resolved),
+                &format!("chunks.placements[{idx}].glb_path"),
+            ));
+        }
+    }
+    for (idx, az) in manifest.chunks.audio_zones.iter().enumerate() {
+        let raw_a = az.audio_path.trim();
+        if raw_a.is_empty() || !Path::new(raw_a).is_file() {
+            findings.push(QaFinding {
+                severity: "blocker".into(),
+                rule_code: "MISSING_LOCAL_FILE".into(),
+                message: format!(
+                    "Tệp âm thanh tại chunks.audio_zones[{idx}].audio_path không tồn tại trên ổ đĩa: {raw_a}"
+                ),
+            });
+        }
+    }
+
+    // 5a. Deep binary validation of sync-bound .glb packs (blocks corrupt/truncated files & Desktop-only BC7 KTX2)
+    for (field_label, opt_glb) in [
+        ("clockwork.glb_path", manifest.clockwork.glb_path.as_deref()),
+        (
+            "clockwork.mechanism_glb_path",
+            manifest.clockwork.mechanism_glb_path.as_deref(),
+        ),
+    ] {
+        if let Some(raw_p) = opt_glb.map(str::trim).filter(|s| !s.is_empty()) {
+            if Path::new(raw_p).is_file() {
+                let resolved = crate::gpu_queue::blender_source_glb(raw_p);
+                findings.extend(validate_glb_for_selorson(Path::new(&resolved), field_label));
+            }
+        }
+    }
+
+    // 5b. Deep VN Episode & Cinema Subtitle Prose Audit (Rule #36 + Rule #34 + BUG-18 fallback)
+    let resolved_ep_json: Option<std::path::PathBuf> = manifest
         .stage_vn
         .episode_json_path
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-    {
-        if Path::new(ep_json_path).is_file() {
-            if let Ok(raw_ep) = std::fs::read_to_string(ep_json_path) {
-                if let Ok(ep_doc) =
-                    serde_json::from_str::<crate::workbenches::VnEpisodeDocument>(&raw_ep)
-                {
-                    for issue in crate::workbenches::lint_vn_episode_prose(&ep_doc) {
-                        findings.push(QaFinding {
-                            severity: issue.severity,
-                            rule_code: issue.rule_code,
-                            message: format!("[VN {}] {}", issue.location, issue.message),
-                        });
+        .map(std::path::PathBuf::from)
+        .or_else(|| project_folder.map(|f| f.join("stage_vn").join("episode.json")));
+
+    if let Some(ep_json_path) = resolved_ep_json {
+        if ep_json_path.is_file() {
+            match std::fs::read_to_string(&ep_json_path) {
+                Ok(raw_ep) => {
+                    match serde_json::from_str::<crate::workbenches::VnEpisodeDocument>(&raw_ep) {
+                        Ok(ep_doc) => {
+                            for issue in crate::workbenches::lint_vn_episode_prose(&ep_doc) {
+                                findings.push(QaFinding {
+                                    severity: issue.severity,
+                                    rule_code: issue.rule_code,
+                                    message: format!("[VN {}] {}", issue.location, issue.message),
+                                });
+                            }
+                        }
+                        Err(e) => {
+                            findings.push(QaFinding {
+                                severity: "blocker".into(),
+                                rule_code: "INVALID_VN_EPISODE_JSON".into(),
+                                message: format!(
+                                    "Tệp kịch bản VN tại {} bị lỗi cú pháp hoặc sai lược đồ VnEpisodeDocument: {e}",
+                                    ep_json_path.display()
+                                ),
+                            });
+                        }
                     }
+                }
+                Err(e) => {
+                    findings.push(QaFinding {
+                        severity: "blocker".into(),
+                        rule_code: "INVALID_VN_EPISODE_JSON".into(),
+                        message: format!(
+                            "Không đọc được tệp kịch bản VN tại {}: {e}",
+                            ep_json_path.display()
+                        ),
+                    });
                 }
             }
         }
+    }
+
+    if manifest.kind == "vn_episode"
+        && manifest
+            .stage_vn
+            .episode_zip_path
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or("")
+            .is_empty()
+    {
+        findings.push(QaFinding {
+            severity: "warning".into(),
+            rule_code: "VN_EPISODE_ZIP_PENDING".into(),
+            message: "Dự án loại 'vn_episode' chưa đóng gói stage_vn.episode_zip_path (.zip); Selorson cần gói .zip khi phát hành tập Visual Novel.".into(),
+        });
     }
 
     for cue in &manifest.cinema.subtitles {
@@ -954,7 +1302,7 @@ pub async fn push_project_to_selorson(
     override_base_url: Option<&str>,
 ) -> Result<Value, String> {
     let draft_flag = force_draft.unwrap_or(true);
-    let (project_id, manifest, base_url) = {
+    let (project_id, folder_path, manifest, base_url) = {
         let conn = crate::db::open_akunarch_db_at(conn_db_path)?;
         let proj = get_project_by_slug(&conn, slug)?
             .ok_or_else(|| format!("Không tìm thấy dự án '{slug}' trong Akunarch."))?;
@@ -965,10 +1313,10 @@ pub async fn push_project_to_selorson(
         } else {
             get_selorson_config(&conn).base_url
         };
-        (proj.id, proj.manifest, url)
+        (proj.id, proj.folder_path, proj.manifest, url)
     };
 
-    let audit = audit_project_for_sync(&manifest, draft_flag);
+    let audit = audit_project_for_sync_in_folder(&manifest, Some(Path::new(&folder_path)), draft_flag);
     if !audit.passed {
         let blockers: Vec<String> = audit
             .findings
@@ -1575,6 +1923,152 @@ mod tests {
         assert_eq!(
             found["is_active"], false,
             "Rule #5 Draft-First: live Selorson row must have is_active = false"
+        );
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    fn build_glb_with_bin(doc: &Value, bin: &[u8]) -> Vec<u8> {
+        let mut json_bytes = serde_json::to_vec(doc).unwrap();
+        while json_bytes.len() % 4 != 0 {
+            json_bytes.push(b' ');
+        }
+        let mut bin_bytes = bin.to_vec();
+        while bin_bytes.len() % 4 != 0 {
+            bin_bytes.push(0);
+        }
+        let has_bin = !bin.is_empty();
+        let total_len = 20 + json_bytes.len() + if has_bin { 8 + bin_bytes.len() } else { 0 };
+        let mut out = Vec::with_capacity(total_len);
+        out.extend_from_slice(&0x4654_6C67u32.to_le_bytes());
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&(total_len as u32).to_le_bytes());
+        out.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+        out.extend_from_slice(&0x4E4F_534Au32.to_le_bytes());
+        out.extend_from_slice(&json_bytes);
+        if has_bin {
+            out.extend_from_slice(&(bin_bytes.len() as u32).to_le_bytes());
+            out.extend_from_slice(&0x004E_4942u32.to_le_bytes());
+            out.extend_from_slice(&bin_bytes);
+        }
+        out
+    }
+
+    #[test]
+    fn bug02_and_bug18_glb_bc7_gate_extra_paths_and_vn_default_episode_audit() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "akunarch_bug02_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(102)
+        ));
+        std::fs::create_dir_all(tmp_dir.join("stage_vn")).unwrap();
+
+        // 1. Valid portable JPEG/non-KTX2 GLB passes
+        let ok_glb = tmp_dir.join("portable.glb");
+        std::fs::write(&ok_glb, build_glb_with_bin(&json!({ "asset": { "version": "2.0" } }), &[])).unwrap();
+        assert!(validate_glb_for_selorson(&ok_glb, "clockwork.glb_path").is_empty());
+
+        // 2. Truncated / corrupt GLB is blocked
+        let bad_glb = tmp_dir.join("truncated.glb");
+        std::fs::write(&bad_glb, b"glTF\x02\x00\x00\x00\xff\x00\x00\x00").unwrap();
+        let bad_findings = validate_glb_for_selorson(&bad_glb, "clockwork.glb_path");
+        assert!(bad_findings.iter().any(|f| f.rule_code == "INVALID_GLB_BINARY"));
+
+        // 3. Desktop-only BC7 KTX2 (vkFormat = 146) inside GLB BIN chunk is blocked!
+        let mut ktx2_bc7 = Vec::from([0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A]);
+        ktx2_bc7.extend_from_slice(&146u32.to_le_bytes()); // VK_FORMAT_BC7_SRGB_BLOCK
+        ktx2_bc7.extend_from_slice(&[0u8; 32]);
+        let bc7_doc = json!({
+            "asset": { "version": "2.0" },
+            "extensionsUsed": ["KHR_texture_basisu"],
+            "bufferViews": [{ "buffer": 0, "byteOffset": 0, "byteLength": ktx2_bc7.len() }],
+            "images": [{ "bufferView": 0, "mimeType": "image/ktx2" }]
+        });
+        let bc7_glb = tmp_dir.join("desktop_bc7.glb");
+        std::fs::write(&bc7_glb, build_glb_with_bin(&bc7_doc, &ktx2_bc7)).unwrap();
+        let bc7_findings = validate_glb_for_selorson(&bc7_glb, "clockwork.glb_path");
+        assert!(
+            bc7_findings.iter().any(|f| f.rule_code == "DESKTOP_ONLY_BC7_GLB"),
+            "BC7 KTX2 must be blocked before pushing to Selorson Web/Mobile: {bc7_findings:?}"
+        );
+
+        // 4. UASTC supercompressed KTX2 (vkFormat = 0) passes!
+        let mut ktx2_uastc = Vec::from([0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A]);
+        ktx2_uastc.extend_from_slice(&0u32.to_le_bytes()); // VK_FORMAT_UNDEFINED (BasisLZ/UASTC)
+        ktx2_uastc.extend_from_slice(&[0u8; 32]);
+        let uastc_doc = json!({
+            "asset": { "version": "2.0" },
+            "extensionsUsed": ["KHR_texture_basisu"],
+            "bufferViews": [{ "buffer": 0, "byteOffset": 0, "byteLength": ktx2_uastc.len() }],
+            "images": [{ "bufferView": 0, "mimeType": "image/ktx2" }]
+        });
+        let uastc_glb = tmp_dir.join("portable_uastc.glb");
+        std::fs::write(&uastc_glb, build_glb_with_bin(&uastc_doc, &ktx2_uastc)).unwrap();
+        assert!(validate_glb_for_selorson(&uastc_glb, "clockwork.glb_path").is_empty());
+
+        // 5. BUG-18: vn_episode with episode_json_path == None still lints <folder>/stage_vn/episode.json
+        //    and checks mechanism_glb_path + placements + audio_zones!
+        let ep_json = json!({
+            "slug": "vn-demo",
+            "title_vi": "Tập thử nghiệm",
+            "title_en": "Demo Episode",
+            "entry_node_id": "n1",
+            "cast": [],
+            "nodes": [{
+                "id": "n1",
+                "speaker_id": "",
+                "text_vi": "Dạ vâng ạ, trời chiều xuống nhanh.",
+                "text_en": "Yes, evening falls quickly.",
+                "choices": []
+            }]
+        });
+        std::fs::write(
+            tmp_dir.join("stage_vn").join("episode.json"),
+            serde_json::to_vec_pretty(&ep_json).unwrap(),
+        )
+        .unwrap();
+
+        let mut manifest: crate::projects::ProjectManifest = serde_json::from_value(json!({
+            "slug": "vn-demo",
+            "title": "Tập Thử Nghiệm",
+            "kind": "vn_episode",
+            "planet": "akunalia"
+        }))
+        .unwrap();
+        manifest.clockwork.glb_path = Some(ok_glb.to_string_lossy().to_string());
+        manifest.clockwork.mechanism_glb_path = Some(tmp_dir.join("missing_mech.glb").to_string_lossy().to_string());
+        manifest.chunks.placements.push(crate::projects::ChunkPlacementItem {
+            id: "p1".into(),
+            label: "Cổng Đá".into(),
+            slug_ref: "cong-da".into(),
+            glb_path: tmp_dir.join("missing_prop.glb").to_string_lossy().to_string(),
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            rot_y_deg: 0.0,
+            scale: 1.0,
+        });
+        manifest.chunks.audio_zones.push(crate::projects::AmbientAudioZone {
+            id: "a1".into(),
+            label: "Suối".into(),
+            audio_path: tmp_dir.join("missing_zone.ogg").to_string_lossy().to_string(),
+            x: 0.0,
+            z: 0.0,
+            radius: 24.0,
+            volume: 0.8,
+        });
+
+        let report = audit_project_for_sync_in_folder(&manifest, Some(&tmp_dir), true);
+        assert!(!report.passed);
+        assert!(report.findings.iter().any(|f| f.rule_code == "RULE_36_NO_PARTICLE_A"));
+        assert!(report.findings.iter().any(|f| f.rule_code == "VN_EPISODE_ZIP_PENDING"));
+        assert_eq!(
+            report
+                .findings
+                .iter()
+                .filter(|f| f.rule_code == "MISSING_LOCAL_FILE")
+                .count(),
+            3,
+            "must flag missing mechanism_glb_path, placement glb_path, and audio_zone audio_path"
         );
 
         let _ = std::fs::remove_dir_all(&tmp_dir);

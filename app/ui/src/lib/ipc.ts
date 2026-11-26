@@ -73,7 +73,7 @@ export const api = {
 		invoke<string>('projects_export_bundle', { slug }),
 	projectsImportExternalFile: (
 		slug: string,
-		assetKind: 'concept' | 'glb' | 'splat' | 'audio' | 'voice' | 'video',
+		assetKind: 'concept' | 'glb' | 'mechanism' | 'splat' | 'audio' | 'voice' | 'video',
 		sourcePath: string,
 		setPrimary = true
 	) =>
@@ -85,7 +85,7 @@ export const api = {
 		}),
 	projectsUploadAssetBytes: (
 		slug: string,
-		assetKind: 'concept' | 'glb' | 'splat' | 'audio' | 'voice' | 'video',
+		assetKind: 'concept' | 'glb' | 'mechanism' | 'splat' | 'audio' | 'voice' | 'video',
 		fileName: string,
 		bytesBase64: string,
 		setPrimary = true
@@ -114,19 +114,15 @@ export const api = {
 			depthPngBase64
 		}),
 	projectsListAiMeshes: () => invoke<AiMeshEntry[]>('projects_list_ai_meshes'),
-	projectsOpenFolder: async (slug: string, subfolder?: string) => {
-		const resolved = await invoke<string>('projects_open_folder', {
+	projectsOpenFolder: async (slug: string, subfolder?: string) =>
+		invoke<string>('projects_open_folder', {
 			slug,
 			subfolder: subfolder ?? null
-		});
-		if (isTauriRuntime() && resolved) {
-			await openPath(resolved);
-		}
-		return resolved;
-	},
+		}),
 
 	gpuHardware: () => invoke<HardwareStackReport>('gpu_hardware_report'),
 	gpuListJobs: (limit = 40) => invoke<GpuJobRow[]>('gpu_list_jobs', { limit }),
+	gpuGetJob: (jobId: number) => invoke<GpuJobRow>('gpu_get_job', { jobId }),
 	gpuEnqueueJob: (projectId: number | null, workerKind: string, payload: Record<string, unknown>) =>
 		invoke<GpuJobRow>('gpu_enqueue_job', {
 			input: { project_id: projectId, worker_kind: workerKind, payload }

@@ -9,24 +9,75 @@ export class Cdp {
 		this.pending = new Map();
 	}
 
-	async connect() {
+	_rejectAllPending(reason) {
+		const err = reason instanceof Error ? reason : new Error(String(reason));
+		for (const { reject } of this.pending.values()) reject(err);
+		this.pending.clear();
+	}
+
+	async connect(handshakeTimeoutMs = 10000) {
 		// Không gửi header Origin → WebView2 chấp nhận mà không cần --remote-allow-origins
-		this.ws = new WebSocket(this.url);
-		await new Promise((res, rej) => {
-			this.ws.once('open', res);
-			this.ws.once('error', rej);
+		const ws = new WebSocket(this.url);
+		this.ws = ws;
+		let connected = false;
+		// Luôn gắn listener 'error' ngay từ đầu để ws.terminate() lúc đang CONNECTING không bao giờ văng uncaughtException
+		ws.on('error', (err) => {
+			if (!connected) return;
+			this._rejectAllPending(new Error(`CDP lỗi kết nối: ${err?.message ?? err}`));
+			try {
+				ws.close();
+			} catch {}
 		});
-		this.ws.on('message', (data) => {
-			const msg = JSON.parse(String(data));
-			if (msg.id && this.pending.has(msg.id)) {
+		await new Promise((res, rej) => {
+			let settled = false;
+			const timer = setTimeout(() => {
+				if (settled) return;
+				settled = true;
+				cleanup();
+				try {
+					ws.terminate();
+				} catch {}
+				rej(new Error(`CDP quá hạn kết nối WebSocket (${handshakeTimeoutMs} ms)`));
+			}, handshakeTimeoutMs);
+			const onOpen = () => {
+				if (settled) return;
+				settled = true;
+				connected = true;
+				cleanup();
+				res();
+			};
+			const onErr = (err) => {
+				if (settled) return;
+				settled = true;
+				cleanup();
+				try {
+					ws.terminate();
+				} catch {}
+				rej(err instanceof Error ? err : new Error(String(err)));
+			};
+			const cleanup = () => {
+				clearTimeout(timer);
+				ws.off('open', onOpen);
+				ws.off('error', onErr);
+			};
+			ws.once('open', onOpen);
+			ws.once('error', onErr);
+		});
+		ws.on('message', (data) => {
+			let msg;
+			try {
+				msg = JSON.parse(String(data));
+			} catch {
+				return;
+			}
+			if (msg && msg.id && this.pending.has(msg.id)) {
 				const { resolve, reject } = this.pending.get(msg.id);
 				this.pending.delete(msg.id);
 				msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
 			}
 		});
-		this.ws.on('close', () => {
-			for (const { reject } of this.pending.values()) reject(new Error('CDP đã đóng kết nối'));
-			this.pending.clear();
+		ws.on('close', () => {
+			this._rejectAllPending(new Error('CDP đã đóng kết nối'));
 		});
 		return this;
 	}
@@ -36,6 +87,9 @@ export class Cdp {
 	}
 
 	send(method, params = {}, timeoutMs = 30000) {
+		if (!this.open) {
+			return Promise.reject(new Error(`CDP chưa mở kết nối khi gọi ${method}`));
+		}
 		const id = ++this.seq;
 		return new Promise((resolve, reject) => {
 			const t = setTimeout(() => {
@@ -46,7 +100,19 @@ export class Cdp {
 				resolve: (v) => (clearTimeout(t), resolve(v)),
 				reject: (e) => (clearTimeout(t), reject(e))
 			});
-			this.ws.send(JSON.stringify({ id, method, params }));
+			try {
+				this.ws.send(JSON.stringify({ id, method, params }), (sendErr) => {
+					if (sendErr && this.pending.has(id)) {
+						clearTimeout(t);
+						this.pending.delete(id);
+						reject(sendErr instanceof Error ? sendErr : new Error(String(sendErr)));
+					}
+				});
+			} catch (err) {
+				clearTimeout(t);
+				this.pending.delete(id);
+				reject(err instanceof Error ? err : new Error(String(err)));
+			}
 		});
 	}
 

@@ -74,3 +74,31 @@ test('uiOpenProject báo lỗi khi không thấy thẻ dự án', async () => {
 	const s = { evaluate: async (e) => (e.includes('__probeState') ? { cardFound: false } : true) };
 	await assert.rejects(uiOpenProject(s, 'khong-co', { settleMs: 0 }), /Không thấy thẻ dự án 'khong-co'/);
 });
+
+test('BUG-09: uiOpenProject chờ hết loading + stageReady=true và báo lỗi ngay nếu stage-error-banner xuất hiện', async () => {
+	let polls = 0;
+	const sWait = {
+		evaluate: async (e) => {
+			if (!e.includes('__probeState')) return true;
+			polls += 1;
+			if (polls === 1) return { cardFound: true };
+			if (polls === 2) return { cardFound: true, canvas: true, loading: true, stageReady: false, error: null, variant: 'real', clips: [] };
+			return { cardFound: true, canvas: true, loading: false, stageReady: true, error: null, partsCount: 4, variant: 'real', clips: [] };
+		}
+	};
+	const ok = await uiOpenProject(sWait, 'demo', { stage3d: true, settleMs: 0, timeoutMs: 2000 });
+	assert.equal(ok.canvas, true);
+	assert.ok(polls >= 3, 'phải chờ qua nhịp loading=true / stageReady=false trước khi trả kết quả');
+
+	let errPolls = 0;
+	const sErr = {
+		evaluate: async (e) => {
+			if (!e.includes('__probeState')) return true;
+			errPolls += 1;
+			return errPolls === 1
+				? { cardFound: true }
+				: { cardFound: true, canvas: true, loading: false, stageReady: false, error: 'Hỏng định dạng GLB' };
+		}
+	};
+	await assert.rejects(uiOpenProject(sErr, 'demo-hong', { stage3d: true, settleMs: 0, timeoutMs: 1000 }), /Hỏng định dạng GLB/);
+});

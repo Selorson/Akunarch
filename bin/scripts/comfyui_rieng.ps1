@@ -6,6 +6,15 @@ $Host.UI.RawUI.WindowTitle = 'ComfyUI riêng (8189) - đóng cửa sổ này đ�
 
 $Dir = 'D:\ComfyUI-Rieng'
 $Url = 'http://127.0.0.1:8189'
+$LocalAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { 'C:\Users\Admin\AppData\Local' }
+$AkunarchDir = Join-Path $LocalAppData 'Akunarch'
+$AkunarchDb = Join-Path $AkunarchDir 'akunarch.db'
+$LockFile = Join-Path $AkunarchDir 'personal_comfyui_8189.lock'
+$NodeCmd = Get-Command node.exe -ErrorAction SilentlyContinue
+$NodeExe = if ($NodeCmd) { $NodeCmd.Source } else { $null }
+if (-not $NodeExe -and (Test-Path -LiteralPath 'C:\Program Files\nodejs\node.exe')) {
+    $NodeExe = 'C:\Program Files\nodejs\node.exe'
+}
 
 function Test-Port([int]$Port) {
     try {
@@ -20,11 +29,28 @@ if (Test-Port 8189) {
     exit
 }
 
-# Akunarch đang dùng card? (job ComfyUI của Akunarch chạy ở cổng 8188; job Blender chạy blender.exe)
+# Akunarch đang dùng card? Kiểm đủ cổng 8188, Blender, worker Python CUDA (Hunyuan3D / Splat / TTS / Comfy) và bảng gpu_jobs chỉ-đọc
 function Get-AkunarchBusy {
     $why = @()
     if (Test-Port 8188) { $why += 'ComfyUI của Akunarch (cổng 8188)' }
     if (Get-Process blender -ErrorAction SilentlyContinue) { $why += 'Blender' }
+    try {
+        $pyGpu = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.CommandLine -match 'sculpt_concept|sculpt_hero_parts|convert_image_to_splat_ply|synthesize_local_tts|comfy_run_workflow|Hunyuan3D|VieNeu-TTS|OmniVoice'
+            }
+        if ($pyGpu) { $why += 'Worker Python CUDA (Hunyuan3D / Splat / TTS)' }
+    } catch {}
+    if ($NodeExe -and (Test-Path -LiteralPath $AkunarchDb)) {
+        try {
+            $js = 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(process.argv[1], { readOnly: true, timeout: 1500 }); try { db.exec("PRAGMA query_only = ON"); const r = db.prepare("SELECT COUNT(*) AS n FROM gpu_jobs WHERE status = ''running''").get(); process.stdout.write(String((r && r.n) || 0)); } finally { db.close(); }'
+            $runningCnt = & $NodeExe -e $js $AkunarchDb 2>$null
+            $nJobs = 0
+            if ($runningCnt -and [int]::TryParse([string]$runningCnt, [ref]$nJobs) -and $nJobs -gt 0) {
+                $why += "Hàng đợi GPU Akunarch đang chạy $nJobs job"
+            }
+        } catch {}
+    }
     return $why
 }
 $busy = Get-AkunarchBusy
@@ -40,5 +66,20 @@ if ($busy) {
 }
 
 Write-Host 'Đang bật ComfyUI riêng... (lần đầu mất khoảng 30 giây, trình duyệt tự mở)'
-Set-Location $Dir
-& "$Dir\.venv\Scripts\python.exe" main.py --port 8189 --enable-manager --auto-launch
+[System.IO.Directory]::CreateDirectory($AkunarchDir) | Out-Null
+$selfProc = Get-Process -Id $PID -ErrorAction SilentlyContinue
+$selfExe = if ($selfProc -and $selfProc.Path) { $selfProc.Path } else { '' }
+$lockJson = [pscustomobject]@{
+    pid        = $PID
+    exe        = $selfExe
+    port       = 8189
+    started_at = (Get-Date).ToString('o')
+} | ConvertTo-Json -Compress
+[System.IO.File]::WriteAllText($LockFile, $lockJson, [System.Text.Encoding]::UTF8)
+
+try {
+    Set-Location -LiteralPath $Dir
+    & "$Dir\.venv\Scripts\python.exe" main.py --port 8189 --enable-manager --auto-launch
+} finally {
+    Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue
+}

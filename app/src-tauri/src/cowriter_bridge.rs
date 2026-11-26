@@ -47,7 +47,12 @@ pub fn open_cowriter_readonly_at(db_path: &Path) -> Result<Connection, String> {
             db_path.display()
         ));
     }
-    let normalized = db_path.to_string_lossy().replace('\\', "/");
+    let normalized = db_path
+        .to_string_lossy()
+        .replace('\\', "/")
+        .replace('%', "%25")
+        .replace('?', "%3F")
+        .replace('#', "%23");
     let uri = format!("file:{normalized}?mode=ro");
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
         | OpenFlags::SQLITE_OPEN_URI
@@ -416,9 +421,24 @@ const CANON_CONCEPT_MANIFEST: &[CanonConceptMeta] = &[
 ];
 
 pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
-    let mut by_filename: HashMap<&str, &CanonConceptMeta> = HashMap::new();
-    for m in CANON_CONCEPT_MANIFEST {
-        by_filename.insert(m.filename, m);
+    let mut by_filename: HashMap<&str, (usize, &CanonConceptMeta)> = HashMap::new();
+    for (idx, m) in CANON_CONCEPT_MANIFEST.iter().enumerate() {
+        by_filename.insert(m.filename, (idx, m));
+    }
+    // Ánh xạ 2 bản vẽ thế hệ mới `great_houses` đã thay thế 2 file cũ trong bộ 15 Concept chuẩn trên ổ đĩa
+    for (legacy_name, replacement_name) in [
+        (
+            "concept_kyoto_irimoya_roof_v3.jpg",
+            "concept_house_e3_kyoto_sanctuary_real_hero.jpg",
+        ),
+        (
+            "concept_avalon_mage_sanctum_reliquary_v4.jpg",
+            "concept_avalon_ancient_oak_patriarch.jpg",
+        ),
+    ] {
+        if let Some(&slot_entry) = by_filename.get(legacy_name) {
+            by_filename.insert(replacement_name, slot_entry);
+        }
     }
 
     let mut out = Vec::new();
@@ -426,7 +446,7 @@ pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
         return out;
     };
 
-    let mut files: Vec<PathBuf> = entries
+    let mut files: Vec<(PathBuf, bool)> = entries
         .flatten()
         .map(|e| e.path())
         .filter(|p| {
@@ -440,10 +460,53 @@ pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
                         )
                     })
         })
+        .map(|p| (p, false))
         .collect();
-    files.sort();
 
-    for path in files {
+    // Quét thêm kho 17 cặp ảnh khóa 3D (`great_houses_locked_3d`) tại thư mục con hoặc `E:\Akunarch\concepts\great_houses_locked_3d`
+    let mut locked_dirs = vec![dir.join("great_houses_locked_3d")];
+    if dir == Path::new(r"E:\Tools-3D\concepts") {
+        locked_dirs.push(PathBuf::from(r"E:\Akunarch\concepts\great_houses_locked_3d"));
+    }
+    let mut seen_names: std::collections::HashSet<String> = files
+        .iter()
+        .filter_map(|(p, _)| p.file_name().and_then(|n| n.to_str()).map(|s| s.to_ascii_lowercase()))
+        .collect();
+    for ldir in locked_dirs {
+        if let Ok(sub_entries) = std::fs::read_dir(&ldir) {
+            for se in sub_entries.flatten() {
+                let sp = se.path();
+                let is_img = sp.is_file()
+                    && sp
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|ext| {
+                            matches!(
+                                ext.to_ascii_lowercase().as_str(),
+                                "jpg" | "jpeg" | "png" | "webp"
+                            )
+                        });
+                if !is_img {
+                    continue;
+                }
+                let Some(fname_lower) = sp
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|s| s.to_ascii_lowercase())
+                else {
+                    continue;
+                };
+                if seen_names.insert(fname_lower) {
+                    files.push((sp, true));
+                }
+            }
+        }
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let mut claimed_canon_slots = std::collections::HashSet::new();
+
+    for (path, from_locked_3d) in files {
         let filename = path
             .file_name()
             .and_then(|n| n.to_str())
@@ -457,7 +520,8 @@ pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
         let byte_size = path.metadata().map(|m| m.len() as i64).unwrap_or(0);
         let full_path = path.to_string_lossy().to_string();
 
-        if let Some(meta) = by_filename.get(filename.as_str()) {
+        if let Some(&(slot_idx, meta)) = by_filename.get(filename.as_str()) {
+            let is_canon_15 = meta.is_canon_15 && claimed_canon_slots.insert(slot_idx);
             out.push(ConceptBlueprintItem {
                 filename,
                 stem,
@@ -467,7 +531,7 @@ pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
                 location_title_vi: meta.location_title_vi.to_string(),
                 planet: meta.planet.to_string(),
                 era: meta.era.to_string(),
-                is_canon_15: meta.is_canon_15,
+                is_canon_15,
                 is_canon_extended: !meta.spoiler_locked,
                 spoiler_locked: meta.spoiler_locked,
                 spoiler_note: if meta.spoiler_locked {
@@ -490,7 +554,7 @@ pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
                 planet,
                 era: String::new(),
                 is_canon_15: false,
-                is_canon_extended: false,
+                is_canon_extended: from_locked_3d && !spoiler_locked,
                 spoiler_locked,
                 spoiler_note: if spoiler_locked {
                     "KHÓA ZERO-SPOILER: Không đưa chi tiết phong ấn nhân vật vào mô hình địa danh /world."
@@ -498,7 +562,11 @@ pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
                 } else {
                     String::new()
                 },
-                architectural_note: "Bản vẽ Concept lưu trữ trong kho Tools-3D\\concepts.".to_string(),
+                architectural_note: if from_locked_3d {
+                    "Bản vẽ đại cảnh khóa 3D (great_houses_locked_3d).".to_string()
+                } else {
+                    "Bản vẽ Concept lưu trữ trong kho Tools-3D\\concepts.".to_string()
+                },
             });
         }
     }
@@ -943,5 +1011,33 @@ mod tests {
             .find(|c| c.filename == "concept_dun_scaith_black_crystal_seal_v5.jpg");
         assert!(seal.is_some(), "seal concept should be indexed");
         assert!(seal.unwrap().spoiler_locked, "seal concept must be spoiler_locked");
+    }
+
+    #[test]
+    fn bug20_open_cowriter_readonly_handles_special_uri_chars_in_path() {
+        let dir = std::env::temp_dir().join(format!("akun_cw_#hash_%25_q_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("co_writer.db");
+
+        {
+            let writer = Connection::open(&db_path).unwrap();
+            writer
+                .execute_batch("CREATE TABLE probe (id INTEGER PRIMARY KEY, label TEXT); INSERT INTO probe VALUES (1, 'ok');")
+                .unwrap();
+        }
+
+        let ro = open_cowriter_readonly_at(&db_path).expect("URI encoding must handle # and %");
+        let label: String = ro
+            .query_row("SELECT label FROM probe WHERE id = 1", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(label, "ok");
+        assert!(
+            ro.execute("INSERT INTO probe VALUES (2, 'forbidden')", []).is_err(),
+            "readonly connection must reject writes"
+        );
+        drop(ro);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

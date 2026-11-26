@@ -388,6 +388,25 @@ def compute_coaxial_explode_specs(
     return parts_spec, parts_json
 
 
+def archive_stale_master_glb(out_glb: Path) -> Path | None:
+    """When exporting a fresh JPEG/PNG .glb over clockwork/<name>.glb, archive any stale _master/<name>.glb."""
+    import shutil
+    import time
+
+    out_resolved = out_glb.resolve()
+    if not out_resolved.is_file() or out_resolved.parent.name.lower() == "_master":
+        return None
+    master_file = out_resolved.parent / "_master" / out_resolved.name
+    if not master_file.is_file():
+        return None
+    history_dir = out_resolved.parent / "_master" / "history"
+    history_dir.mkdir(parents=True, exist_ok=True)
+    archived = history_dir / f"{out_resolved.stem}.{int(time.time() * 1000)}.glb"
+    shutil.move(str(master_file), str(archived))
+    print(f"  [MasterArchive] Moved stale {master_file} -> {archived}")
+    return archived
+
+
 def export_monument_with_parts_json(
     scene: bpy.types.Scene,
     out_glb: Path,
@@ -406,6 +425,7 @@ def export_monument_with_parts_json(
         t_start=t_start,
         min_exploded_gap=0.36,
     )
+    archive_stale_master_glb(out_glb)
     parts_sidecar = out_glb.with_suffix(".parts.json")
     parts_sidecar.write_text(json.dumps(parts_json, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"  [Sidecar] Wrote {len(parts_json)} coaxial parts -> {parts_sidecar}")

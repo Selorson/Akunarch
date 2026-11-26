@@ -154,24 +154,36 @@ def build_scene(slug: str, mech_path: Path):
 
 def main():
     a = parse_args()
-    slug, mech_path, out = a["slug"], Path(a["mech"]), Path(a["out"])
-    scene, t0, mech, n_anim, n_parts = build_scene(slug, mech_path)
-    tris = 0
-    for ob in scene.objects:
-        if ob.type == "MESH":
-            ob.data.calc_loop_triangles()
-            tris += len(ob.data.loop_triangles)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(
-        filepath=str(out), export_format="GLB", use_visible=True, export_yup=True, export_apply=False,
-        export_texcoords=True, export_normals=True, export_materials="EXPORT", export_image_format="JPEG",
-        export_jpeg_quality=92, export_animations=True, export_animation_mode="NLA_TRACKS",
-        export_force_sampling=True, export_frame_step=1, export_optimize_animation_size=False,
-        export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
-    )
-    print(f"=== [MECHANISM] {slug}: {len(mech.gears)} bánh răng, {n_anim} object chuyển động, "
-          f"{n_parts} bộ phận, {tris} tam giác → {out} ({out.stat().st_size / 1048576:.2f} MB) trong {time.time() - t0:.1f}s ===")
-    __import__("shutil").rmtree(kit.BAKED_DIR, ignore_errors=True)   # texture nướng tạm đã nhúng vào .glb
+    slug, mech_path, out = a["slug"], Path(a["mech"]), Path(a["out"]).resolve()
+    baked_dir: Path | None = None
+    try:
+        scene, t0, mech, n_anim, n_parts = build_scene(slug, mech_path)
+        baked_dir = Path(kit.BAKED_DIR)
+        tris = 0
+        for ob in scene.objects:
+            if ob.type == "MESH":
+                ob.data.calc_loop_triangles()
+                tris += len(ob.data.loop_triangles)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        bpy.ops.export_scene.gltf(
+            filepath=str(out), export_format="GLB", use_visible=True, export_yup=True, export_apply=False,
+            export_texcoords=True, export_normals=True, export_materials="EXPORT", export_image_format="JPEG",
+            export_jpeg_quality=92, export_animations=True, export_animation_mode="NLA_TRACKS",
+            export_force_sampling=True, export_frame_step=1, export_optimize_animation_size=False,
+            export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
+        )
+        if out.is_file() and out.parent.name.lower() != "_master":
+            stale_master = out.parent / "_master" / out.name
+            if stale_master.is_file():
+                hist_dir = out.parent / "_master" / "history"
+                hist_dir.mkdir(parents=True, exist_ok=True)
+                __import__("shutil").move(str(stale_master), str(hist_dir / f"{out.stem}.{int(time.time() * 1000)}.glb"))
+        print(f"=== [MECHANISM] {slug}: {len(mech.gears)} bánh răng, {n_anim} object chuyển động, "
+              f"{n_parts} bộ phận, {tris} tam giác → {out} ({out.stat().st_size / 1048576:.2f} MB) trong {time.time() - t0:.1f}s ===")
+    finally:
+        target_baked = baked_dir or getattr(kit, "BAKED_DIR", None)
+        if target_baked is not None and "akun_cw_baked_" in str(target_baked):
+            __import__("shutil").rmtree(target_baked, ignore_errors=True)
 
 
 if __name__ == "__main__":

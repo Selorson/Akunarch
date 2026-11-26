@@ -80,18 +80,57 @@ def _alive() -> bool:
         return False
 
 
+def _kill_process_tree(proc: subprocess.Popen) -> None:
+    if sys.platform == "win32":
+        subprocess.run(
+            [r"C:\Windows\System32\taskkill.exe", "/PID", str(proc.pid), "/T", "/F"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    try:
+        proc.kill()
+    except OSError:
+        pass
+
+
+def _safe_output_dest(out_dir: Path, prefix: str, subfolder: str, filename: str, used: set[Path]) -> Path:
+    base_name = Path(str(filename)).name
+    if not base_name or base_name in (".", ".."):
+        base_name = "comfy_output.bin"
+    sub_parts = [
+        p for p in Path(str(subfolder)).parts if p not in ("", ".", "..", "/", "\\") and ":" not in p
+    ]
+    sub_tag = "_".join(sub_parts)
+    parts = [x for x in (prefix.strip(), sub_tag, base_name) if x]
+    cand = out_dir / "_".join(parts)
+    if cand in used:
+        stem, suffix = cand.stem, cand.suffix
+        idx = 2
+        while (out_dir / f"{stem}_{idx}{suffix}") in used:
+            idx += 1
+        cand = out_dir / f"{stem}_{idx}{suffix}"
+    used.add(cand)
+    return cand
+
+
 def start_server(log_path: Path) -> subprocess.Popen:
-    log = open(log_path, "w", encoding="utf-8")
-    p = subprocess.Popen([str(COMFY_PY), "main.py", "--listen", "127.0.0.1", "--port", "8188", "--disable-auto-launch"],
-                         cwd=COMFY_DIR, stdout=log, stderr=subprocess.STDOUT,
-                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    with open(log_path, "w", encoding="utf-8") as log:
+        p = subprocess.Popen(
+            [str(COMFY_PY), "main.py", "--listen", "127.0.0.1", "--port", "8188", "--disable-auto-launch"],
+            cwd=COMFY_DIR,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
     for _ in range(180):
         if _alive():
             return p
         if p.poll() is not None:
             raise RuntimeError(f"ComfyUI tắt ngay khi khởi động — xem {log_path}")
         time.sleep(1)
-    p.kill()
+    _kill_process_tree(p)
     raise RuntimeError(f"ComfyUI không lên sau 180 s — xem {log_path}")
 
 
@@ -127,9 +166,10 @@ def run(args) -> list[Path]:
             msgs = [m for m in status.get("messages", []) if m[0] == "execution_error"]
             raise RuntimeError(f"Workflow lỗi: {json.dumps(msgs, ensure_ascii=False)[:2000]}")
         saved = []
+        used_paths: set[Path] = set()
         for f in collect_outputs(entry):
             q = urllib.parse.urlencode({"filename": f["filename"], "subfolder": f.get("subfolder", ""), "type": f["type"]})
-            dest = out_dir / f"{args.prefix}_{f['filename']}" if args.prefix else out_dir / f["filename"]
+            dest = _safe_output_dest(out_dir, args.prefix, f.get("subfolder", ""), f["filename"], used_paths)
             with urllib.request.urlopen(f"{BASE}/view?{q}", timeout=120) as r, open(dest, "wb") as fh:
                 shutil.copyfileobj(r, fh)
             saved.append(dest)
@@ -151,7 +191,10 @@ def run(args) -> list[Path]:
             try:
                 server.wait(30)
             except subprocess.TimeoutExpired:
-                server.kill()
+                _kill_process_tree(server)
+            else:
+                if sys.platform == "win32":
+                    _kill_process_tree(server)
 
 
 def main():

@@ -17,6 +17,7 @@ fn allowed_media_roots() -> Vec<PathBuf> {
         cw.join("sketches"),
         cw.join("manga"),
         concepts_dir(),
+        PathBuf::from(r"E:\Akunarch\concepts"),
         PathBuf::from(r"E:\Tools-3D\polyhaven"),
         PathBuf::from(r"E:\Tools-3D\ai_meshes"),
         akunarch_projects_root(),
@@ -216,8 +217,8 @@ pub fn handle_akunmedia_request(req: Request<Vec<u8>>) -> Response<Vec<u8>> {
                         .unwrap();
                 }
             };
-            let total_len = match file.metadata() {
-                Ok(m) => m.len(),
+            let meta = match file.metadata() {
+                Ok(m) => m,
                 Err(e) => {
                     return Response::builder()
                         .status(StatusCode::INTERNAL_SERVER_ERROR)
@@ -226,6 +227,36 @@ pub fn handle_akunmedia_request(req: Request<Vec<u8>>) -> Response<Vec<u8>> {
                         .unwrap();
                 }
             };
+            let total_len = meta.len();
+            let mtime_ns = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            let etag = format!("\"{total_len:x}-{mtime_ns:x}\"");
+
+            if range_hdr.is_none() {
+                if let Some(inm) = req
+                    .headers()
+                    .get(header::IF_NONE_MATCH)
+                    .and_then(|v| v.to_str().ok())
+                {
+                    let matched = inm
+                        .split(',')
+                        .map(str::trim)
+                        .any(|tok| tok == "*" || tok == etag || tok.trim_start_matches("W/") == etag);
+                    if matched {
+                        return Response::builder()
+                            .status(StatusCode::NOT_MODIFIED)
+                            .header(header::ETAG, &etag)
+                            .header(header::CACHE_CONTROL, "no-cache")
+                            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, cors_origin)
+                            .body(Vec::new())
+                            .unwrap();
+                    }
+                }
+            }
 
             if let Some(raw_range) = range_hdr {
                 if let Some((start, end)) = parse_http_byte_range(&raw_range, total_len) {
@@ -249,6 +280,8 @@ pub fn handle_akunmedia_request(req: Request<Vec<u8>>) -> Response<Vec<u8>> {
                         .status(StatusCode::PARTIAL_CONTENT)
                         .header(header::CONTENT_TYPE, mime)
                         .header(header::ACCEPT_RANGES, "bytes")
+                        .header(header::ETAG, &etag)
+                        .header(header::CACHE_CONTROL, "no-cache")
                         .header(
                             header::CONTENT_RANGE,
                             format!("bytes {start}-{end}/{total_len}"),
@@ -275,7 +308,8 @@ pub fn handle_akunmedia_request(req: Request<Vec<u8>>) -> Response<Vec<u8>> {
                     .header(header::CONTENT_TYPE, mime)
                     .header(header::ACCEPT_RANGES, "bytes")
                     .header(header::CONTENT_LENGTH, bytes.len().to_string())
-                    .header(header::CACHE_CONTROL, "public, max-age=3600")
+                    .header(header::ETAG, &etag)
+                    .header(header::CACHE_CONTROL, "no-cache")
                     .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, cors_origin)
                     .body(bytes)
                     .unwrap(),
@@ -399,6 +433,56 @@ mod tests {
             .unwrap();
         let resp_bad_range = handle_akunmedia_request(req_bad_range);
         assert_eq!(resp_bad_range.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+
+        let _ = std::fs::remove_dir_all(&test_dir);
+    }
+
+    #[test]
+    fn bug13_etag_no_cache_and_if_none_match_returns_304_until_file_changes() {
+        let proj_root = akunarch_projects_root();
+        let test_dir = proj_root.join("_test_media_etag");
+        std::fs::create_dir_all(&test_dir).unwrap();
+        let img_file = test_dir.join("preview_card.png");
+        std::fs::write(&img_file, b"PNG_V1").unwrap();
+
+        let encoded = urlencoding::encode(&img_file.to_string_lossy()).into_owned();
+        let uri = format!("http://akunmedia.localhost/file?path={encoded}");
+
+        let resp1 = handle_akunmedia_request(Request::builder().uri(&uri).body(Vec::new()).unwrap());
+        assert_eq!(resp1.status(), StatusCode::OK);
+        assert_eq!(resp1.headers().get(header::CACHE_CONTROL).unwrap(), "no-cache");
+        let etag1 = resp1
+            .headers()
+            .get(header::ETAG)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(!etag1.is_empty());
+
+        let resp_304 = handle_akunmedia_request(
+            Request::builder()
+                .uri(&uri)
+                .header(header::IF_NONE_MATCH, &etag1)
+                .body(Vec::new())
+                .unwrap(),
+        );
+        assert_eq!(resp_304.status(), StatusCode::NOT_MODIFIED);
+        assert!(resp_304.body().is_empty());
+
+        // Overwrite same path with new size -> ETag changes and returns 200 OK with fresh bytes
+        std::fs::write(&img_file, b"PNG_V2_UPDATED_BYTES").unwrap();
+        let resp2 = handle_akunmedia_request(
+            Request::builder()
+                .uri(&uri)
+                .header(header::IF_NONE_MATCH, &etag1)
+                .body(Vec::new())
+                .unwrap(),
+        );
+        assert_eq!(resp2.status(), StatusCode::OK);
+        assert_eq!(resp2.body().as_slice(), b"PNG_V2_UPDATED_BYTES");
+        let etag2 = resp2.headers().get(header::ETAG).unwrap().to_str().unwrap();
+        assert_ne!(etag1, etag2);
 
         let _ = std::fs::remove_dir_all(&test_dir);
     }

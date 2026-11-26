@@ -40,10 +40,14 @@ SUBDIRS = ["concepts", "audio", "clockwork", "manga_plates", "chunks", "stage_vn
 
 
 def lookup_cowriter_entity(keyword: str) -> tuple[int | None, str]:
+    import sys
+    import urllib.parse
+
     if not COWRITER_DB.is_file():
         return None, ""
-    uri = f"file:{COWRITER_DB.as_posix()}?mode=ro"
-    conn = sqlite3.connect(uri, uri=True)
+    encoded_path = urllib.parse.quote(COWRITER_DB.as_posix(), safe="/:")
+    uri = f"file:{encoded_path}?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, timeout=3.0)
     try:
         conn.execute("PRAGMA query_only = ON;")
         cur = conn.execute(
@@ -55,8 +59,8 @@ def lookup_cowriter_entity(keyword: str) -> tuple[int | None, str]:
         row = cur.fetchone()
         if row:
             return int(row[0]), str(row[1])
-    except Exception:
-        pass
+    except sqlite3.Error as exc:
+        print(f"[seed_live_projects] Cảnh báo đọc co_writer.db ({keyword}): {exc}", file=sys.stderr)
     finally:
         conn.close()
     return None, ""

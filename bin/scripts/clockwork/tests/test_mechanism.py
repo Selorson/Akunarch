@@ -7,7 +7,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from mechanism import (  # noqa: E402
-    idle_seam_errors, load_mechanism, mechanism_from_dict, motion_value, solve_kinematics, validate,
+    _propagate, idle_seam_errors, load_mechanism, mechanism_from_dict, motion_value, solve_kinematics, validate,
 )
 
 MINI = HERE / "fixtures" / "mini.mechanism.json"
@@ -160,6 +160,15 @@ class MechanismTest(unittest.TestCase):
         m = mechanism_from_dict(d)
         self.assertEqual(m.gears["g36"].style, "ring")
         self.assertEqual(m.gears["g_esc"].style, "spoked")
+
+    def test_bug28_missing_escape_gear_returns_4_tuple_and_clean_validation_error(self):
+        d = raw()
+        d["pendulum"]["escape_gear"] = "khong_ton_tai"
+        m = mechanism_from_dict(d)
+        res = _propagate(m)
+        self.assertEqual(len(res), 4)
+        es = validate(m)
+        self.assertTrue(any("khong_ton_tai" in e for e in es))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pollUntilDone, gpuEnqueue } from '../src/gpu.mjs';
+import { pollUntilDone, gpuEnqueue, gpuGetJob } from '../src/gpu.mjs';
 
 const mk = (seq) => {
 	let i = 0;
@@ -50,4 +50,23 @@ test('gpuEnqueue tra project_id theo slug và thêm project_slug vào payload', 
 		'gpu_enqueue_job',
 		{ input: { project_id: 42, worker_kind: 'blender', payload: { mode: 'assemble_glb', project_slug: 'eryndor-clocktower-concept' } } }
 	]);
+});
+
+test('BUG-23: gpuGetJob ưu tiên gpu_get_job theo ID và tự lùi về gpu_list_jobs nếu nhị phân cũ chưa có lệnh', async () => {
+	const sNew = {
+		invoke: async (cmd, args) => {
+			assert.equal(cmd, 'gpu_get_job');
+			assert.deepEqual(args, { jobId: 999 });
+			return { id: 999, status: 'completed', output_path: 'E:\\x.glb' };
+		}
+	};
+	assert.equal((await gpuGetJob(sNew, 999)).status, 'completed');
+
+	const sOld = {
+		invoke: async (cmd) => {
+			if (cmd === 'gpu_get_job') throw new Error('command gpu_get_job not found');
+			return [{ id: 88, status: 'running' }];
+		}
+	};
+	assert.equal((await gpuGetJob(sOld, 88)).status, 'running');
 });

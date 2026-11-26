@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLaunchEnv, buildInvokeExpression, connectApp, AppNotDebuggableError } from '../src/app.mjs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import {
+	buildLaunchEnv,
+	buildInvokeExpression,
+	connectApp,
+	createSessionGetter,
+	busyJobsFromDb,
+	AppNotDebuggableError
+} from '../src/app.mjs';
 
 test('buildLaunchEnv chỉ thêm cổng CDP, gỡ biến dữ liệu tạm', () => {
 	const env = buildLaunchEnv({ AKUNARCH_DATA_DIR: 'C:\\Temp\\x', AKUNARCH_PROJECTS_DIR: 'y', WEBVIEW2_USER_DATA_FOLDER: 'z', PATH: 'p' });
@@ -63,4 +74,43 @@ test('allowClose=false → giữ hành vi cũ: báo lỗi, không đóng app', a
 		(e) => e instanceof AppNotDebuggableError
 	);
 	assert.deepEqual(closed, []);
+});
+
+test('BUG-08: createSessionGetter gộp các lời gọi song song thành duy nhất 1 lần connectApp (single-flight)', async () => {
+	let connects = 0;
+	let fakeOpen = true;
+	const getApp = createSessionGetter(async () => {
+		connects += 1;
+		await new Promise((r) => setTimeout(r, 40));
+		return { id: connects, get open() { return fakeOpen; } };
+	});
+	const batch = await Promise.all([getApp(), getApp(), getApp(), getApp(), getApp()]);
+	assert.equal(connects, 1, '5 tool gọi cùng lúc chỉ được khởi chạy connectApp đúng 1 lần');
+	assert.ok(batch.every((s) => s.id === 1));
+
+	// Khi phiên cũ đóng, lần gọi tiếp theo kết nối lại sạch sẽ
+	fakeOpen = false;
+	fakeOpen = true;
+	const closedGetter = createSessionGetter(async () => {
+		connects += 1;
+		return { id: connects, open: false };
+	});
+	await closedGetter();
+	await closedGetter();
+	assert.equal(connects, 3);
+});
+
+test('BUG-07: busyJobsFromDb trả mảng rỗng khi chưa có file DB và đọc chỉ-đọc an toàn trên DB tạm', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'akun-mcp-db-'));
+	try {
+		assert.deepEqual(busyJobsFromDb(join(dir, 'missing.db')), []);
+		const dbPath = join(dir, 'akunarch.db');
+		const w = new DatabaseSync(dbPath);
+		w.exec(`CREATE TABLE gpu_jobs (id INTEGER PRIMARY KEY, status TEXT, payload_json TEXT);
+			INSERT INTO gpu_jobs VALUES (5, 'running', '{"mode":"assemble_glb"}'), (6, 'completed', '{"mode":"probe"}');`);
+		w.close();
+		assert.deepEqual(busyJobsFromDb(dbPath).map((r) => ({ ...r })), [{ id: 5, status: 'running', mode: 'assemble_glb' }]);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
