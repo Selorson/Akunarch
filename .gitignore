@@ -19,6 +19,8 @@ bin/tools/
 
 # --- sao lưu cục bộ ---
 _archive/
+_trash/
+concepts/
 
 # --- tài liệu: ảnh chụp đo đạc tái tạo được bằng script ---
 docs/**/screenshots/

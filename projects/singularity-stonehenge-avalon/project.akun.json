@@ -14,7 +14,7 @@
   "chunk_x": 0,
   "chunk_z": 0,
   "world_size": 256.0,
-  "cowriter_entity_id": null,
+  "cowriter_entity_id": 32,
   "cowriter_key": "loc:vong-cu-thach-avalon",
   "unlock_chapter": 4,
   "description_vi": "Đồi cỏ xanh xứ Salisbury thoải dần từ xóm làng cổ có bờ rào đá xếp khô, bốn nếp nhà tròn mái rơm, hai ngôi nhà dài phủ rêu, giếng nước đá và lán củi bên đôi cội sồi già lên tới vòng cự thạch xám cùng năm cổng đá đôi sừng sững trên đỉnh đồi.",
@@ -108,7 +108,7 @@
     "intro_video_path": null,
     "pack_version": "2.1.0",
     "preview_render_path": "E:\\Akunarch\\projects\\singularity-stonehenge-avalon\\clockwork\\singularity-stonehenge-avalon_preview_1080p.png",
-    "mechanism_glb_path": null
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\singularity-stonehenge-avalon\\clockwork\\singularity-stonehenge-avalon_mechanism.glb"
   },
   "chunks": {
     "pack_zip_path": null,

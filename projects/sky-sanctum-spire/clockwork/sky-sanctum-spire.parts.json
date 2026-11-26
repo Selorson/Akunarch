@@ -1,0 +1,74 @@
+[
+  {
+    "id": "part_main_island",
+    "name_vi": "Đảo chính chóp ngược, Mây nổi & Sàn 4 Obelisk",
+    "name_en": "Inverted Main Floating Island, Clouds & Four-Obelisk Plaza",
+    "summary_vi": "Khối đảo đá chóp ngược Ø 21 m sâu 17 m phủ thảm cỏ xanh, 6 cụm mây bồng bềnh, bậc thềm tròn Ø 11 m và 4 cột đá obelisk canh giữ bốn phương.",
+    "summary_en": "Inverted craggy Ø 21 m floating island plunging 17 m into six drifting cloud clusters, topped by a circular dais and four corner obelisks.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_satellites",
+    "name_vi": "Ba đảo vệ tinh & Cổ thụ Bonsai lá ngà",
+    "name_en": "Three Satellite Floating Islands & Ivory Bonsais",
+    "summary_vi": "Ba đảo đá lơ lửng ở ba hướng lệch cao độ, mỗi đảo nâng một mỏm đá rêu phong và một cội bonsai cổ thụ tán lá trắng ngà.",
+    "summary_en": "Three satellite floating islands at staggered elevations, each crowned with a mossy crag and an ancient ivory-leaved bonsai tree.",
+    "dir": [
+      0,
+      2.0,
+      0
+    ]
+  },
+  {
+    "id": "part_bridges",
+    "name_vi": "Ba cầu đá xích treo & Cầu cạn bến 4 nhịp vòm",
+    "name_en": "Three Chain-Hung Stone Bridges & Four-Arch Viaduct Pier",
+    "summary_vi": "Ba nhịp cầu vòm đá có bậc thang cùng 6 sợi xích sắt treo nối ra đảo vệ tinh, và bậc thang trước dẫn xuống cầu cạn bến tàu 4 nhịp vòm.",
+    "summary_en": "Three stepped stone arch bridges with six catenary chains linking the satellite islands, plus front stairs descending to a four-arch viaduct pier.",
+    "dir": [
+      0,
+      3.6,
+      0
+    ]
+  },
+  {
+    "id": "part_airship",
+    "name_vi": "Phi thuyền gỗ buồm cánh neo bến",
+    "name_en": "Moored Winged Wooden Airship",
+    "summary_vi": "Phi thuyền gỗ hai cột buồm tam giác mang đôi cánh màng căng gió neo đậu yên bình bên cầu cạn bến mây.",
+    "summary_en": "Empty two-masted wooden airship with triangular sails and lateral membrane wings moored beside the sky pier.",
+    "dir": [
+      0,
+      5.0,
+      0
+    ]
+  },
+  {
+    "id": "part_tower",
+    "name_vi": "Tháp bát giác trắng 2 tầng & Nắp loe viền đồng",
+    "name_en": "Two-Tier White Octagonal Tower & Flared Brass Crown",
+    "summary_vi": "Tháp đá trắng bát giác cao 15 m nẹp 8 trụ góc và 3 đai đồng vàng, mở cửa gỗ vòm nhọn cùng 16 ô cửa sổ lancet có song.",
+    "summary_en": "Fifteen-meter white octagonal tower framed by eight brass pilasters, three cornice bands, a pointed wooden portal, and sixteen lancet windows.",
+    "dir": [
+      0,
+      6.6,
+      0
+    ]
+  },
+  {
+    "id": "part_armillary",
+    "name_vi": "Hỗn thiên nghi 5 vòng & Tinh thể sao bảy cánh",
+    "name_en": "Five-Ring Armillary Sphere & Seven-Pointed Prismatic Crystal",
+    "summary_vi": "Hỗn thiên nghi bằng đồng đường kính 9,7 m gồm vành chân trời, 5 vòng xoay lồng nhau, mũi tên thiên cực và viên tinh thể sao bảy cánh sắc cầu vồng ở tâm.",
+    "summary_en": "A 9.7 m brass armillary sphere with five nested rings, a polar arrow, and a central seven-pointed rainbow crystal.",
+    "dir": [
+      0,
+      8.4,
+      0
+    ]
+  }
+]

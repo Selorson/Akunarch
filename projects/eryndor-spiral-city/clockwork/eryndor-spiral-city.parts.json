@@ -1,0 +1,74 @@
+[
+  {
+    "id": "part_base",
+    "name_vi": "Bệ Đá Vuông 64×64 m, Gờ Chỉ 2 Lớp & Rừng Thông Viền Ngoài",
+    "name_en": "64×64 m Square Stone Plinth, Two-Tier Cornice & Outer Snow Pines",
+    "summary_vi": "Bệ đá vuông 64×64 m cao 5 m có gờ chỉ 2 lớp, bậc thang cổng tiền sảnh và 20 cây thông phủ tuyết ở 4 góc.",
+    "summary_en": "64×64 m stone plinth (5 m high) with two-tier cornice molding, entrance steps and 20 snow-covered corner pines.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_tier1",
+    "name_vi": "Vành 1 (Ø 50 m), Cổng Vòm Chính, Kênh Băng & 3 Cầu Vòm Đá",
+    "name_en": "Outer Arched Ring (Ø 50 m), Main Portal, Ice Canal & 3 Stone Bridges",
+    "summary_vi": "Vành tường vòm cuốn ngoài Ø 50 m cao 6 m, cổng vòm chính, kênh băng rộng 4 m với 3 cầu vòm đá và phố khung gỗ hạ thành.",
+    "summary_en": "Ø 50 m outer pierced arched wall, grand front portal, 4 m frozen canal spanned by 3 stone arch bridges, and lower half-timbered houses.",
+    "dir": [
+      0,
+      1.8,
+      0
+    ]
+  },
+  {
+    "id": "part_tier2",
+    "name_vi": "Vành 2 (Ø 34 m), Đường Dốc Xoắn Giữa & Khu Phố Trung Thành",
+    "name_en": "Middle Arched Ring (Ø 34 m), Mid Spiral Ramp & Mid-City Houses",
+    "summary_vi": "Vành tường vòm cuốn thứ hai Ø 34 m, đường dốc xoắn lát đá có lan can và dãy nhà gỗ mái tuyết cửa sổ vàng ấm.",
+    "summary_en": "Ø 34 m middle arched rotunda wall, sweeping stone spiral ramp with parapets and warm-lit snow-roofed houses.",
+    "dir": [
+      0,
+      3.6,
+      0
+    ]
+  },
+  {
+    "id": "part_tier3",
+    "name_vi": "Vành 3 (Ø 20 m) & Khu Phố Thượng Thành Phủ Sương Muối",
+    "name_en": "Inner Arched Ring (Ø 20 m) & Frost-Clad Upper Quarter",
+    "summary_vi": "Vành tường vòm cuốn trong Ø 20 m nối liền đường dốc xoắn lên chân đồi đỉnh cùng thông tuyết và đèn đường sắt rèn.",
+    "summary_en": "Ø 20 m inner arched ring linking the upper spiral ramp to the summit hill, lined with snow pines and wrought-iron lamps.",
+    "dir": [
+      0,
+      5.4,
+      0
+    ]
+  },
+  {
+    "id": "part_summit_hill",
+    "name_vi": "Đồi Tuyết Đỉnh & Bệ Tháp Đá Tròn (z = 22 m)",
+    "name_en": "Snowy Summit Hill & Circular Stone Tower Plinth (z = 22 m)",
+    "summary_vi": "Đồi đá vôi phủ sương tuyết Ø 14 m thu lên bệ tháp tròn có lan can đá tại cao độ z ≈ 21,2–22,0 m.",
+    "summary_en": "Ø 14 m snow-draped limestone summit hill rising to a circular stone balustrade terrace at z ≈ 21.2–22.0 m.",
+    "dir": [
+      0,
+      7.0,
+      0
+    ]
+  },
+  {
+    "id": "part_clocktower",
+    "name_vi": "Tháp Đồng Hồ Thiên Văn Eryndor (P0, Đỉnh z ≈ 48 m)",
+    "name_en": "Eryndor Astronomical Clocktower (P0, Apex z ≈ 48 m)",
+    "summary_vi": "Tháp đồng hồ bazan đen và đồng thau cao 26 m ngự trị đỉnh đô thị xoáy ốc, quả cầu thiên văn vươn tới cao độ 48 m.",
+    "summary_en": "26 m black basalt and brass astronomical clocktower crowning the spiral city, with its armillary sphere reaching z ≈ 48 m.",
+    "dir": [
+      0,
+      8.8,
+      0
+    ]
+  }
+]

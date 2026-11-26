@@ -1,0 +1,62 @@
+[
+  {
+    "id": "part_geological_canyon",
+    "name_vi": "Khối đất cắt lớp 70 × 70 m, Hẻm núi đá & Lòng sông khô nứt",
+    "name_en": "70 × 70 m Stratified Cutaway Block, Canyon Cliffs & Cracked Dry Riverbed",
+    "summary_vi": "Khối địa chất cắt lớp 70 × 70 × 14 m phân tầng đá phiến, vách hẻm núi gồ ghề và dải bùn đất khô nứt dưới đáy sông cạn.",
+    "summary_en": "70 × 70 × 14 m stratified sedimentary cutaway block, craggy canyon cliffs and a fissured dry mud riverbed.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_bridge_urban_ruins",
+    "name_vi": "Cầu treo đỏ đổ nát 30 m, 2 Tòa chọc trời & Khung nhà cốt thép",
+    "name_en": "30 m Ruined Red Suspension Bridge, Two Skyscraper Ruins & Rebar Frame",
+    "summary_vi": "Cầu treo thép đỏ 2 trụ cao 30 m nhịp 40 m mặt cầu gãy, hai tòa chọc trời đổ nát cao 33–34,5 m, khung bê tông cốt thép 4 tầng và 8 đống đổ nát.",
+    "summary_en": "30 m twin-pylon red suspension bridge with broken 40 m span, two 33–34.5 m ruined skyscrapers, four-story rebar concrete frame and eight rubble piles.",
+    "dir": [
+      0,
+      2.6,
+      0
+    ]
+  },
+  {
+    "id": "part_viaduct_train",
+    "name_vi": "Cầu cạn đường sắt 5 trụ, Đoàn tàu Diesel 3 toa 22 m & Vùng trũng",
+    "name_en": "Five-Pier Elevated Railway Viaduct, 22 m Three-Car Diesel Train & Lower Yard",
+    "summary_vi": "Tuyến cầu cạn 5 trụ H-frame dẫn thẳng vào hầm công sự, đoàn tàu đầu máy diesel kéo 2 toa hàng dài 22 m cùng 4 nhà bê tông nhỏ, 3 xe cơ giới và các cụm thùng hàng.",
+    "summary_en": "Five-pier elevated railway viaduct leading into the bunker portal, a 22 m diesel locomotive with two boxcars, four concrete outbuildings, three vehicles and cargo crates.",
+    "dir": [
+      0,
+      5.2,
+      0
+    ]
+  },
+  {
+    "id": "part_khu9_bunker",
+    "name_vi": "Công sự bê tông Khu 9, 2 Cửa hầm sọc vàng đen (biển trống), Vòm kính & Sân trực thăng",
+    "name_en": "Khu 9 Concrete Bastions, Blank-Sign Hazard Tunnels, Glass Dome & Helipad",
+    "summary_vi": "Hệ thống 8 khối bunker bê tông vát dốc, 2 cửa hầm cảnh báo sọc vàng đen gắn biển trống chuẩn Ruling, khối trung tâm bọc giáp thép 24 × 18 × 12 m, vòm kính Ø 7 m và sân trực thăng 9 × 9 m.",
+    "summary_en": "Eight sloped concrete bunker bastions, two yellow-black hazard tunnel portals with a blank sign plaque, 24 × 18 × 12 m ribbed armor core, 7 m glass observatory dome and 9 × 9 m helipad.",
+    "dir": [
+      0,
+      7.8,
+      0
+    ]
+  },
+  {
+    "id": "part_radar_turbines",
+    "name_vi": "Tháp Ra-đa Chảo Ø 11 m, 3 Cột Ăng-ten 52 m & 2 Tua-bin Gió cánh 14 m",
+    "name_en": "11 m Parabolic Radar Tower, Three 52 m Lattice Antennas & Dual Wind Turbines",
+    "summary_vi": "Tháp ra-đa trung tâm mang chảo parabol Ø 11 m, 3 cột ăng-ten giàn vươn tới đỉnh z = 52 m và 2 tua-bin gió sải cánh Ø 14 m bên sườn phải.",
+    "summary_en": "Central radar tower carrying an 11 m parabolic dish, three lattice radio masts reaching z = 52 m and two 14 m rotor wind turbines on the right plateau.",
+    "dir": [
+      0,
+      10.5,
+      0
+    ]
+  }
+]

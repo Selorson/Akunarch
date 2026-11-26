@@ -1,0 +1,946 @@
+{
+  "name": "Đại Thụ Dầu Rái, Lòng Hang Vách Đá & Suối 7 Phiến Đá Sừng Nam Bộ — bản cơ khí (concept_house_e2_nambo_wild_cavern_clockwork_hero.jpg) v1",
+  "_note": "Đơn vị mm, toạ độ kích thước thật (Blender Z-up, tâm sa bàn 44×34 m tại gốc). Thiết kế: docs/p_all/wave2_design.md (mục E2).",
+  "beats_total": 48,
+  "shafts": [
+    {
+      "id": "s_esc",
+      "axis": [0, 1, 0],
+      "origin": [-19800, -16780, -1950],
+      "length_mm": 700,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_t1",
+      "axis": [0, 1, 0],
+      "origin": [-18900, -16780, -1950],
+      "length_mm": 700,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_m0",
+      "axis": [0, 1, 0],
+      "origin": [-18180, -16780, -1950],
+      "length_mm": 1500,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_a1",
+      "axis": [0, 1, 0],
+      "origin": [-16140, -16780, -1950],
+      "length_mm": 650,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_a2",
+      "axis": [0, 1, 0],
+      "origin": [-13800, -16780, -1950],
+      "length_mm": 650,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_a3",
+      "axis": [0, 1, 0],
+      "origin": [-11700, -16780, -1950],
+      "length_mm": 650,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_main",
+      "axis": [1, 0, 0],
+      "origin": [1300, -15600, -1950],
+      "length_mm": 40600,
+      "radius_mm": 85
+    },
+    {
+      "id": "s_right",
+      "axis": [0, 1, 0],
+      "origin": [20950, -3200, -1950],
+      "length_mm": 25200,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_b1",
+      "axis": [1, 0, 0],
+      "origin": [21780, 2100, -1950],
+      "length_mm": 900,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_b2",
+      "axis": [1, 0, 0],
+      "origin": [21780, 4080, -1950],
+      "length_mm": 650,
+      "radius_mm": 70
+    },
+    {
+      "id": "s_b3",
+      "axis": [1, 0, 0],
+      "origin": [21780, 5730, -1950],
+      "length_mm": 650,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_cliff_up",
+      "axis": [0, 0, 1],
+      "origin": [-13200, -15600, 3100],
+      "length_mm": 10600,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_cliff",
+      "axis": [0, 1, 0],
+      "origin": [-13200, -14800, 8200],
+      "length_mm": 2400,
+      "radius_mm": 115
+    },
+    {
+      "id": "s_cave_tun",
+      "axis": [0, 1, 0],
+      "origin": [5200, -2800, -1950],
+      "length_mm": 25800,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_cave",
+      "axis": [0, 0, 1],
+      "origin": [5200, 10200, 3300],
+      "length_mm": 10600,
+      "radius_mm": 85
+    },
+    {
+      "id": "s_cv_fwd",
+      "axis": [0, -1, 0],
+      "origin": [5200, 6750, 8150],
+      "length_mm": 7000,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_cv_top",
+      "axis": [1, 0, 0],
+      "origin": [5200, 3300, 8150],
+      "length_mm": 8600,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_cv1_up",
+      "axis": [0, 0, 1],
+      "origin": [1200, 3100, 6200],
+      "length_mm": 4200,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_cv1",
+      "axis": [0, 1, 0],
+      "origin": [1200, 2850, 4350],
+      "length_mm": 650,
+      "radius_mm": 90
+    },
+    {
+      "id": "s_cv2_up",
+      "axis": [0, 0, 1],
+      "origin": [9200, 3100, 6200],
+      "length_mm": 4200,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_cv2",
+      "axis": [0, 1, 0],
+      "origin": [9200, 2850, 4350],
+      "length_mm": 650,
+      "radius_mm": 90
+    },
+    {
+      "id": "s_dr_fwd",
+      "axis": [0, -1, 0],
+      "origin": [5200, 6550, 8450],
+      "length_mm": 7400,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_dsun",
+      "axis": [0, 0, 1],
+      "origin": [5200, 2900, 8050],
+      "length_mm": 800,
+      "radius_mm": 90
+    },
+    {
+      "id": "s_drill1",
+      "axis": [0, 0, 1],
+      "origin": [6590.932757, 3272.699524, 7800],
+      "length_mm": 650,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_drill2",
+      "axis": [0, 0, 1],
+      "origin": [5572.699524, 4290.932757, 7800],
+      "length_mm": 650,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_drill3",
+      "axis": [0, 0, 1],
+      "origin": [4181.766235, 3918.233765, 7800],
+      "length_mm": 650,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_drill4",
+      "axis": [0, 0, 1],
+      "origin": [3809.067243, 2527.300476, 7800],
+      "length_mm": 650,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_drill5",
+      "axis": [0, 0, 1],
+      "origin": [4827.300476, 1509.067243, 7800],
+      "length_mm": 650,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_drill6",
+      "axis": [0, 0, 1],
+      "origin": [6218.233765, 1881.766235, 7800],
+      "length_mm": 650,
+      "radius_mm": 55
+    }
+  ],
+  "gears": [
+    {
+      "id": "g_esc",
+      "module": 30,
+      "teeth": 20,
+      "shaft": "s_esc",
+      "z_mm": -180,
+      "thickness": 70,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_e2",
+      "module": 30,
+      "teeth": 40,
+      "shaft": "s_esc",
+      "z_mm": 0,
+      "thickness": 85,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_t1",
+      "module": 30,
+      "teeth": 20,
+      "shaft": "s_t1",
+      "z_mm": 0,
+      "thickness": 85,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_t1b",
+      "module": 30,
+      "teeth": 16,
+      "shaft": "s_t1",
+      "z_mm": 180,
+      "thickness": 90,
+      "material": "steel",
+      "style": "disc",
+      "clutch": [0, 48]
+    },
+    {
+      "id": "g_main",
+      "module": 30,
+      "teeth": 32,
+      "shaft": "s_m0",
+      "z_mm": 180,
+      "thickness": 95,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_a_drv",
+      "module": 60,
+      "teeth": 20,
+      "shaft": "s_m0",
+      "z_mm": -120,
+      "thickness": 130,
+      "material": "brass",
+      "style": "disc",
+      "clutch": [4, 40]
+    },
+    {
+      "id": "g_a1",
+      "module": 60,
+      "teeth": 48,
+      "shaft": "s_a1",
+      "z_mm": -120,
+      "thickness": 140,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_a2",
+      "module": 60,
+      "teeth": 30,
+      "shaft": "s_a2",
+      "z_mm": -120,
+      "thickness": 140,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_a3",
+      "module": 60,
+      "teeth": 40,
+      "shaft": "s_a3",
+      "z_mm": -120,
+      "thickness": 140,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_m0_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_m0",
+      "z_mm": 450,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_main_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": -19180,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_mc_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": -14500,
+      "thickness": 100,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_mcave_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": 3900,
+      "thickness": 100,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_mb_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": 19500,
+      "thickness": 100,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_right_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_right",
+      "z_mm": -12200,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_right_out",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_right",
+      "z_mm": 5000,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [8, 40]
+    },
+    {
+      "id": "g_b1_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_b1",
+      "z_mm": -220,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_b1",
+      "module": 55,
+      "teeth": 48,
+      "shaft": "s_b1",
+      "z_mm": 0,
+      "thickness": 135,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_b2",
+      "module": 55,
+      "teeth": 24,
+      "shaft": "s_b2",
+      "z_mm": 0,
+      "thickness": 135,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_b3",
+      "module": 55,
+      "teeth": 36,
+      "shaft": "s_b3",
+      "z_mm": 0,
+      "thickness": 135,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_cu_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cliff_up",
+      "z_mm": -4850,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cu_out",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cliff_up",
+      "z_mm": 5100,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [6, 44]
+    },
+    {
+      "id": "g_cliff_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cliff",
+      "z_mm": -800,
+      "thickness": 110,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cliff",
+      "module": 75,
+      "teeth": 80,
+      "shaft": "s_cliff",
+      "z_mm": 1050,
+      "thickness": 240,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_ctun_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cave_tun",
+      "z_mm": -12600,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_ctun_out",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cave_tun",
+      "z_mm": 12800,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cave_bot",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cave",
+      "z_mm": -5050,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cave_cv_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cave",
+      "z_mm": 4850,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [12, 42]
+    },
+    {
+      "id": "g_cv_fwd_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cv_fwd",
+      "z_mm": -3250,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cv_fwd_out",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cv_fwd",
+      "z_mm": 3250,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cv_top_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cv_top",
+      "z_mm": 200,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cv_top_L",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cv_top",
+      "z_mm": -4100,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cv_top_R",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cv_top",
+      "z_mm": 4100,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cv1_up_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cv1_up",
+      "z_mm": 1900,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cv1_up_out",
+      "module": 65,
+      "teeth": 18,
+      "shaft": "s_cv1_up",
+      "z_mm": -1850,
+      "thickness": 125,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cv1",
+      "module": 65,
+      "teeth": 40,
+      "shaft": "s_cv1",
+      "z_mm": 0,
+      "thickness": 165,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "spoked"
+    },
+    {
+      "id": "g_cv2_up_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cv2_up",
+      "z_mm": 1900,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cv2_up_out",
+      "module": 65,
+      "teeth": 18,
+      "shaft": "s_cv2_up",
+      "z_mm": -1850,
+      "thickness": 125,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_cv2",
+      "module": 65,
+      "teeth": 40,
+      "shaft": "s_cv2",
+      "z_mm": 0,
+      "thickness": 165,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "spoked"
+    },
+    {
+      "id": "g_cave_dr_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_cave",
+      "z_mm": 5150,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [16, 44]
+    },
+    {
+      "id": "g_dr_fwd_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_dr_fwd",
+      "z_mm": -3450,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_dr_fwd_out",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_dr_fwd",
+      "z_mm": 3450,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_dsun_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_dsun",
+      "z_mm": 300,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_dsun",
+      "module": 60,
+      "teeth": 36,
+      "shaft": "s_dsun",
+      "z_mm": -250,
+      "thickness": 140,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_drill1",
+      "module": 60,
+      "teeth": 12,
+      "shaft": "s_drill1",
+      "z_mm": 0,
+      "thickness": 130,
+      "material": "brass",
+      "style": "disc"
+    },
+    {
+      "id": "g_drill2",
+      "module": 60,
+      "teeth": 12,
+      "shaft": "s_drill2",
+      "z_mm": 0,
+      "thickness": 130,
+      "material": "brass",
+      "style": "disc"
+    },
+    {
+      "id": "g_drill3",
+      "module": 60,
+      "teeth": 12,
+      "shaft": "s_drill3",
+      "z_mm": 0,
+      "thickness": 130,
+      "material": "brass",
+      "style": "disc"
+    },
+    {
+      "id": "g_drill4",
+      "module": 60,
+      "teeth": 12,
+      "shaft": "s_drill4",
+      "z_mm": 0,
+      "thickness": 130,
+      "material": "brass",
+      "style": "disc"
+    },
+    {
+      "id": "g_drill5",
+      "module": 60,
+      "teeth": 12,
+      "shaft": "s_drill5",
+      "z_mm": 0,
+      "thickness": 130,
+      "material": "brass",
+      "style": "disc"
+    },
+    {
+      "id": "g_drill6",
+      "module": 60,
+      "teeth": 12,
+      "shaft": "s_drill6",
+      "z_mm": 0,
+      "thickness": 130,
+      "material": "brass",
+      "style": "disc"
+    }
+  ],
+  "meshes": [
+    ["g_e2", "g_t1"],
+    ["g_t1b", "g_main"],
+    ["g_a_drv", "g_a1"],
+    ["g_a1", "g_a2"],
+    ["g_a2", "g_a3"],
+    ["g_m0_bev", "g_main_bev"],
+    ["g_mb_bev", "g_right_in"],
+    ["g_right_out", "g_b1_in"],
+    ["g_b1", "g_b2"],
+    ["g_b2", "g_b3"],
+    ["g_mc_bev", "g_cu_in"],
+    ["g_cu_out", "g_cliff_in"],
+    ["g_mcave_bev", "g_ctun_in"],
+    ["g_ctun_out", "g_cave_bot"],
+    ["g_cave_cv_bev", "g_cv_fwd_in"],
+    ["g_cv_fwd_out", "g_cv_top_in"],
+    ["g_cv_top_L", "g_cv1_up_in"],
+    ["g_cv1_up_out", "g_cv1"],
+    ["g_cv_top_R", "g_cv2_up_in"],
+    ["g_cv2_up_out", "g_cv2"],
+    ["g_cave_dr_bev", "g_dr_fwd_in"],
+    ["g_dr_fwd_out", "g_dsun_in"],
+    ["g_dsun", "g_drill1"],
+    ["g_dsun", "g_drill2"],
+    ["g_dsun", "g_drill3"],
+    ["g_dsun", "g_drill4"],
+    ["g_dsun", "g_drill5"],
+    ["g_dsun", "g_drill6"]
+  ],
+  "pendulum": {
+    "id": "pendulum",
+    "escape_gear": "g_esc",
+    "amplitude_deg": 8.0
+  },
+  "lead_screws": [],
+  "hinges": [],
+  "racks": [],
+  "cam_drums": [],
+  "outputs": [
+    {
+      "id": "o_a3",
+      "gear": "g_a3",
+      "drives": "left_base_train"
+    },
+    {
+      "id": "o_b3",
+      "gear": "g_b3",
+      "drives": "right_base_train"
+    },
+    {
+      "id": "o_cliff",
+      "gear": "g_cliff",
+      "drives": "left_cliff_wheel"
+    },
+    {
+      "id": "o_cv1",
+      "gear": "g_cv1",
+      "drives": "cave_wheels"
+    },
+    {
+      "id": "o_cv2",
+      "gear": "g_cv2",
+      "drives": "cave_wheels"
+    },
+    {
+      "id": "o_drill1",
+      "gear": "g_drill1",
+      "drives": "drill_bit_0"
+    },
+    {
+      "id": "o_drill2",
+      "gear": "g_drill2",
+      "drives": "drill_bit_1"
+    },
+    {
+      "id": "o_drill3",
+      "gear": "g_drill3",
+      "drives": "drill_bit_2"
+    },
+    {
+      "id": "o_drill4",
+      "gear": "g_drill4",
+      "drives": "drill_bit_3"
+    },
+    {
+      "id": "o_drill5",
+      "gear": "g_drill5",
+      "drives": "drill_bit_4"
+    },
+    {
+      "id": "o_drill6",
+      "gear": "g_drill6",
+      "drives": "drill_bit_5"
+    }
+  ],
+  "parts": [
+    "pendulum",
+    "left_base_train",
+    "right_base_train",
+    "left_cliff_wheel",
+    "cave_wheels",
+    "drill_bit_0",
+    "drill_bit_1",
+    "drill_bit_2",
+    "drill_bit_3",
+    "drill_bit_4",
+    "drill_bit_5"
+  ],
+  "motions": [
+    {
+      "part": "pendulum",
+      "by": "pendulum",
+      "type": "rotate",
+      "axis": [0, 1, 0],
+      "pivot_mm": [-19800, -16920, -900]
+    },
+    {
+      "part": "drill_bit_0",
+      "by": "g_drill1",
+      "type": "rotate",
+      "axis": [0, 0, 1],
+      "pivot_mm": [6590.932757, 3272.699524, 7750]
+    },
+    {
+      "part": "drill_bit_1",
+      "by": "g_drill2",
+      "type": "rotate",
+      "axis": [0, 0, 1],
+      "pivot_mm": [5572.699524, 4290.932757, 7750]
+    },
+    {
+      "part": "drill_bit_2",
+      "by": "g_drill3",
+      "type": "rotate",
+      "axis": [0, 0, 1],
+      "pivot_mm": [4181.766235, 3918.233765, 7750]
+    },
+    {
+      "part": "drill_bit_3",
+      "by": "g_drill4",
+      "type": "rotate",
+      "axis": [0, 0, 1],
+      "pivot_mm": [3809.067243, 2527.300476, 7750]
+    },
+    {
+      "part": "drill_bit_4",
+      "by": "g_drill5",
+      "type": "rotate",
+      "axis": [0, 0, 1],
+      "pivot_mm": [4827.300476, 1509.067243, 7750]
+    },
+    {
+      "part": "drill_bit_5",
+      "by": "g_drill6",
+      "type": "rotate",
+      "axis": [0, 0, 1],
+      "pivot_mm": [6218.233765, 1881.766235, 7750]
+    }
+  ],
+  "steps": [
+    {
+      "id": "heart",
+      "beats": [0, 48],
+      "part": "pendulum",
+      "action": "Con lắc trong ô đầu khung thép mặt trước-trái điểm nhịp 0,5 Hz, dẫn động trục chính s_main chạy dọc đáy sa bàn."
+    },
+    {
+      "id": "left_base",
+      "beats": [4, 40],
+      "part": "left_base_train",
+      "action": "Cụm bánh răng đồng thau mặt cắt trái g_a1 48T -> g_a2 30T -> g_a3 40T vào khớp quay."
+    },
+    {
+      "id": "cliff_wheel",
+      "beats": [6, 44],
+      "part": "left_cliff_wheel",
+      "action": "Bánh nan đồng khổng lồ nửa chìm trong vách kim loại trái g_cliff 80T (Ø 5,6 m) quay."
+    },
+    {
+      "id": "right_base",
+      "beats": [8, 40],
+      "part": "right_base_train",
+      "action": "Cụm bánh răng đồng thau mặt cắt phải g_b1 48T -> g_b2 24T -> g_b3 36T quay đồng bộ qua trục dọc s_right."
+    },
+    {
+      "id": "cave_wheels",
+      "beats": [12, 42],
+      "part": "cave_wheels",
+      "action": "Trục đứng sau vách hang s_cave truyền động qua hai trụ đồng chạm ra hai bánh đứng lòng hang g_cv1 40T và g_cv2 40T."
+    },
+    {
+      "id": "ceiling_drills",
+      "beats": [16, 44],
+      "part": "drill_bit_0",
+      "action": "Bánh mặt trời trần hang g_dsun 36T xoay đồng bộ 6 bánh hành tinh g_drill1..6 (12T) và 6 mũi khoan nhũ đá xoắn bằng đồng."
+    }
+  ]
+}

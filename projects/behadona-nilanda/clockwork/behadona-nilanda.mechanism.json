@@ -1,0 +1,627 @@
+{
+  "name": "Đại Giang Behadona, Bến Đò Sương Mù & Rừng Phong Nilanda — Bản Cơ Khí (A3)",
+  "_note": "Đơn vị mm, hệ toạ độ Blender Z-up (chùa gỗ tại X=2500, Y=6800; sông chạy dọc X tại Y=-4200; cầu vòm tại X=-6800).",
+  "beats_total": 48,
+  "shafts": [
+    {
+      "id": "s_esc",
+      "axis": [0, 1, 0],
+      "origin": [2500, 4800, 2200],
+      "length_mm": 900,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_t1",
+      "axis": [0, 1, 0],
+      "origin": [2500, 4800, 3400],
+      "length_mm": 900,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_main_h",
+      "axis": [0, 1, 0],
+      "origin": [2500, 5600, 4360],
+      "length_mm": 2200,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_main",
+      "axis": [0, 0, 1],
+      "origin": [2500, 6800, 12000],
+      "length_mm": 17500,
+      "radius_mm": 140
+    },
+    {
+      "id": "s_win1",
+      "axis": [0, 1, 0],
+      "origin": [900, 3350, 14350],
+      "length_mm": 600,
+      "radius_mm": 40
+    },
+    {
+      "id": "s_win2",
+      "axis": [0, 1, 0],
+      "origin": [4100, 3350, 14350],
+      "length_mm": 600,
+      "radius_mm": 40
+    },
+    {
+      "id": "s_win3",
+      "axis": [1, 0, 0],
+      "origin": [5950, 5200, 14350],
+      "length_mm": 600,
+      "radius_mm": 40
+    },
+    {
+      "id": "s_win4",
+      "axis": [1, 0, 0],
+      "origin": [5950, 8400, 14350],
+      "length_mm": 600,
+      "radius_mm": 40
+    },
+    {
+      "id": "s_win5",
+      "axis": [0, 1, 0],
+      "origin": [1300, 4150, 19550],
+      "length_mm": 500,
+      "radius_mm": 38
+    },
+    {
+      "id": "s_win6",
+      "axis": [0, 1, 0],
+      "origin": [3700, 4150, 19550],
+      "length_mm": 500,
+      "radius_mm": 38
+    },
+    {
+      "id": "s_win7",
+      "axis": [1, 0, 0],
+      "origin": [5150, 5600, 19550],
+      "length_mm": 500,
+      "radius_mm": 38
+    },
+    {
+      "id": "s_win8",
+      "axis": [1, 0, 0],
+      "origin": [5150, 8000, 19550],
+      "length_mm": 500,
+      "radius_mm": 38
+    },
+    {
+      "id": "s_pond_rel",
+      "axis": [1, 0, 0],
+      "origin": [4400, 2500, 1400],
+      "length_mm": 3800,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_pond",
+      "axis": [0, 0, 1],
+      "origin": [6200, -1800, 450],
+      "length_mm": 700,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_river",
+      "axis": [0, 1, 0],
+      "origin": [0, -3400, 900],
+      "length_mm": 5600,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_br_link",
+      "axis": [1, 0, 0],
+      "origin": [-2800, -3400, 2100],
+      "length_mm": 4400,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_br3",
+      "axis": [0, 1, 0],
+      "origin": [-4880, -3400, 2100],
+      "length_mm": 700,
+      "radius_mm": 50
+    },
+    {
+      "id": "s_br2",
+      "axis": [0, 1, 0],
+      "origin": [-5720, -3400, 2100],
+      "length_mm": 700,
+      "radius_mm": 50
+    },
+    {
+      "id": "s_br1",
+      "axis": [0, 1, 0],
+      "origin": [-6800, -3400, 2100],
+      "length_mm": 700,
+      "radius_mm": 50
+    },
+    {
+      "id": "s_head_rel",
+      "axis": [1, 0, 0],
+      "origin": [3600, -4200, 1100],
+      "length_mm": 7200,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_head",
+      "axis": [0, 1, 0],
+      "origin": [7200, -4200, 1100],
+      "length_mm": 900,
+      "radius_mm": 85
+    }
+  ],
+  "gears": [
+    {
+      "id": "g_esc",
+      "module": 40.0,
+      "teeth": 20,
+      "shaft": "s_esc",
+      "z_mm": -200,
+      "thickness": 80,
+      "material": "brass"
+    },
+    {
+      "id": "g_e2",
+      "module": 40.0,
+      "teeth": 40,
+      "shaft": "s_esc",
+      "z_mm": 100,
+      "thickness": 95,
+      "material": "brass"
+    },
+    {
+      "id": "g_t1",
+      "module": 40.0,
+      "teeth": 20,
+      "shaft": "s_t1",
+      "z_mm": 100,
+      "thickness": 95,
+      "material": "brass"
+    },
+    {
+      "id": "g_t1b",
+      "module": 40.0,
+      "teeth": 16,
+      "shaft": "s_t1",
+      "z_mm": 320,
+      "thickness": 105,
+      "material": "steel",
+      "clutch": [0, 48]
+    },
+    {
+      "id": "g_main_h",
+      "module": 40.0,
+      "teeth": 32,
+      "shaft": "s_main_h",
+      "z_mm": -480,
+      "thickness": 110,
+      "material": "brass"
+    },
+    {
+      "id": "g_main_bev",
+      "module": 40.0,
+      "teeth": 24,
+      "shaft": "s_main_h",
+      "z_mm": 800,
+      "thickness": 95,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_v_bot",
+      "module": 40.0,
+      "teeth": 16,
+      "shaft": "s_main",
+      "z_mm": -7200,
+      "thickness": 110,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sun_low",
+      "module": 32.0,
+      "teeth": 48,
+      "shaft": "s_main",
+      "z_mm": 2350,
+      "thickness": 110,
+      "material": "brass",
+      "kind": "bevel",
+      "clutch": [6, 40]
+    },
+    {
+      "id": "g_win1",
+      "module": 32.0,
+      "teeth": 16,
+      "shaft": "s_win1",
+      "z_mm": 0,
+      "thickness": 80,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_win2",
+      "module": 32.0,
+      "teeth": 16,
+      "shaft": "s_win2",
+      "z_mm": 0,
+      "thickness": 80,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_win3",
+      "module": 32.0,
+      "teeth": 16,
+      "shaft": "s_win3",
+      "z_mm": 0,
+      "thickness": 80,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_win4",
+      "module": 32.0,
+      "teeth": 16,
+      "shaft": "s_win4",
+      "z_mm": 0,
+      "thickness": 80,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_sun_up",
+      "module": 32.0,
+      "teeth": 48,
+      "shaft": "s_main",
+      "z_mm": 7550,
+      "thickness": 110,
+      "material": "brass",
+      "kind": "bevel",
+      "clutch": [10, 42]
+    },
+    {
+      "id": "g_win5",
+      "module": 32.0,
+      "teeth": 16,
+      "shaft": "s_win5",
+      "z_mm": 0,
+      "thickness": 80,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_win6",
+      "module": 32.0,
+      "teeth": 16,
+      "shaft": "s_win6",
+      "z_mm": 0,
+      "thickness": 80,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_win7",
+      "module": 32.0,
+      "teeth": 16,
+      "shaft": "s_win7",
+      "z_mm": 0,
+      "thickness": 80,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_win8",
+      "module": 32.0,
+      "teeth": 16,
+      "shaft": "s_win8",
+      "z_mm": 0,
+      "thickness": 80,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_v_pond",
+      "module": 40.0,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": -10200,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "clutch": [4, 44]
+    },
+    {
+      "id": "g_p_rel1",
+      "module": 40.0,
+      "teeth": 20,
+      "shaft": "s_pond_rel",
+      "z_mm": -1400,
+      "thickness": 95,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_p_rel2",
+      "module": 45.0,
+      "teeth": 20,
+      "shaft": "s_pond_rel",
+      "z_mm": 1400,
+      "thickness": 100,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_pond",
+      "module": 45.0,
+      "teeth": 40,
+      "shaft": "s_pond",
+      "z_mm": 0,
+      "thickness": 120,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_v_river",
+      "module": 40.0,
+      "teeth": 48,
+      "shaft": "s_main",
+      "z_mm": -10800,
+      "thickness": 115,
+      "material": "brass",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_rv_in",
+      "module": 40.0,
+      "teeth": 12,
+      "shaft": "s_river",
+      "z_mm": 1800,
+      "thickness": 110,
+      "material": "steel",
+      "kind": "bevel"
+    },
+    {
+      "id": "g_rp",
+      "module": 39.78873577297384,
+      "teeth": 20,
+      "shaft": "s_river",
+      "z_mm": -800,
+      "thickness": 130,
+      "material": "brass",
+      "clutch": [8, 40]
+    },
+    {
+      "id": "g_br_drv",
+      "module": 40.0,
+      "teeth": 24,
+      "shaft": "s_river",
+      "z_mm": 200,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "clutch": [10, 42]
+    },
+    {
+      "id": "g_br_rel1",
+      "module": 40.0,
+      "teeth": 24,
+      "shaft": "s_br_link",
+      "z_mm": 2000,
+      "thickness": 95,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_br_rel2",
+      "module": 40.0,
+      "teeth": 24,
+      "shaft": "s_br_link",
+      "z_mm": -1800,
+      "thickness": 95,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_br3_in",
+      "module": 40.0,
+      "teeth": 24,
+      "shaft": "s_br3",
+      "z_mm": 220,
+      "thickness": 90,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_br3",
+      "module": 40.0,
+      "teeth": 18,
+      "shaft": "s_br3",
+      "z_mm": 0,
+      "thickness": 105,
+      "material": "brass"
+    },
+    {
+      "id": "g_br2",
+      "module": 40.0,
+      "teeth": 24,
+      "shaft": "s_br2",
+      "z_mm": 0,
+      "thickness": 105,
+      "material": "brass"
+    },
+    {
+      "id": "g_br1",
+      "module": 40.0,
+      "teeth": 30,
+      "shaft": "s_br1",
+      "z_mm": 0,
+      "thickness": 105,
+      "material": "brass"
+    },
+    {
+      "id": "g_head_drv",
+      "module": 40.0,
+      "teeth": 24,
+      "shaft": "s_river",
+      "z_mm": -400,
+      "thickness": 105,
+      "material": "steel",
+      "kind": "bevel",
+      "clutch": [8, 44]
+    },
+    {
+      "id": "g_head_rel1",
+      "module": 40.0,
+      "teeth": 24,
+      "shaft": "s_head_rel",
+      "z_mm": -3200,
+      "thickness": 100,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_head_rel2",
+      "module": 40.0,
+      "teeth": 24,
+      "shaft": "s_head_rel",
+      "z_mm": 3200,
+      "thickness": 100,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_head",
+      "module": 40.0,
+      "teeth": 72,
+      "shaft": "s_head",
+      "z_mm": 0,
+      "thickness": 140,
+      "material": "brass",
+      "kind": "bevel"
+    }
+  ],
+  "meshes": [
+    ["g_e2", "g_t1"],
+    ["g_t1b", "g_main_h"],
+    ["g_main_bev", "g_v_bot"],
+    ["g_sun_low", "g_win1"],
+    ["g_sun_low", "g_win2"],
+    ["g_sun_low", "g_win3"],
+    ["g_sun_low", "g_win4"],
+    ["g_sun_up", "g_win5"],
+    ["g_sun_up", "g_win6"],
+    ["g_sun_up", "g_win7"],
+    ["g_sun_up", "g_win8"],
+    ["g_v_pond", "g_p_rel1"],
+    ["g_p_rel2", "g_pond"],
+    ["g_v_river", "g_rv_in"],
+    ["g_br_drv", "g_br_rel1"],
+    ["g_br_rel2", "g_br3_in"],
+    ["g_br3", "g_br2"],
+    ["g_br2", "g_br1"],
+    ["g_head_drv", "g_head_rel1"],
+    ["g_head_rel2", "g_head"]
+  ],
+  "pendulum": {
+    "id": "pendulum",
+    "escape_gear": "g_esc",
+    "amplitude_deg": 8.0
+  },
+  "lead_screws": [],
+  "hinges": [],
+  "racks": [
+    {
+      "id": "r_boat",
+      "gear": "g_rp",
+      "travel_mm": 12000.0,
+      "drives": "dragon_boat"
+    }
+  ],
+  "cam_drums": [],
+  "outputs": [
+    {"id": "o_win1", "gear": "g_win1", "drives": "win_rosettes"},
+    {"id": "o_win2", "gear": "g_win2", "drives": "win_rosettes"},
+    {"id": "o_win3", "gear": "g_win3", "drives": "win_rosettes"},
+    {"id": "o_win4", "gear": "g_win4", "drives": "win_rosettes"},
+    {"id": "o_win5", "gear": "g_win5", "drives": "win_rosettes"},
+    {"id": "o_win6", "gear": "g_win6", "drives": "win_rosettes"},
+    {"id": "o_win7", "gear": "g_win7", "drives": "win_rosettes"},
+    {"id": "o_win8", "gear": "g_win8", "drives": "win_rosettes"},
+    {"id": "o_br1", "gear": "g_br1", "drives": "bridge_gears"},
+    {"id": "o_br2", "gear": "g_br2", "drives": "bridge_gears"},
+    {"id": "o_br3", "gear": "g_br3", "drives": "bridge_gears"},
+    {"id": "o_head", "gear": "g_head", "drives": "head_wheel"},
+    {"id": "o_pond", "gear": "g_pond", "drives": "pond_disc"}
+  ],
+  "parts": [
+    "pendulum",
+    "dragon_boat",
+    "win_rosettes",
+    "bridge_gears",
+    "head_wheel",
+    "pond_disc"
+  ],
+  "motions": [
+    {
+      "part": "pendulum",
+      "by": "pendulum",
+      "type": "rotate",
+      "axis": [0, 1, 0],
+      "pivot_mm": [2500, 4600, 5200]
+    },
+    {
+      "part": "dragon_boat",
+      "by": "r_boat",
+      "type": "translate",
+      "axis": [1, 0, 0]
+    }
+  ],
+  "steps": [
+    {
+      "id": "heart",
+      "beats": [0, 48],
+      "part": "pendulum",
+      "action": "Con lac 8 do trong long be da chua go dap nhip, keo banh thoat 20T"
+    },
+    {
+      "id": "pond",
+      "beats": [4, 44],
+      "part": "pond_disc",
+      "action": "Banh rang dia ngang 40T duoi mat ho chan thang quay"
+    },
+    {
+      "id": "windows_f1",
+      "beats": [6, 40],
+      "part": "win_rosettes",
+      "action": "8 hoa thi cua so tron tren 2 tang chua go xoay dong bo"
+    },
+    {
+      "id": "boat_ferry",
+      "beats": [8, 40],
+      "part": "dragon_boat",
+      "action": "Thanh rang ngam 12 m keo thuyen mui dau rong tu ben trai sang ben phai roi dung"
+    },
+    {
+      "id": "bridge_train",
+      "beats": [10, 42],
+      "part": "bridge_gears",
+      "action": "Chuoi 3 banh rang 30T-24T-18T trong vom cau da an khop xoay"
+    },
+    {
+      "id": "head_drive",
+      "beats": [8, 44],
+      "part": "head_wheel",
+      "action": "Banh dai 72T lo thien o dau phai thanh rang xoay"
+    }
+  ]
+}

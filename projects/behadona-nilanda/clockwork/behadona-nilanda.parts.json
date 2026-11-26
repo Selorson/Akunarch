@@ -1,0 +1,74 @@
+[
+  {
+    "id": "part_base",
+    "name_vi": "Đế Sa Bàn, Gờ Đá & 40 Trụ Lục Giác",
+    "name_en": "Diorama Base, Craggy Cliffs & 40 Hex Pillars",
+    "summary_vi": "Đế sa bàn 36×36 m với vách đá tai mèo phủ rêu xanh và hàng 40 trụ lục giác thép tán đinh viền ngoài.",
+    "summary_en": "36×36 m diorama base with mossy craggy cliffs and 40 perimeter riveted hexagonal steel pillars.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_bridge_docks",
+    "name_vi": "Cầu Vòm Đá, Đường Lát, Nhà Thủy Tạ & Bến Gỗ",
+    "name_en": "Stone Arch Bridge, Cobble Paths, Pavilion & Wooden Docks",
+    "summary_vi": "Cầu vòm đá rêu nhịp 6 m bắc qua sông Behadona, đường đá cuội uốn lượn, nhà thủy tạ ngói lưu ly, hai bến thuyền gỗ và 8 đèn đá cổ 4 tầng.",
+    "summary_en": "6 m mossy stone arch bridge over the Behadona River, winding cobblestone paths, glazed-tile ferry pavilion, twin wooden docks and 8 four-tier stone lanterns.",
+    "dir": [
+      0,
+      1.6,
+      0
+    ]
+  },
+  {
+    "id": "part_foliage_boat",
+    "name_vi": "Dòng Sông Ngọc, Thuyền Rồng & Rừng Phong Đỏ Nilanda",
+    "name_en": "Jade River, Dragon Canopy Boat & Red Maple Forest",
+    "summary_vi": "Khúc sông Behadona nước ngọc bích vờn sương mù, thuyền mui gỗ đầu rồng không người neo giữa dòng và 15 cây phong đỏ Nilanda tán tròn.",
+    "summary_en": "Jade-green Behadona River wreathed in mist, an unmanned dragon-prow wooden canopy boat mid-stream, and 15 round-crowned crimson Nilanda maples.",
+    "dir": [
+      0,
+      3.0,
+      0
+    ]
+  },
+  {
+    "id": "part_plinth",
+    "name_vi": "Bệ Đá Rêu 2 Cấp, 8 Phù Điêu & Bậc Thang Đôi",
+    "name_en": "Two-Tier Mossy Plinth, 8 Medallions & Split Staircase",
+    "summary_vi": "Bệ đá xanh 2 cấp (12,4×12,4 m và 11×11 m) khảm 8 phù điêu tròn trên vách đứng, lan can đá chạm trổ và bậc thang chính tách đôi tại chiếu nghỉ.",
+    "summary_en": "Two-tier bluestone plinth (12.4×12.4 m and 11×11 m) with 8 round relief medallions, carved stone balustrades and a split main staircase.",
+    "dir": [
+      0,
+      4.5,
+      0
+    ]
+  },
+  {
+    "id": "part_pagoda_lower",
+    "name_vi": "Thân Dưới Bảo Tháp (Tầng Trệt & Lầu 1)",
+    "name_en": "Pagoda Lower Body (Ground & First Upper Floor)",
+    "summary_vi": "Tầng trệt 10×10 m cột gỗ lim cửa vòm gỗ chạm, lầu 1 rộng 8×8 m với 4 khung cửa sổ tròn cổ điển.",
+    "summary_en": "10×10 m ironwood ground floor with arched portals and an 8×8 m first upper floor featuring 4 circular lattice windows.",
+    "dir": [
+      0,
+      6.2,
+      0
+    ]
+  },
+  {
+    "id": "part_pagoda_crown",
+    "name_vi": "Thân Trên, 4 Tầng Mái Lưu Ly, 12 Đèn Lồng & Chóp Hồ Lô",
+    "name_en": "Upper Floor, 4 Glazed Roof Tiers, 12 Lanterns & Gourd Spire",
+    "summary_vi": "Lầu 2 rộng 6×6 m với 4 cửa sổ tròn, 4 tầng mái ngói lưu ly xanh 4 đao cong vút treo 12 đèn lồng gỗ và chóp đỉnh hồ lô đồng thau vươn tới 30 m.",
+    "summary_en": "6×6 m second upper floor with 4 circular windows, 4 cyan glazed roof tiers with sweeping upturned eaves, 12 hanging lanterns and a 30 m brass gourd spire.",
+    "dir": [
+      0,
+      8.0,
+      0
+    ]
+  }
+]

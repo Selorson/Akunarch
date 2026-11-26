@@ -1,0 +1,139 @@
+{
+  "schema_version": "2.0",
+  "slug": "eldarin-sanctuary-village",
+  "title": "Cao Nguyên Ánh Sáng & Thánh Thôn Cổ Thụ Eldarin",
+  "title_en": "Eldarin Highland Sanctuary Village",
+  "kind": "clockwork",
+  "planet": "akunalia",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 190,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_cliff_water",
+        "name_en": "Three-Tiered Cliff, Turquoise Lake & Twin Waterfalls",
+        "name_vi": "Vách đá bậc thang 3 cấp, Hồ ngọc lam & 2 Thác nước",
+        "summary_en": "40x40 m terraced cliff with cutaway turquoise lake at the front corner, 12 craggy peaks and two cascading waterfalls.",
+        "summary_vi": "Khối nền đá 40×40 m có mặt cắt hồ ngọc lam ở góc trước (+X,-Y), 12 mỏm núi đá tai mèo và 2 dòng thác đổ xuống hồ."
+      },
+      {
+        "dir": [
+          0,
+          2.0,
+          0
+        ],
+        "id": "part_paths_bridge",
+        "name_en": "Winding Cobble Path, Curved Stone Stairs, Arch Bridge & Dock",
+        "name_vi": "Đường cuội uốn, Bậc đá cong, Cầu vòm đá & Bến thuyền",
+        "summary_en": "Winding cobblestone paths linking the timber dock and rowboat, 12 curved stone steps to the portal and a single-span stone arch bridge.",
+        "summary_vi": "Hệ đường đá cuội uốn lượn nối bến gỗ thuyền neo, 12 bậc đá cong lên cổng vòm và cầu vòm đá 1 nhịp bắc ngang thác lớn."
+      },
+      {
+        "dir": [
+          0,
+          4.1,
+          0
+        ],
+        "id": "part_village",
+        "name_en": "Sanctuary Village Timber Houses, Fences & Pines",
+        "name_vi": "Thánh thôn 4 Nhà khung gỗ mái ngói đá, Hàng rào & Thông nhỏ",
+        "summary_en": "Four timber-framed slate-roofed village houses with stone chimneys, two wooden fences, six oak barrels, four small pines and six warm lanterns.",
+        "summary_vi": "4 ngôi nhà khung gỗ mái ngói đá (N1 lớn 2 tầng có ống khói, N2 nhỏ trước-trái, N3 giữa có ống khói, N4 sau-phải), 2 hàng rào, 6 thùng gỗ, 4 cây thông nhỏ và 6 đèn lồng."
+      },
+      {
+        "dir": [
+          0,
+          6.2,
+          0
+        ],
+        "id": "part_portal",
+        "name_en": "Stepped Dais & Mossy Stone Portal Arch",
+        "name_vi": "Bệ bậc tròn & Cổng vòm đá rêu 4 đèn lồng",
+        "summary_en": "Three-stepped circular stone dais at z=14 m supporting the mossy carved portal arch.",
+        "summary_vi": "Bệ đá tròn 3 cấp ở cao độ z=14 m nâng cổng vòm đá rêu cổ kính treo đèn lồng ấm."
+      },
+      {
+        "dir": [
+          0,
+          8.6,
+          0
+        ],
+        "id": "part_sacred_tree",
+        "name_en": "Twisted Silver Sacred Tree & Nine Turquoise Crystal Canopy Clusters",
+        "name_vi": "Cổ thụ bạc xoắn vân ngọc & 9 Cụm tán hoa pha lê ngọc lam",
+        "summary_en": "Ancient twisted silver-bark sacred tree with sprawling 16 m roots and nine spherical foliage clusters studded with turquoise crystal flowers reaching z=50 m.",
+        "summary_vi": "Cổ thụ thần mộc vỏ bạc xoắn vân ngọc lam (rễ trải Ø 16 m, thân Ø 3,5 m) vươn lên đỉnh z=50 m với 9 cụm tán cầu đính hoa pha lê ngọc lam."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\eldarin-sanctuary-village\\clockwork\\eldarin-sanctuary-village.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\eldarin-sanctuary-village\\clockwork\\eldarin-sanctuary-village_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\eldarin-sanctuary-village\\clockwork\\eldarin-sanctuary-village_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

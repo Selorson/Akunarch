@@ -1,0 +1,139 @@
+{
+  "schema_version": "2.0",
+  "slug": "singularity-grey-ash-buffer",
+  "title": "Phế Tích Đô Thị Hậu Tận Thế & Pháo Đài Khoa Học Khu 9 Toàn Cảnh",
+  "title_en": "Post-Apocalyptic Ruins & Zone 9 Science Fortress",
+  "kind": "clockwork",
+  "planet": "earth",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 597,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_geological_canyon",
+        "name_en": "70 × 70 m Stratified Cutaway Block, Canyon Cliffs & Cracked Dry Riverbed",
+        "name_vi": "Khối đất cắt lớp 70 × 70 m, Hẻm núi đá & Lòng sông khô nứt",
+        "summary_en": "70 × 70 × 14 m stratified sedimentary cutaway block, craggy canyon cliffs and a fissured dry mud riverbed.",
+        "summary_vi": "Khối địa chất cắt lớp 70 × 70 × 14 m phân tầng đá phiến, vách hẻm núi gồ ghề và dải bùn đất khô nứt dưới đáy sông cạn."
+      },
+      {
+        "dir": [
+          0,
+          2.6,
+          0
+        ],
+        "id": "part_bridge_urban_ruins",
+        "name_en": "30 m Ruined Red Suspension Bridge, Two Skyscraper Ruins & Rebar Frame",
+        "name_vi": "Cầu treo đỏ đổ nát 30 m, 2 Tòa chọc trời & Khung nhà cốt thép",
+        "summary_en": "30 m twin-pylon red suspension bridge with broken 40 m span, two 33–34.5 m ruined skyscrapers, four-story rebar concrete frame and eight rubble piles.",
+        "summary_vi": "Cầu treo thép đỏ 2 trụ cao 30 m nhịp 40 m mặt cầu gãy, hai tòa chọc trời đổ nát cao 33–34,5 m, khung bê tông cốt thép 4 tầng và 8 đống đổ nát."
+      },
+      {
+        "dir": [
+          0,
+          5.2,
+          0
+        ],
+        "id": "part_viaduct_train",
+        "name_en": "Five-Pier Elevated Railway Viaduct, 22 m Three-Car Diesel Train & Lower Yard",
+        "name_vi": "Cầu cạn đường sắt 5 trụ, Đoàn tàu Diesel 3 toa 22 m & Vùng trũng",
+        "summary_en": "Five-pier elevated railway viaduct leading into the bunker portal, a 22 m diesel locomotive with two boxcars, four concrete outbuildings, three vehicles and cargo crates.",
+        "summary_vi": "Tuyến cầu cạn 5 trụ H-frame dẫn thẳng vào hầm công sự, đoàn tàu đầu máy diesel kéo 2 toa hàng dài 22 m cùng 4 nhà bê tông nhỏ, 3 xe cơ giới và các cụm thùng hàng."
+      },
+      {
+        "dir": [
+          0,
+          7.8,
+          0
+        ],
+        "id": "part_khu9_bunker",
+        "name_en": "Khu 9 Concrete Bastions, Blank-Sign Hazard Tunnels, Glass Dome & Helipad",
+        "name_vi": "Công sự bê tông Khu 9, 2 Cửa hầm sọc vàng đen (biển trống), Vòm kính & Sân trực thăng",
+        "summary_en": "Eight sloped concrete bunker bastions, two yellow-black hazard tunnel portals with a blank sign plaque, 24 × 18 × 12 m ribbed armor core, 7 m glass observatory dome and 9 × 9 m helipad.",
+        "summary_vi": "Hệ thống 8 khối bunker bê tông vát dốc, 2 cửa hầm cảnh báo sọc vàng đen gắn biển trống chuẩn Ruling, khối trung tâm bọc giáp thép 24 × 18 × 12 m, vòm kính Ø 7 m và sân trực thăng 9 × 9 m."
+      },
+      {
+        "dir": [
+          0,
+          10.5,
+          0
+        ],
+        "id": "part_radar_turbines",
+        "name_en": "11 m Parabolic Radar Tower, Three 52 m Lattice Antennas & Dual Wind Turbines",
+        "name_vi": "Tháp Ra-đa Chảo Ø 11 m, 3 Cột Ăng-ten 52 m & 2 Tua-bin Gió cánh 14 m",
+        "summary_en": "Central radar tower carrying an 11 m parabolic dish, three lattice radio masts reaching z = 52 m and two 14 m rotor wind turbines on the right plateau.",
+        "summary_vi": "Tháp ra-đa trung tâm mang chảo parabol Ø 11 m, 3 cột ăng-ten giàn vươn tới đỉnh z = 52 m và 2 tua-bin gió sải cánh Ø 14 m bên sườn phải."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\singularity-grey-ash-buffer\\clockwork\\singularity-grey-ash-buffer.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\singularity-grey-ash-buffer\\clockwork\\singularity-grey-ash-buffer_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\singularity-grey-ash-buffer\\clockwork\\singularity-grey-ash-buffer_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

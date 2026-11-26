@@ -1,15 +1,15 @@
 # AGENTS.md — Akunarch (`E:\Akunarch`)
 
 > Tự động nạp cho mọi tác vụ phát triển bên trong `E:\Akunarch` / `E:\Selorson-Ecosystem\Akunarch`.
-> Trước khi viết code, **bắt buộc đọc kỹ** hai tài liệu gốc:
-> 1. [`E:\Selorson-Ecosystem\AKUNARCH_MASTER_PLAN.md`](file:///E:/Selorson-Ecosystem/AKUNARCH_MASTER_PLAN.md) (`v2.0`) — Đại kế hoạch kiến trúc 6 chặng, triết lý *World-First & Bring-Your-Own-Assets*, và Bộ 6 Kỷ Luật Chống Hình Giả (`Zero-Placeholder Law`).
-> 2. [`E:\Selorson-Ecosystem\AGENTS.md`](file:///E:/Selorson-Ecosystem/AGENTS.md) — Quy tắc bất khả xâm phạm toàn hệ sinh thái (`Co-Writer` ↔ `Selorson V3` ↔ `NeuroForge` ↔ `Akunarch`), đặc biệt là Mục `3.1` (`Zero-Rework 3D AAA`).
+> Trước khi viết code, **bắt buộc đọc kỹ**:
+> 1. [`E:\Selorson-Ecosystem\AGENTS.md`](file:///E:/Selorson-Ecosystem/AGENTS.md) — Bản đồ 5 trụ cột toàn hệ sinh thái & Bảng công việc chờ triển khai.
+> 2. [`E:\Selorson-Ecosystem\playbooks\AKUNARCH_3D_PIPELINE.md`](file:///E:/Selorson-Ecosystem/playbooks/AKUNARCH_3D_PIPELINE.md) — Quy trình Tam Giác 3 Bước (`Claude → Antigravity → Claude`), quy chuẩn P0 (Bản thật + Bản cơ khí) và danh mục 15 Concept đã khóa.
+> 3. [`E:\Selorson-Ecosystem\AKUNARCH_MASTER_PLAN.md`](file:///E:/Selorson-Ecosystem/AKUNARCH_MASTER_PLAN.md) — Đại kế hoạch kiến trúc 6 chặng.
 
-> **Định hướng `v2.2` (2026-11-13):** đọc Mục 6 của `AKUNARCH_MASTER_PLAN.md`. Tóm tắt:
+> **Định hướng `v2.3` (2026-11-15):** đọc Mục 6 của `AKUNARCH_MASTER_PLAN.md`. Tóm tắt:
 > - Tác giả không dùng giao diện trực tiếp. Agent thao tác qua MCP `akunarch` (`E:\Akunarch\mcp\akunarch-mcp\`).
-> - **Antigravity** dựng phần lớn, **Claude** kiểm tra, sửa, hoàn thiện.
+> - **Phối hợp Tam Giác 3 Bước:** **(1) `Claude`** nghiên cứu tổng quát & thiết kế đặc tả (`design.md`, `implementation_plan.md`) → **[Cổng Duyệt 1: Tác giả duyệt ảnh tham chiếu & bố cục]** → **(2) `Antigravity`** phân tích sâu bản nghiên cứu của Claude (ghi `Ruling` vào `ledger.md` nếu cần điều chỉnh kỹ thuật) và trực tiếp xây dựng đến khi hoàn thành → **(3) `Claude`** Audit tổng duyệt lần cuối (`walkthrough.md`) → **[Cổng Duyệt 2: Tác giả chốt nén KTX2 & đẩy Selorson]**.
 > - Mỗi đợt có `docs\<đợt>\implementation_plan.md` + `ledger.md` + `walkthrough.md`. Làm task nào thì ghi ledger task đó.
-> - Mọi cổng duyệt của tác giả phải dừng lại hỏi.
 > - P0 (Tháp Eryndor) là mẫu chuẩn cho mọi công trình sau.
 > - **Mở phiên:** đọc `docs\ops\KINH_NGHIEM.md` (bài học quy trình) và 5 dòng đầu `docs\ops\NHAT_KY_TONG.md`.
 > - **Đóng phiên:** ghi log lần chạy vào `docs\ops\runs\` theo mẫu, rồi cập nhật log tổng.

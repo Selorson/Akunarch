@@ -1,0 +1,151 @@
+{
+  "schema_version": "2.0",
+  "slug": "crescent-ward-altar",
+  "title": "Nội Hải Hồ Bán Nguyệt & Đài Phong Ấn 4 Tầng Kết Giới",
+  "title_en": "Crescent Moon Sea & Four-Tier Ward Altar",
+  "kind": "clockwork",
+  "planet": "akunalia",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 431,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_seabed",
+        "name_en": "Submerged Seabed & Jade Water Cutaway",
+        "name_vi": "Đĩa đáy ngầm & Mặt nước ngọc bích",
+        "summary_en": "Circular Ø 44 m sedimentary seabed disc, jade-green cutaway water block, and six submerged reef boulders.",
+        "summary_vi": "Đĩa đáy tròn Ø 44 m lộ tầng đá trầm tích, mặt cắt nước ngọc bích trong vắt và 6 khối đá ngầm dưới lòng hồ."
+      },
+      {
+        "dir": [
+          0,
+          1.8,
+          0
+        ],
+        "id": "part_cliff",
+        "name_en": "Crescent Cliff, Four Waterfalls & Cave Arch",
+        "name_vi": "Vách đá trăng lưỡi liềm, 4 thác nước & Hang vòm",
+        "summary_en": "Terraced crescent cliff rising 16 m along a 240° arc with a 6 m right headland, four white waterfalls, and a cliffside stair leading into an arched cave.",
+        "summary_vi": "Vách núi đá phân tầng ôm vòng cung 240° cao 16 m bên trái-sau và mỏm đá 6 m bên phải, 4 thác nước trắng xóa cùng cầu thang treo dẫn vào cửa hang vòm."
+      },
+      {
+        "dir": [
+          0,
+          3.4,
+          0
+        ],
+        "id": "part_rings",
+        "name_en": "Three Outer Ward Rings, Arched Bridge & Wooden Boat",
+        "name_vi": "Ba vòng kết giới ngoài, Cầu vòm & Thuyền gỗ",
+        "summary_en": "Three concentric ward rings (Ø 30 m, Ø 24 m, Ø 18 m) with recessed colonnades, cyan rune bands, diagonal stairs to a canopy boat dock, and an arched stone bridge.",
+        "summary_vi": "Ba vòng kết giới đồng tâm Ø 30 m, Ø 24 m và Ø 18 m có hành lang cột âm, dải rune ngọc lam, 2 cầu thang chéo xuống bến thuyền gỗ mui cong và cầu đá vòm."
+      },
+      {
+        "dir": [
+          0,
+          4.9,
+          0
+        ],
+        "id": "part_vortex",
+        "name_en": "Fourth Ward Ring & Octagonal Vortex Basin",
+        "name_vi": "Vòng kết giới thứ 4 & Hồ xoáy bát giác",
+        "summary_en": "Central octagonal fourth ring (Ø 8–9 m) framing an eight-stepped spiral vortex basin drawing water into the depths.",
+        "summary_vi": "Bậc bát giác trung tâm Ø 8–9 m bao quanh miệng hồ xoáy 8 bậc xoắn đồng tâm hút nước xuống vực ngầm."
+      },
+      {
+        "dir": [
+          0,
+          6.5,
+          0
+        ],
+        "id": "part_obelisks",
+        "name_en": "Rune Pillars, Curved Rune Horns & Crescent Stele",
+        "name_vi": "Cặp trụ thẳng, Sừng đá khắc rune & Bia đá trăng lưỡi liềm",
+        "summary_en": "Two 8 m tapered rune pillars, two 9 m inward-curving rune-carved stone horns, and a 9.5 m ancient crescent-crowned stele.",
+        "summary_vi": "Hai trụ đá thẳng vát nhọn cao 8 m, hai sừng đá cong khắc rune ngọc lam cao 9 m uốn vào tâm hồ, và bia đá cổ đỉnh trăng lưỡi liềm cao 9,5 m."
+      },
+      {
+        "dir": [
+          0,
+          8.0,
+          0
+        ],
+        "id": "part_pines",
+        "name_en": "Ancient Dark-Green Cliff Pines",
+        "name_vi": "Rừng thông cổ thụ trên sống núi",
+        "summary_en": "Fifteen dark-green ancient pines crowning the crescent cliff ridge and opposite headland.",
+        "summary_vi": "Mười lăm cây thông cổ thụ tán xanh thẫm bám dọc sống vách đá trăng lưỡi liềm và mỏm đá đối diện."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\crescent-ward-altar\\clockwork\\crescent-ward-altar.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\crescent-ward-altar\\clockwork\\crescent-ward-altar_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\crescent-ward-altar\\clockwork\\crescent-ward-altar_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

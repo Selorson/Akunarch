@@ -1,0 +1,151 @@
+{
+  "schema_version": "2.0",
+  "slug": "sky-sanctum-spire",
+  "title": "Quần Đảo Bay Thiên Không & Tháp Hỗn Thiên Nghi Phong Lôi",
+  "title_en": "Sky Archipelago & Armillary Storm Spire",
+  "kind": "clockwork",
+  "planet": "akunalia",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 596,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_main_island",
+        "name_en": "Inverted Main Floating Island, Clouds & Four-Obelisk Plaza",
+        "name_vi": "Đảo chính chóp ngược, Mây nổi & Sàn 4 Obelisk",
+        "summary_en": "Inverted craggy Ø 21 m floating island plunging 17 m into six drifting cloud clusters, topped by a circular dais and four corner obelisks.",
+        "summary_vi": "Khối đảo đá chóp ngược Ø 21 m sâu 17 m phủ thảm cỏ xanh, 6 cụm mây bồng bềnh, bậc thềm tròn Ø 11 m và 4 cột đá obelisk canh giữ bốn phương."
+      },
+      {
+        "dir": [
+          0,
+          2.0,
+          0
+        ],
+        "id": "part_satellites",
+        "name_en": "Three Satellite Floating Islands & Ivory Bonsais",
+        "name_vi": "Ba đảo vệ tinh & Cổ thụ Bonsai lá ngà",
+        "summary_en": "Three satellite floating islands at staggered elevations, each crowned with a mossy crag and an ancient ivory-leaved bonsai tree.",
+        "summary_vi": "Ba đảo đá lơ lửng ở ba hướng lệch cao độ, mỗi đảo nâng một mỏm đá rêu phong và một cội bonsai cổ thụ tán lá trắng ngà."
+      },
+      {
+        "dir": [
+          0,
+          3.6,
+          0
+        ],
+        "id": "part_bridges",
+        "name_en": "Three Chain-Hung Stone Bridges & Four-Arch Viaduct Pier",
+        "name_vi": "Ba cầu đá xích treo & Cầu cạn bến 4 nhịp vòm",
+        "summary_en": "Three stepped stone arch bridges with six catenary chains linking the satellite islands, plus front stairs descending to a four-arch viaduct pier.",
+        "summary_vi": "Ba nhịp cầu vòm đá có bậc thang cùng 6 sợi xích sắt treo nối ra đảo vệ tinh, và bậc thang trước dẫn xuống cầu cạn bến tàu 4 nhịp vòm."
+      },
+      {
+        "dir": [
+          0,
+          5.0,
+          0
+        ],
+        "id": "part_airship",
+        "name_en": "Moored Winged Wooden Airship",
+        "name_vi": "Phi thuyền gỗ buồm cánh neo bến",
+        "summary_en": "Empty two-masted wooden airship with triangular sails and lateral membrane wings moored beside the sky pier.",
+        "summary_vi": "Phi thuyền gỗ hai cột buồm tam giác mang đôi cánh màng căng gió neo đậu yên bình bên cầu cạn bến mây."
+      },
+      {
+        "dir": [
+          0,
+          6.6,
+          0
+        ],
+        "id": "part_tower",
+        "name_en": "Two-Tier White Octagonal Tower & Flared Brass Crown",
+        "name_vi": "Tháp bát giác trắng 2 tầng & Nắp loe viền đồng",
+        "summary_en": "Fifteen-meter white octagonal tower framed by eight brass pilasters, three cornice bands, a pointed wooden portal, and sixteen lancet windows.",
+        "summary_vi": "Tháp đá trắng bát giác cao 15 m nẹp 8 trụ góc và 3 đai đồng vàng, mở cửa gỗ vòm nhọn cùng 16 ô cửa sổ lancet có song."
+      },
+      {
+        "dir": [
+          0,
+          8.4,
+          0
+        ],
+        "id": "part_armillary",
+        "name_en": "Five-Ring Armillary Sphere & Seven-Pointed Prismatic Crystal",
+        "name_vi": "Hỗn thiên nghi 5 vòng & Tinh thể sao bảy cánh",
+        "summary_en": "A 9.7 m brass armillary sphere with five nested rings, a polar arrow, and a central seven-pointed rainbow crystal.",
+        "summary_vi": "Hỗn thiên nghi bằng đồng đường kính 9,7 m gồm vành chân trời, 5 vòng xoay lồng nhau, mũi tên thiên cực và viên tinh thể sao bảy cánh sắc cầu vồng ở tâm."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\sky-sanctum-spire\\clockwork\\sky-sanctum-spire.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\sky-sanctum-spire\\clockwork\\sky-sanctum-spire_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\sky-sanctum-spire\\clockwork\\sky-sanctum-spire_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

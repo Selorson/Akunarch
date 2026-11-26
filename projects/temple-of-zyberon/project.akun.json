@@ -67,90 +67,78 @@
           0.0,
           0
         ],
-        "id": "geological_siphon_base",
-        "name_en": "Basalt Geological Cutaway & Subterranean Conduit Base",
-        "name_vi": "Đế Địa Tầng Đá Bazan & Mạch Ngầm Cổ Đại",
-        "summary_en": "Pentagonal basalt bedrock cutaway revealing carved subterranean channels beneath the foundation.",
-        "summary_vi": "Khối đá nền năm cạnh vát mặt cắt địa chất phơi lộ các rãnh dẫn mạch ngầm sâu dưới móng đền."
+        "id": "part_base",
+        "name_en": "Diorama Plinth & Gold-Inlaid Marble Courtyard",
+        "name_vi": "Bệ sa bàn & Sân cẩm thạch khảm vàng",
+        "summary_en": "42×42 m black basalt plinth with gold X-lattice inlays, snow-dusted marble courtyard and four diagonal gold paths.",
+        "summary_vi": "Bệ đá bazan đen 42×42 m viền dải khảm vàng chữ X, mặt sân lát đá cẩm thạch phủ tuyết và 4 đường khảm vàng chéo."
       },
       {
         "dir": [
           0,
-          2.7,
+          1.8,
           0
         ],
-        "id": "subterranean_siphon_vault",
-        "name_en": "Subterranean Bronze Vault & Under-Sanctum Gearwork",
-        "name_vi": "Hầm Vòm Cơ Khí & Bánh Răng Đồng Ngầm Đáy Đền",
-        "summary_en": "Vaulted stone undercroft housing heavy bronze ring mechanisms beneath the main sanctuary floor.",
-        "summary_vi": "Tầng hầm vòm đá khóa chặt các vành cơ cấu đồng thau cổ kính bên dưới sàn chính điện."
+        "id": "part_fortress",
+        "name_en": "Pentagonal Wall, 5 Corner Towers & Grand Entrance Stair",
+        "name_vi": "Tường thành ngũ giác, 5 tháp góc & Cầu thang ngoài",
+        "summary_en": "17 m radius pentagonal fortress wall with recessed arcades, five 7.5 m crenellated round corner towers and the outer entrance stair.",
+        "summary_vi": "Tường ngoài ngũ giác bán kính 17 m có ô cột âm, 5 tháp góc tròn lỗ châu mai cao 7,5 m và cầu thang chính phía trước-trái."
       },
       {
         "dir": [
           0,
-          3.8,
+          3.4,
           0
         ],
-        "id": "pentagonal_terrace",
-        "name_en": "Grand Pentagonal Stepped Stone Terrace",
-        "name_vi": "Thềm Đá Ngũ Giác Bậc Thang Đại Lễ",
-        "summary_en": "Five-sided monumental granite ceremonial stairway converging toward the inner sanctum.",
-        "summary_vi": "Năm mặt bậc thang đá hoa cương dẫn lối hành hương hội tụ về tâm điểm tòa đại đền."
+        "id": "part_courtyard",
+        "name_en": "L-Shaped Classical Colonnades & Four Fire Shrines",
+        "name_vi": "Hành lang cột chữ L & 4 Điện lửa",
+        "summary_en": "Two L-shaped classical colonnades (12 left, 8 right columns) with gilded flat roofs and four 4-pillar fire shrines.",
+        "summary_vi": "Hai hành lang cột cổ điển chữ L (trái 12 cột, phải 8 cột) mái phẳng viền vàng cùng 4 điện vuông 4 trụ có lư lửa trên nóc."
       },
       {
         "dir": [
           0,
-          5.3,
+          5.0,
           0
         ],
-        "id": "ritual_braziers",
-        "name_en": "Sculpted Bronze Ritual Braziers",
-        "name_vi": "Cụm Chậu Lửa Nghi Lễ Đúc Đồng Chạm Nổi",
-        "summary_en": "Ornate sculpted bronze ritual braziers standing sentinel at the corners of the terrace.",
-        "summary_vi": "Những đài lửa đồng điêu khắc tinh xảo canh giữ các góc thềm ngũ giác suốt ngày đêm."
+        "id": "part_terraces",
+        "name_en": "Three Stepped Terraces & Five Axial Stairs",
+        "name_vi": "Nền bậc 3 tầng & 5 Cầu thang trục",
+        "summary_en": "Three stepped black-basalt terraces with engaged pilasters backed against Mount Tabaoki, linked by five axial and diagonal stairs.",
+        "summary_vi": "Ba tầng nền đá đen cột ốp tựa lưng vào núi Tabaoki cùng 5 cầu thang trục chính và chéo."
       },
       {
         "dir": [
           0,
-          7.8,
+          6.6,
           0
         ],
-        "id": "sealing_stone_core",
-        "name_en": "Rune-Bound Sealing Stone Core",
-        "name_vi": "Hòn Đá Phong Ấn Khắc Cổ Tự Giữa Tâm Điện",
-        "summary_en": "Sacred monolithic Sealing Stone etched with archaic glyphs along the central axis.",
-        "summary_vi": "Khối thạch trụ thiêng chạm khắc văn tự cổ nằm ngay trục thẳng đứng giữa lòng đại đền."
+        "id": "part_mountain",
+        "name_en": "Black Snow-Peak Tabaoki & Snow-Laden Pines",
+        "name_vi": "Đỉnh tuyết đen Tabaoki & Rừng thông tuyết",
+        "summary_en": "20 m snow-draped black basalt peak of Tabaoki in the rear-right with six tiered snow pines, six autumn trees and 26 bronze braziers.",
+        "summary_vi": "Khối núi đá đen Tabaoki phủ tuyết cao 20 m ở góc sau-phải cùng 6 cây thông tuyết dáng tầng, 6 cây thu vàng/đỏ và 26 lư đồng."
       },
       {
         "dir": [
           0,
-          11.9,
+          8.2,
           0
         ],
-        "id": "sanctum_colonnade",
-        "name_en": "Guardian Pillar Sanctum Colonnade",
-        "name_vi": "Vòng Cột Đá Hộ Pháp Đỡ Vòm Thượng Điện",
-        "summary_en": "Ring of carved guardian stone pillars supporting the upper drum of the temple.",
-        "summary_vi": "Hàng cột đá điêu khắc tượng hộ pháp trầm mặc nâng đỡ toàn bộ kết cấu mái vòm phía trên."
-      },
-      {
-        "dir": [
-          0,
-          13.0,
-          0
-        ],
-        "id": "imperial_golden_dome",
-        "name_en": "Imperial Gilded-Bronze Dome Crown",
-        "name_vi": "Mái Vòm Kim Ô Mạ Vàng Đỉnh Đại Đền Zyberon",
-        "summary_en": "Radiant gilded-bronze ribbed dome crowning the vertical axis of the Grand Temple.",
-        "summary_vi": "Mái vòm đồng mạ vàng rực rỡ khép lại trục thẳng đứng uy nghiêm của Đại Đền Ngũ Giác."
+        "id": "part_tholos",
+        "name_en": "Golden-Domed Zyberon Sanctum & Sealing Stone",
+        "name_vi": "Đền Zyberon vòm vàng & Đá phong ấn",
+        "summary_en": "The original Zyberon sanctum atop T3: pentagonal podium with five stairs, gold-capped marble colonnade, golden dome, five braziers and the sealing stone.",
+        "summary_vi": "Đền Zyberon gốc trên đỉnh T3: bệ ngũ giác 5 cầu thang, hàng cột cẩm thạch đầu vàng, vòm vàng, 5 lư lửa và khối đá phong ấn."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\temple-of-zyberon\\clockwork\\temple-of-zyberon.glb",
     "intro_video_path": "E:\\Akunarch\\projects\\cinema-zyberon-awakening\\cinema\\cinema-zyberon-awakening.mp4",
     "pack_version": "2.1.0",
-    "preview_render_path": "E:\\Akunarch\\projects\\temple-of-zyberon\\clockwork\\temple-of-zyberon_preview_1080p.png",
-    "mechanism_glb_path": null
+    "preview_render_path": "E:\\Akunarch\\projects\\temple-of-zyberon\\clockwork\\temple-of-zyberon_mechanism_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\temple-of-zyberon\\clockwork\\temple-of-zyberon_mechanism.glb"
   },
   "chunks": {
     "pack_zip_path": null,

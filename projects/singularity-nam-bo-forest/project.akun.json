@@ -1,0 +1,139 @@
+{
+  "schema_version": "2.0",
+  "slug": "singularity-nam-bo-forest",
+  "title": "Đại Thụ Dầu Rái, Nhà Trong Vách Đá & Suối 7 Phiến Đá Sừng Nam Bộ",
+  "title_en": "Southern Wild Forest Cavern & Seven Horn Stones Stream",
+  "kind": "clockwork",
+  "planet": "earth",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 18,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_geology_base",
+        "name_en": "44×34 m Geological Strata Cutaway Base & Mossy Forest Banks",
+        "name_vi": "Khối sa bàn mặt cắt trầm tích 44×34 m & Bờ đất rêu rừng",
+        "summary_en": "Four-meter-thick geological cutaway base exposing Southern alluvial and laterite strata beneath mossy rainforest banks.",
+        "summary_vi": "Khối địa chất cắt lớp dày 4 m lộ vỉa đất phù sa – đá ong phương Nam và thảm rêu ẩm bao bọc lòng suối đầu nguồn."
+      },
+      {
+        "dir": [
+          0,
+          2.0,
+          0
+        ],
+        "id": "part_stream_horn_stones",
+        "name_en": "Emerald Stream, 1.2 m Stepped Waterfall & Seven Curved Horn Stones",
+        "name_vi": "Suối ngọc bích, Thác bậc 1,2 m & Bảy phiến đá sừng đen",
+        "summary_en": "Crystal-clear turquoise stream cascading down a 1.2 m rocky waterfall over river pebbles, crossed by seven curved black basalt horn stones.",
+        "summary_vi": "Dòng suối trong vắt đổ qua ghềnh thác bậc 1,2 m rải cuội trơn, bắc ngang bằng bảy phiến đá sừng bazan đen nhẵn cong vểnh."
+      },
+      {
+        "dir": [
+          0,
+          4.2,
+          0
+        ],
+        "id": "part_cavern_cliffs",
+        "name_en": "Mossy Karst Cliffs, Stepped Flat Cavern, 14 Stalactites & 4 Karst Peaks",
+        "name_vi": "Vách đá vôi rêu, Lòng hang sàn phẳng bậc đá, 14 Nhũ đá & 4 Đỉnh núi nền",
+        "summary_en": "Eighteen-meter mossy karst cliffs housing a 12 m arched cavern with a flat stone floor, natural steps, 14 stalactites, and four 32 m rear karst peaks.",
+        "summary_vi": "Vách đá vôi cao 18 m khoét vòm hang rộng 12 m có sàn đá phẳng ấm áp cùng bậc đá tự nhiên, 14 nhũ đá rủ và 4 ngọn núi đá vôi cao 32 m."
+      },
+      {
+        "dir": [
+          0,
+          6.4,
+          0
+        ],
+        "id": "part_dau_rai_tree",
+        "name_en": "30 m Ancient Dipterocarpus Tree & 9 m Buttress Roots",
+        "name_vi": "Đại thụ Dầu Rái cổ thụ cao 30 m & Bộ rễ bạnh Ø 9 m",
+        "summary_en": "Monumental 30 m Dipterocarpus alatus ancient tree spreading a 20 m emerald canopy above 9 m buttress roots gripping the stream bank.",
+        "summary_vi": "Cội dầu rái đại ngàn vươn cao 30 m tỏa tán lá xanh thẫm Ø 20 m, bộ rễ bạnh khổng lồ Ø 9 m bám chặt bờ suối trước cửa hang."
+      },
+      {
+        "dir": [
+          0,
+          8.4,
+          0
+        ],
+        "id": "part_tropical_flora",
+        "name_en": "Giant Taro, Ferns, Purple Orchids, Canopy Trees & Hanging Lianas",
+        "name_vi": "Thảm ráy lá to, Dương xỉ, Phong lan tím, Cây rừng nền & Dây leo rủ",
+        "summary_en": "Thirty lush clusters of elephant-ear taro, ferns, and purple wild orchids paired with twelve jungle canopy trees and twenty-two hanging lianas.",
+        "summary_vi": "Ba mươi bụi ráy lá tim, dương xỉ và phong lan tím rừng già kết hợp mười hai cây tán xanh cùng hai mươi hai dây leo buông rủ."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\singularity-nam-bo-forest\\clockwork\\singularity-nam-bo-forest.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\singularity-nam-bo-forest\\clockwork\\singularity-nam-bo-forest_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\singularity-nam-bo-forest\\clockwork\\singularity-nam-bo-forest_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

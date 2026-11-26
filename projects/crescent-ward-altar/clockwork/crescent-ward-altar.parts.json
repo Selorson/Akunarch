@@ -1,0 +1,74 @@
+[
+  {
+    "id": "part_seabed",
+    "name_vi": "Đĩa đáy ngầm & Mặt nước ngọc bích",
+    "name_en": "Submerged Seabed & Jade Water Cutaway",
+    "summary_vi": "Đĩa đáy tròn Ø 44 m lộ tầng đá trầm tích, mặt cắt nước ngọc bích trong vắt và 6 khối đá ngầm dưới lòng hồ.",
+    "summary_en": "Circular Ø 44 m sedimentary seabed disc, jade-green cutaway water block, and six submerged reef boulders.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_cliff",
+    "name_vi": "Vách đá trăng lưỡi liềm, 4 thác nước & Hang vòm",
+    "name_en": "Crescent Cliff, Four Waterfalls & Cave Arch",
+    "summary_vi": "Vách núi đá phân tầng ôm vòng cung 240° cao 16 m bên trái-sau và mỏm đá 6 m bên phải, 4 thác nước trắng xóa cùng cầu thang treo dẫn vào cửa hang vòm.",
+    "summary_en": "Terraced crescent cliff rising 16 m along a 240° arc with a 6 m right headland, four white waterfalls, and a cliffside stair leading into an arched cave.",
+    "dir": [
+      0,
+      1.8,
+      0
+    ]
+  },
+  {
+    "id": "part_rings",
+    "name_vi": "Ba vòng kết giới ngoài, Cầu vòm & Thuyền gỗ",
+    "name_en": "Three Outer Ward Rings, Arched Bridge & Wooden Boat",
+    "summary_vi": "Ba vòng kết giới đồng tâm Ø 30 m, Ø 24 m và Ø 18 m có hành lang cột âm, dải rune ngọc lam, 2 cầu thang chéo xuống bến thuyền gỗ mui cong và cầu đá vòm.",
+    "summary_en": "Three concentric ward rings (Ø 30 m, Ø 24 m, Ø 18 m) with recessed colonnades, cyan rune bands, diagonal stairs to a canopy boat dock, and an arched stone bridge.",
+    "dir": [
+      0,
+      3.4,
+      0
+    ]
+  },
+  {
+    "id": "part_vortex",
+    "name_vi": "Vòng kết giới thứ 4 & Hồ xoáy bát giác",
+    "name_en": "Fourth Ward Ring & Octagonal Vortex Basin",
+    "summary_vi": "Bậc bát giác trung tâm Ø 8–9 m bao quanh miệng hồ xoáy 8 bậc xoắn đồng tâm hút nước xuống vực ngầm.",
+    "summary_en": "Central octagonal fourth ring (Ø 8–9 m) framing an eight-stepped spiral vortex basin drawing water into the depths.",
+    "dir": [
+      0,
+      4.9,
+      0
+    ]
+  },
+  {
+    "id": "part_obelisks",
+    "name_vi": "Cặp trụ thẳng, Sừng đá khắc rune & Bia đá trăng lưỡi liềm",
+    "name_en": "Rune Pillars, Curved Rune Horns & Crescent Stele",
+    "summary_vi": "Hai trụ đá thẳng vát nhọn cao 8 m, hai sừng đá cong khắc rune ngọc lam cao 9 m uốn vào tâm hồ, và bia đá cổ đỉnh trăng lưỡi liềm cao 9,5 m.",
+    "summary_en": "Two 8 m tapered rune pillars, two 9 m inward-curving rune-carved stone horns, and a 9.5 m ancient crescent-crowned stele.",
+    "dir": [
+      0,
+      6.5,
+      0
+    ]
+  },
+  {
+    "id": "part_pines",
+    "name_vi": "Rừng thông cổ thụ trên sống núi",
+    "name_en": "Ancient Dark-Green Cliff Pines",
+    "summary_vi": "Mười lăm cây thông cổ thụ tán xanh thẫm bám dọc sống vách đá trăng lưỡi liềm và mỏm đá đối diện.",
+    "summary_en": "Fifteen dark-green ancient pines crowning the crescent cliff ridge and opposite headland.",
+    "dir": [
+      0,
+      8.0,
+      0
+    ]
+  }
+]

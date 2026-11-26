@@ -1,0 +1,2302 @@
+{
+  "name": "Vịnh Biển Bão, Cầu Vòm & Pháo Đài Bóng Tối Dún Scáith — bản cơ khí (concept_house_e6_dun_scaith_clockwork_hero.jpg) v2",
+  "_note": "Đơn vị mm, toạ độ kích thước thật (Blender Z-up, tâm sa bàn 68×46 m tại gốc). Thiết kế: docs/p_all/wave3_design.md (mục E6, m tim 40 mm).",
+  "beats_total": 48,
+  "shafts": [
+    {
+      "id": "s_esc",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        27500,
+        -2040,
+        10800
+      ],
+      "length_mm": 750,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_t1",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        27500,
+        -3240,
+        10800
+      ],
+      "length_mm": 750,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_m0",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        23500,
+        -4200,
+        10800
+      ],
+      "length_mm": 15800,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_wr1",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        31350,
+        -950,
+        10800
+      ],
+      "length_mm": 750,
+      "radius_mm": 95
+    },
+    {
+      "id": "s_wr2",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        31520,
+        -3212,
+        7784
+      ],
+      "length_mm": 750,
+      "radius_mm": 90
+    },
+    {
+      "id": "s_wr3",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        31360,
+        -352,
+        5639
+      ],
+      "length_mm": 750,
+      "radius_mm": 90
+    },
+    {
+      "id": "s_wr4",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        31540,
+        2768,
+        6939
+      ],
+      "length_mm": 750,
+      "radius_mm": 85
+    },
+    {
+      "id": "s_main",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        16000,
+        -4200,
+        8200
+      ],
+      "length_mm": 20400,
+      "radius_mm": 90
+    },
+    {
+      "id": "s_ad_aux",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        16800,
+        -4200,
+        16600
+      ],
+      "length_mm": 1200,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_ad_h",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        18600,
+        -4200,
+        16900
+      ],
+      "length_mm": 4400,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_p1",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        20400,
+        -4200,
+        17500
+      ],
+      "length_mm": 1500,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_idl",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        19000,
+        -4200,
+        17500
+      ],
+      "length_mm": 1500,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_p2",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        19000,
+        -2600,
+        17750
+      ],
+      "length_mm": 1100,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_p3",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        18400,
+        -4200,
+        17500
+      ],
+      "length_mm": 1500,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_ad1",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        16000,
+        -4200,
+        18020
+      ],
+      "length_mm": 260,
+      "radius_mm": 180
+    },
+    {
+      "id": "s_ad2",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        16000,
+        -4200,
+        18100
+      ],
+      "length_mm": 260,
+      "radius_mm": 150
+    },
+    {
+      "id": "s_ad3",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        16000,
+        -4200,
+        18180
+      ],
+      "length_mm": 260,
+      "radius_mm": 120
+    },
+    {
+      "id": "s_kp_h",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        16000,
+        625,
+        15200
+      ],
+      "length_mm": 10200,
+      "radius_mm": 70
+    },
+    {
+      "id": "s_kp_x",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        19000,
+        5450,
+        15200
+      ],
+      "length_mm": 6400,
+      "radius_mm": 70
+    },
+    {
+      "id": "s_keep",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        21800,
+        5450,
+        23000
+      ],
+      "length_mm": 16600,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_rose",
+      "axis": [
+        9,
+        -10,
+        0
+      ],
+      "origin": [
+        22750,
+        3380,
+        30800
+      ],
+      "length_mm": 1200,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_twr_y",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        21800,
+        4625,
+        24600
+      ],
+      "length_mm": 2000,
+      "radius_mm": 65
+    },
+    {
+      "id": "s_twr",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        25200,
+        3800,
+        24600
+      ],
+      "length_mm": 7200,
+      "radius_mm": 70
+    },
+    {
+      "id": "s_bridge",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        -4800,
+        -4500,
+        15200
+      ],
+      "length_mm": 42400,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_br1",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -7644,
+        -6550,
+        13517
+      ],
+      "length_mm": 700,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_br2",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -5400,
+        -5550,
+        15200
+      ],
+      "length_mm": 2300,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_br3",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -3156,
+        -6550,
+        13517
+      ],
+      "length_mm": 700,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_winch",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -19200,
+        -8500,
+        19600
+      ],
+      "length_mm": 8600,
+      "radius_mm": 85
+    },
+    {
+      "id": "s_winch_v",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        -19200,
+        -4500,
+        17400
+      ],
+      "length_mm": 4600,
+      "radius_mm": 70
+    },
+    {
+      "id": "s_wl1",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -27400,
+        -12850,
+        12200
+      ],
+      "length_mm": 17200,
+      "radius_mm": 90
+    },
+    {
+      "id": "s_wl_v",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        -27400,
+        -4500,
+        13800
+      ],
+      "length_mm": 3200,
+      "radius_mm": 70
+    },
+    {
+      "id": "s_wl2",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -23800,
+        -21400,
+        10700
+      ],
+      "length_mm": 750,
+      "radius_mm": 85
+    },
+    {
+      "id": "s_wl3",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -26068,
+        -21220,
+        7676
+      ],
+      "length_mm": 750,
+      "radius_mm": 90
+    },
+    {
+      "id": "s_wl4",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -23188,
+        -21380,
+        5516
+      ],
+      "length_mm": 750,
+      "radius_mm": 85
+    },
+    {
+      "id": "s_wl5",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -26488,
+        -21520,
+        5516
+      ],
+      "length_mm": 750,
+      "radius_mm": 85
+    },
+    {
+      "id": "s_wl6",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -28468,
+        -21320,
+        8156
+      ],
+      "length_mm": 750,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_sea_in",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        16000,
+        -12800,
+        -1150
+      ],
+      "length_mm": 17600,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_sea",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        4500,
+        -21400,
+        -1150
+      ],
+      "length_mm": 40000,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_sea1",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -13500,
+        -22350,
+        -1150
+      ],
+      "length_mm": 1200,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_sea2",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -6300,
+        -22350,
+        -1150
+      ],
+      "length_mm": 1200,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_sea3",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        900,
+        -22350,
+        -1150
+      ],
+      "length_mm": 1200,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_sea4",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        8100,
+        -22350,
+        -1150
+      ],
+      "length_mm": 1200,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_sea5",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        15300,
+        -22350,
+        -1150
+      ],
+      "length_mm": 1200,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_sea6",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        22500,
+        -22350,
+        -1150
+      ],
+      "length_mm": 1200,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_st1",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        16000,
+        -8400,
+        13600
+      ],
+      "length_mm": 9000,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_st2",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        13360,
+        -13100,
+        11620
+      ],
+      "length_mm": 800,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_st3",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        10720,
+        -13500,
+        10520
+      ],
+      "length_mm": 800,
+      "radius_mm": 75
+    },
+    {
+      "id": "s_sh1",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        -2400,
+        -20600,
+        -600
+      ],
+      "length_mm": 1500,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_sh2",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        240,
+        -18620,
+        -250
+      ],
+      "length_mm": 700,
+      "radius_mm": 80
+    },
+    {
+      "id": "s_sh3",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        3540,
+        -18620,
+        -250
+      ],
+      "length_mm": 700,
+      "radius_mm": 80
+    }
+  ],
+  "gears": [
+    {
+      "id": "g_esc",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_esc",
+      "z_mm": -180,
+      "thickness": 85,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_e2",
+      "module": 40,
+      "teeth": 40,
+      "shaft": "s_esc",
+      "z_mm": 0,
+      "thickness": 95,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_t1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_t1",
+      "z_mm": 0,
+      "thickness": 95,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_t1b",
+      "module": 40,
+      "teeth": 16,
+      "shaft": "s_t1",
+      "z_mm": 180,
+      "thickness": 95,
+      "material": "steel",
+      "style": "disc",
+      "clutch": [
+        0,
+        48
+      ]
+    },
+    {
+      "id": "g_main",
+      "module": 40,
+      "teeth": 32,
+      "shaft": "s_m0",
+      "z_mm": 4180,
+      "thickness": 105,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wr_drv",
+      "module": 65,
+      "teeth": 36,
+      "shaft": "s_m0",
+      "z_mm": 7850,
+      "thickness": 150,
+      "material": "brass",
+      "style": "disc",
+      "clutch": [
+        4,
+        40
+      ]
+    },
+    {
+      "id": "g_wr1",
+      "module": 65,
+      "teeth": 64,
+      "shaft": "s_wr1",
+      "z_mm": 0,
+      "thickness": 165,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wr2",
+      "module": 65,
+      "teeth": 52,
+      "shaft": "s_wr2",
+      "z_mm": 0,
+      "thickness": 165,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wr3",
+      "module": 65,
+      "teeth": 58,
+      "shaft": "s_wr3",
+      "z_mm": 0,
+      "thickness": 165,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wr4",
+      "module": 65,
+      "teeth": 46,
+      "shaft": "s_wr4",
+      "z_mm": 0,
+      "thickness": 165,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_m0_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_m0",
+      "z_mm": -7100,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_main_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": 2200,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_ad_s0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": 8200,
+      "thickness": 95,
+      "material": "brass",
+      "style": "disc",
+      "clutch": [
+        6,
+        44
+      ]
+    },
+    {
+      "id": "g_ad_s1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_ad_aux",
+      "z_mm": -200,
+      "thickness": 95,
+      "material": "brass",
+      "style": "disc"
+    },
+    {
+      "id": "g_ad_b0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_ad_aux",
+      "z_mm": 300,
+      "thickness": 90,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_ad_bh",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_ad_h",
+      "z_mm": -1400,
+      "thickness": 90,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_bh3",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_ad_h",
+      "z_mm": -200,
+      "thickness": 90,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_bp3",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_p3",
+      "z_mm": -600,
+      "thickness": 90,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_p3",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_p3",
+      "z_mm": 680,
+      "thickness": 95,
+      "material": "brass",
+      "style": "disc"
+    },
+    {
+      "id": "g_ad3",
+      "module": 40,
+      "teeth": 100,
+      "shaft": "s_ad3",
+      "z_mm": 0,
+      "thickness": 95,
+      "material": "brass",
+      "style": "ring"
+    },
+    {
+      "id": "g_bh2",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_ad_h",
+      "z_mm": 400,
+      "thickness": 90,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_bp2",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_idl",
+      "z_mm": -600,
+      "thickness": 90,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_idl",
+      "module": 40,
+      "teeth": 60,
+      "shaft": "s_idl",
+      "z_mm": 350,
+      "thickness": 95,
+      "material": "steel",
+      "style": "spoked"
+    },
+    {
+      "id": "g_p2_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_p2",
+      "z_mm": 100,
+      "thickness": 95,
+      "material": "steel",
+      "style": "disc"
+    },
+    {
+      "id": "g_p2",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_p2",
+      "z_mm": 350,
+      "thickness": 95,
+      "material": "brass",
+      "style": "disc"
+    },
+    {
+      "id": "g_ad2",
+      "module": 40,
+      "teeth": 150,
+      "shaft": "s_ad2",
+      "z_mm": 0,
+      "thickness": 95,
+      "material": "brass",
+      "style": "ring"
+    },
+    {
+      "id": "g_bh1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_ad_h",
+      "z_mm": 1800,
+      "thickness": 90,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_bp1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_p1",
+      "z_mm": -600,
+      "thickness": 90,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_p1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_p1",
+      "z_mm": 520,
+      "thickness": 95,
+      "material": "brass",
+      "style": "disc"
+    },
+    {
+      "id": "g_ad1",
+      "module": 40,
+      "teeth": 200,
+      "shaft": "s_ad1",
+      "z_mm": 0,
+      "thickness": 95,
+      "material": "brass",
+      "style": "ring"
+    },
+    {
+      "id": "g_kp_b0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": 7000,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [
+        10,
+        42
+      ]
+    },
+    {
+      "id": "g_kp_bh0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_kp_h",
+      "z_mm": -4425,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_kp_bh1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_kp_h",
+      "z_mm": 4425,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_kp_bx0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_kp_x",
+      "z_mm": -2600,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_kp_bx1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_kp_x",
+      "z_mm": 2800,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_keep_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_keep",
+      "z_mm": -7400,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_keep_rose_b",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_keep",
+      "z_mm": 7800,
+      "thickness": 95,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_rose_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_rose",
+      "z_mm": -450,
+      "thickness": 90,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_rose",
+      "module": 40,
+      "teeth": 56,
+      "shaft": "s_rose",
+      "z_mm": 320,
+      "thickness": 140,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_keep_twr_b",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_keep",
+      "z_mm": 1600,
+      "thickness": 90,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_twr_y0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_twr_y",
+      "z_mm": 625,
+      "thickness": 90,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_twr_y1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_twr_y",
+      "z_mm": -625,
+      "thickness": 90,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_twr_in",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_twr",
+      "z_mm": -3000,
+      "thickness": 90,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_twr",
+      "module": 40,
+      "teeth": 42,
+      "shaft": "s_twr",
+      "z_mm": 3450,
+      "thickness": 135,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_mb_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": 6600,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_br_bev",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_bridge",
+      "z_mm": 20400,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_br_b0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_bridge",
+      "z_mm": -600,
+      "thickness": 95,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [
+        8,
+        40
+      ]
+    },
+    {
+      "id": "g_br_b1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_br2",
+      "z_mm": 850,
+      "thickness": 95,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_br2",
+      "module": 55,
+      "teeth": 46,
+      "shaft": "s_br2",
+      "z_mm": -1000,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_br1",
+      "module": 55,
+      "teeth": 56,
+      "shaft": "s_br1",
+      "z_mm": 0,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_br3",
+      "module": 55,
+      "teeth": 56,
+      "shaft": "s_br3",
+      "z_mm": 0,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_w_b0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_bridge",
+      "z_mm": -14400,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [
+        8,
+        18
+      ]
+    },
+    {
+      "id": "g_w_bv0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_winch_v",
+      "z_mm": -1800,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_w_bv1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_winch_v",
+      "z_mm": 1800,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_w_b1",
+      "module": 40,
+      "teeth": 24,
+      "shaft": "s_winch",
+      "z_mm": 3500,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_winch",
+      "module": 40,
+      "teeth": 40,
+      "shaft": "s_winch",
+      "z_mm": -3700,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wl_b0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_bridge",
+      "z_mm": -22600,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [
+        12,
+        44
+      ]
+    },
+    {
+      "id": "g_wl_bv0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_wl_v",
+      "z_mm": 1000,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_wl_bv1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_wl_v",
+      "z_mm": -1000,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_wl_b1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_wl1",
+      "z_mm": 8000,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_wl1",
+      "module": 60,
+      "teeth": 72,
+      "shaft": "s_wl1",
+      "z_mm": -8400,
+      "thickness": 160,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wl2",
+      "module": 60,
+      "teeth": 58,
+      "shaft": "s_wl2",
+      "z_mm": 0,
+      "thickness": 160,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wl3",
+      "module": 60,
+      "teeth": 68,
+      "shaft": "s_wl3",
+      "z_mm": 0,
+      "thickness": 160,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wl4",
+      "module": 60,
+      "teeth": 52,
+      "shaft": "s_wl4",
+      "z_mm": 0,
+      "thickness": 160,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wl5",
+      "module": 60,
+      "teeth": 58,
+      "shaft": "s_wl5",
+      "z_mm": 0,
+      "thickness": 160,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_wl6",
+      "module": 60,
+      "teeth": 52,
+      "shaft": "s_wl6",
+      "z_mm": 0,
+      "thickness": 160,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_sea_b0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": -8950,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [
+        4,
+        44
+      ]
+    },
+    {
+      "id": "g_sea_bi0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_sea_in",
+      "z_mm": 8200,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sea_bi1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_sea_in",
+      "z_mm": -8200,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sea_bx",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_sea",
+      "z_mm": 11100,
+      "thickness": 100,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sb1",
+      "module": 55,
+      "teeth": 20,
+      "shaft": "s_sea",
+      "z_mm": -18000,
+      "thickness": 110,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sea1",
+      "module": 55,
+      "teeth": 52,
+      "shaft": "s_sea1",
+      "z_mm": 0,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_sb2",
+      "module": 55,
+      "teeth": 20,
+      "shaft": "s_sea",
+      "z_mm": -10800,
+      "thickness": 110,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sea2",
+      "module": 55,
+      "teeth": 52,
+      "shaft": "s_sea2",
+      "z_mm": 0,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_sb3",
+      "module": 55,
+      "teeth": 20,
+      "shaft": "s_sea",
+      "z_mm": -3600,
+      "thickness": 110,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sea3",
+      "module": 55,
+      "teeth": 52,
+      "shaft": "s_sea3",
+      "z_mm": 0,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_sb4",
+      "module": 55,
+      "teeth": 20,
+      "shaft": "s_sea",
+      "z_mm": 3600,
+      "thickness": 110,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sea4",
+      "module": 55,
+      "teeth": 52,
+      "shaft": "s_sea4",
+      "z_mm": 0,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_sb5",
+      "module": 55,
+      "teeth": 20,
+      "shaft": "s_sea",
+      "z_mm": 10800,
+      "thickness": 110,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sea5",
+      "module": 55,
+      "teeth": 52,
+      "shaft": "s_sea5",
+      "z_mm": 0,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_sb6",
+      "module": 55,
+      "teeth": 20,
+      "shaft": "s_sea",
+      "z_mm": 18000,
+      "thickness": 110,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sea6",
+      "module": 55,
+      "teeth": 52,
+      "shaft": "s_sea6",
+      "z_mm": 0,
+      "thickness": 145,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_st_b0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": 5000,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [
+        6,
+        42
+      ]
+    },
+    {
+      "id": "g_st_b1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_st1",
+      "z_mm": 3800,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_st1",
+      "module": 55,
+      "teeth": 64,
+      "shaft": "s_st1",
+      "z_mm": -4200,
+      "thickness": 150,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_st2",
+      "module": 55,
+      "teeth": 56,
+      "shaft": "s_st2",
+      "z_mm": 0,
+      "thickness": 150,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_st3",
+      "module": 55,
+      "teeth": 48,
+      "shaft": "s_st3",
+      "z_mm": 0,
+      "thickness": 150,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_sh_b0",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_sea",
+      "z_mm": -6900,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sh_b1",
+      "module": 40,
+      "teeth": 20,
+      "shaft": "s_sh1",
+      "z_mm": -550,
+      "thickness": 95,
+      "material": "steel",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_sh1",
+      "module": 55,
+      "teeth": 64,
+      "shaft": "s_sh1",
+      "z_mm": 540,
+      "thickness": 140,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_sh2",
+      "module": 55,
+      "teeth": 56,
+      "shaft": "s_sh2",
+      "z_mm": 190,
+      "thickness": 140,
+      "material": "brass",
+      "style": "spoked"
+    },
+    {
+      "id": "g_sh3",
+      "module": 55,
+      "teeth": 64,
+      "shaft": "s_sh3",
+      "z_mm": 190,
+      "thickness": 140,
+      "material": "brass",
+      "style": "spoked"
+    }
+  ],
+  "meshes": [
+    [
+      "g_e2",
+      "g_t1"
+    ],
+    [
+      "g_t1b",
+      "g_main"
+    ],
+    [
+      "g_wr_drv",
+      "g_wr1"
+    ],
+    [
+      "g_wr1",
+      "g_wr2"
+    ],
+    [
+      "g_wr2",
+      "g_wr3"
+    ],
+    [
+      "g_wr3",
+      "g_wr4"
+    ],
+    [
+      "g_m0_bev",
+      "g_main_bev"
+    ],
+    [
+      "g_ad_s0",
+      "g_ad_s1"
+    ],
+    [
+      "g_ad_b0",
+      "g_ad_bh"
+    ],
+    [
+      "g_bh3",
+      "g_bp3"
+    ],
+    [
+      "g_p3",
+      "g_ad3"
+    ],
+    [
+      "g_bh2",
+      "g_bp2"
+    ],
+    [
+      "g_idl",
+      "g_p2_in"
+    ],
+    [
+      "g_p2",
+      "g_ad2"
+    ],
+    [
+      "g_bh1",
+      "g_bp1"
+    ],
+    [
+      "g_p1",
+      "g_ad1"
+    ],
+    [
+      "g_kp_b0",
+      "g_kp_bh0"
+    ],
+    [
+      "g_kp_bh1",
+      "g_kp_bx0"
+    ],
+    [
+      "g_kp_bx1",
+      "g_keep_in"
+    ],
+    [
+      "g_keep_rose_b",
+      "g_rose_in"
+    ],
+    [
+      "g_keep_twr_b",
+      "g_twr_y0"
+    ],
+    [
+      "g_twr_y1",
+      "g_twr_in"
+    ],
+    [
+      "g_mb_bev",
+      "g_br_bev"
+    ],
+    [
+      "g_br_b0",
+      "g_br_b1"
+    ],
+    [
+      "g_br2",
+      "g_br1"
+    ],
+    [
+      "g_br2",
+      "g_br3"
+    ],
+    [
+      "g_w_b0",
+      "g_w_bv0"
+    ],
+    [
+      "g_w_bv1",
+      "g_w_b1"
+    ],
+    [
+      "g_wl_b0",
+      "g_wl_bv0"
+    ],
+    [
+      "g_wl_bv1",
+      "g_wl_b1"
+    ],
+    [
+      "g_wl1",
+      "g_wl2"
+    ],
+    [
+      "g_wl2",
+      "g_wl3"
+    ],
+    [
+      "g_wl3",
+      "g_wl4"
+    ],
+    [
+      "g_wl4",
+      "g_wl5"
+    ],
+    [
+      "g_wl5",
+      "g_wl6"
+    ],
+    [
+      "g_sea_b0",
+      "g_sea_bi0"
+    ],
+    [
+      "g_sea_bi1",
+      "g_sea_bx"
+    ],
+    [
+      "g_sb1",
+      "g_sea1"
+    ],
+    [
+      "g_sb2",
+      "g_sea2"
+    ],
+    [
+      "g_sb3",
+      "g_sea3"
+    ],
+    [
+      "g_sb4",
+      "g_sea4"
+    ],
+    [
+      "g_sb5",
+      "g_sea5"
+    ],
+    [
+      "g_sb6",
+      "g_sea6"
+    ],
+    [
+      "g_st_b0",
+      "g_st_b1"
+    ],
+    [
+      "g_st1",
+      "g_st2"
+    ],
+    [
+      "g_st2",
+      "g_st3"
+    ],
+    [
+      "g_sh_b0",
+      "g_sh_b1"
+    ],
+    [
+      "g_sh1",
+      "g_sh2"
+    ],
+    [
+      "g_sh2",
+      "g_sh3"
+    ]
+  ],
+  "pendulum": {
+    "id": "pendulum",
+    "escape_gear": "g_esc",
+    "amplitude_deg": 8.0,
+    "pivot_mm": [
+      27320,
+      -2040,
+      10800
+    ],
+    "rod_length_mm": 4200
+  },
+  "hinges": [
+    {
+      "id": "h_draw",
+      "gear": "g_winch",
+      "drives": "drawbridge",
+      "max_deg": 75.0
+    }
+  ],
+  "outputs": [
+    {
+      "id": "o_wr1",
+      "gear": "g_wr1",
+      "drives": "right_window_gear_1"
+    },
+    {
+      "id": "o_wr2",
+      "gear": "g_wr2",
+      "drives": "right_window_gear_2"
+    },
+    {
+      "id": "o_wr3",
+      "gear": "g_wr3",
+      "drives": "right_window_gear_3"
+    },
+    {
+      "id": "o_wr4",
+      "gear": "g_wr4",
+      "drives": "right_window_gear_4"
+    },
+    {
+      "id": "o_ad1",
+      "gear": "g_ad1",
+      "drives": "astrolabe_ring_outer"
+    },
+    {
+      "id": "o_ad2",
+      "gear": "g_ad2",
+      "drives": "astrolabe_ring_mid"
+    },
+    {
+      "id": "o_ad3",
+      "gear": "g_ad3",
+      "drives": "astrolabe_ring_inner"
+    },
+    {
+      "id": "o_rose",
+      "gear": "g_rose",
+      "drives": "keep_rose_window_gear"
+    },
+    {
+      "id": "o_twr",
+      "gear": "g_twr",
+      "drives": "right_round_tower_gear"
+    },
+    {
+      "id": "o_br1",
+      "gear": "g_br1",
+      "drives": "bridge_arch_gear_1"
+    },
+    {
+      "id": "o_br3",
+      "gear": "g_br3",
+      "drives": "bridge_arch_gear_3"
+    },
+    {
+      "id": "o_wl1",
+      "gear": "g_wl1",
+      "drives": "left_window_gear_1"
+    },
+    {
+      "id": "o_wl2",
+      "gear": "g_wl2",
+      "drives": "left_window_gear_2"
+    },
+    {
+      "id": "o_wl3",
+      "gear": "g_wl3",
+      "drives": "left_window_gear_3"
+    },
+    {
+      "id": "o_wl4",
+      "gear": "g_wl4",
+      "drives": "left_window_gear_4"
+    },
+    {
+      "id": "o_wl5",
+      "gear": "g_wl5",
+      "drives": "left_window_gear_5"
+    },
+    {
+      "id": "o_wl6",
+      "gear": "g_wl6",
+      "drives": "left_window_gear_6"
+    },
+    {
+      "id": "o_sea1",
+      "gear": "g_sea1",
+      "drives": "sea_front_gear_1"
+    },
+    {
+      "id": "o_sea2",
+      "gear": "g_sea2",
+      "drives": "sea_front_gear_2"
+    },
+    {
+      "id": "o_sea3",
+      "gear": "g_sea3",
+      "drives": "sea_front_gear_3"
+    },
+    {
+      "id": "o_sea4",
+      "gear": "g_sea4",
+      "drives": "sea_front_gear_4"
+    },
+    {
+      "id": "o_sea5",
+      "gear": "g_sea5",
+      "drives": "sea_front_gear_5"
+    },
+    {
+      "id": "o_sea6",
+      "gear": "g_sea6",
+      "drives": "sea_front_gear_6"
+    },
+    {
+      "id": "o_st1",
+      "gear": "g_st1",
+      "drives": "stair_underdeck_gear_1"
+    },
+    {
+      "id": "o_st2",
+      "gear": "g_st2",
+      "drives": "stair_underdeck_gear_2"
+    },
+    {
+      "id": "o_st3",
+      "gear": "g_st3",
+      "drives": "stair_underdeck_gear_3"
+    },
+    {
+      "id": "o_sh1",
+      "gear": "g_sh1",
+      "drives": "sea_horizontal_gear_1"
+    },
+    {
+      "id": "o_sh2",
+      "gear": "g_sh2",
+      "drives": "sea_horizontal_gear_2"
+    },
+    {
+      "id": "o_sh3",
+      "gear": "g_sh3",
+      "drives": "sea_horizontal_gear_3"
+    }
+  ],
+  "parts": [
+    "pendulum",
+    "drawbridge",
+    "winch_drum",
+    "wave_strip_0",
+    "wave_strip_1",
+    "wave_strip_2",
+    "celtic_longship",
+    "basalt_cliffs",
+    "fortress_courtyard",
+    "gothic_keep",
+    "gatehouse",
+    "arch_bridge",
+    "spear_and_vortex"
+  ],
+  "motions": [
+    {
+      "part": "pendulum",
+      "by": "pendulum",
+      "type": "rotate",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "pivot_mm": [
+        27320,
+        -2040,
+        10800
+      ],
+      "scale": 1.0
+    },
+    {
+      "part": "drawbridge",
+      "by": "h_draw",
+      "type": "rotate",
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "pivot_mm": [
+        6400,
+        -4500,
+        18050
+      ],
+      "scale": 1.0
+    },
+    {
+      "part": "winch_drum",
+      "by": "g_winch",
+      "type": "rotate",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "pivot_mm": [
+        -19200,
+        -12200,
+        19600
+      ],
+      "scale": 1.0
+    },
+    {
+      "part": "wave_strip_0",
+      "by": "pendulum",
+      "type": "translate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "scale": 37.5
+    },
+    {
+      "part": "wave_strip_1",
+      "by": "pendulum",
+      "type": "translate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "scale": -37.5
+    },
+    {
+      "part": "wave_strip_2",
+      "by": "pendulum",
+      "type": "translate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "scale": 30.0
+    },
+    {
+      "part": "celtic_longship",
+      "by": "pendulum",
+      "type": "translate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "scale": 18.75
+    }
+  ],
+  "steps": [
+    {
+      "id": "st_right_window",
+      "beats": [
+        4,
+        40
+      ],
+      "part": "o_wr4",
+      "action": "Cụm 4 bánh răng đồng trong hốc cửa chớp sườn đảo phải ăn khớp quay"
+    },
+    {
+      "id": "st_sea_row",
+      "beats": [
+        4,
+        44
+      ],
+      "part": "o_sea1",
+      "action": "Hàng 6 bánh răng mặt trước dưới biển quay kéo dải sóng thép nhấp nhô ±0,3 m"
+    },
+    {
+      "id": "st_courtyard_dial",
+      "beats": [
+        6,
+        44
+      ],
+      "part": "o_ad1",
+      "action": "3 vành mặt số đồng tâm trên sân lễ đài quay xen chiều quanh ngọn giáo đỏ Gáe Bulg"
+    },
+    {
+      "id": "st_drawbridge_lower",
+      "beats": [
+        8,
+        18
+      ],
+      "part": "drawbridge",
+      "action": "Tời trống g_winch 40T nhà cổng nhả cầu rút hạ đúng 75° từ dựng đứng xuống nằm ngang",
+      "target": 75.0
+    },
+    {
+      "id": "st_bridge_arch",
+      "beats": [
+        8,
+        40
+      ],
+      "part": "o_br1",
+      "action": "Bộ 3 bánh răng đồng trong lòng vòm cầu đá quay đồng bộ"
+    },
+    {
+      "id": "st_keep_rose",
+      "beats": [
+        10,
+        42
+      ],
+      "part": "o_rose",
+      "action": "Bánh răng cửa sổ hoa hồng lâu đài Gothic và bánh răng tháp tròn phải khởi động"
+    },
+    {
+      "id": "st_left_window",
+      "beats": [
+        12,
+        44
+      ],
+      "part": "o_wl6",
+      "action": "Cụm 6 bánh răng đồng trong hốc cửa chớp sườn đảo trái ăn khớp quay"
+    }
+  ]
+}

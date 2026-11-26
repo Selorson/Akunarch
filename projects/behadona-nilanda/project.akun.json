@@ -1,0 +1,151 @@
+{
+  "schema_version": "2.0",
+  "slug": "behadona-nilanda",
+  "title": "Đại Giang Behadona, Bến Đò Sương Mù & Rừng Phong Nilanda",
+  "title_en": "Behadona River Misty Ferry & Nilanda Maple Forest",
+  "kind": "clockwork",
+  "planet": "akunalia",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 429,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_base",
+        "name_en": "Diorama Base, Craggy Cliffs & 40 Hex Pillars",
+        "name_vi": "Đế Sa Bàn, Gờ Đá & 40 Trụ Lục Giác",
+        "summary_en": "36×36 m diorama base with mossy craggy cliffs and 40 perimeter riveted hexagonal steel pillars.",
+        "summary_vi": "Đế sa bàn 36×36 m với vách đá tai mèo phủ rêu xanh và hàng 40 trụ lục giác thép tán đinh viền ngoài."
+      },
+      {
+        "dir": [
+          0,
+          1.6,
+          0
+        ],
+        "id": "part_bridge_docks",
+        "name_en": "Stone Arch Bridge, Cobble Paths, Pavilion & Wooden Docks",
+        "name_vi": "Cầu Vòm Đá, Đường Lát, Nhà Thủy Tạ & Bến Gỗ",
+        "summary_en": "6 m mossy stone arch bridge over the Behadona River, winding cobblestone paths, glazed-tile ferry pavilion, twin wooden docks and 8 four-tier stone lanterns.",
+        "summary_vi": "Cầu vòm đá rêu nhịp 6 m bắc qua sông Behadona, đường đá cuội uốn lượn, nhà thủy tạ ngói lưu ly, hai bến thuyền gỗ và 8 đèn đá cổ 4 tầng."
+      },
+      {
+        "dir": [
+          0,
+          3.0,
+          0
+        ],
+        "id": "part_foliage_boat",
+        "name_en": "Jade River, Dragon Canopy Boat & Red Maple Forest",
+        "name_vi": "Dòng Sông Ngọc, Thuyền Rồng & Rừng Phong Đỏ Nilanda",
+        "summary_en": "Jade-green Behadona River wreathed in mist, an unmanned dragon-prow wooden canopy boat mid-stream, and 15 round-crowned crimson Nilanda maples.",
+        "summary_vi": "Khúc sông Behadona nước ngọc bích vờn sương mù, thuyền mui gỗ đầu rồng không người neo giữa dòng và 15 cây phong đỏ Nilanda tán tròn."
+      },
+      {
+        "dir": [
+          0,
+          4.5,
+          0
+        ],
+        "id": "part_plinth",
+        "name_en": "Two-Tier Mossy Plinth, 8 Medallions & Split Staircase",
+        "name_vi": "Bệ Đá Rêu 2 Cấp, 8 Phù Điêu & Bậc Thang Đôi",
+        "summary_en": "Two-tier bluestone plinth (12.4×12.4 m and 11×11 m) with 8 round relief medallions, carved stone balustrades and a split main staircase.",
+        "summary_vi": "Bệ đá xanh 2 cấp (12,4×12,4 m và 11×11 m) khảm 8 phù điêu tròn trên vách đứng, lan can đá chạm trổ và bậc thang chính tách đôi tại chiếu nghỉ."
+      },
+      {
+        "dir": [
+          0,
+          6.2,
+          0
+        ],
+        "id": "part_pagoda_lower",
+        "name_en": "Pagoda Lower Body (Ground & First Upper Floor)",
+        "name_vi": "Thân Dưới Bảo Tháp (Tầng Trệt & Lầu 1)",
+        "summary_en": "10×10 m ironwood ground floor with arched portals and an 8×8 m first upper floor featuring 4 circular lattice windows.",
+        "summary_vi": "Tầng trệt 10×10 m cột gỗ lim cửa vòm gỗ chạm, lầu 1 rộng 8×8 m với 4 khung cửa sổ tròn cổ điển."
+      },
+      {
+        "dir": [
+          0,
+          8.0,
+          0
+        ],
+        "id": "part_pagoda_crown",
+        "name_en": "Upper Floor, 4 Glazed Roof Tiers, 12 Lanterns & Gourd Spire",
+        "name_vi": "Thân Trên, 4 Tầng Mái Lưu Ly, 12 Đèn Lồng & Chóp Hồ Lô",
+        "summary_en": "6×6 m second upper floor with 4 circular windows, 4 cyan glazed roof tiers with sweeping upturned eaves, 12 hanging lanterns and a 30 m brass gourd spire.",
+        "summary_vi": "Lầu 2 rộng 6×6 m với 4 cửa sổ tròn, 4 tầng mái ngói lưu ly xanh 4 đao cong vút treo 12 đèn lồng gỗ và chóp đỉnh hồ lô đồng thau vươn tới 30 m."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\behadona-nilanda\\clockwork\\behadona-nilanda.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\behadona-nilanda\\clockwork\\behadona-nilanda_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\behadona-nilanda\\clockwork\\behadona-nilanda_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

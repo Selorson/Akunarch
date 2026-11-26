@@ -1,0 +1,50 @@
+[
+  {
+    "id": "part_desk_hull",
+    "name_vi": "Thân Bàn Cong Hình Hạt Đậu & Gầm 3 Khoang (3,20 × 1,90 × 1,00 m)",
+    "name_en": "Kidney-Shaped Console Hull & Three-Bay Pedestal (3.20 × 1.90 × 1.00 m)",
+    "summary_vi": "Thân bàn cong hình hạt đậu 3,20 × 1,90 m cao 1,00 m bọc tấm composite đen mờ, gầm 3 khoang kín và cửa sập bảo trì hông trái.",
+    "summary_en": "3.20 × 1.90 m kidney-shaped console desk (1.00 m high) in dark composite armor with three enclosed bays and a left maintenance hatch.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_laser_chamber",
+    "name_vi": "Bồn Trụ Kính Đứng, Ống Kính Ngang & Mạng Tia Laser Xanh (Đỉnh z = 2,50 m)",
+    "name_en": "Vertical Containment Tank, Horizontal Optical Tube & Cyan Laser Array (z = 2.50 m)",
+    "summary_vi": "Bồn trụ kính đứng Ø 0,90 m nắp đen giật cấp cao tới z = 2,50 m nối liền ống kính ngang Ø 0,55 m có 3 vòng đai kẹp và 10 tia laser xanh đan chéo.",
+    "summary_en": "Ø 0.90 m glass containment cylinder rising to z = 2.50 m linked to a Ø 0.55 m collared optical tube enclosing 10 crisscrossing cyan laser beams.",
+    "dir": [
+      0,
+      0.55,
+      0
+    ]
+  },
+  {
+    "id": "part_screens_controls",
+    "name_vi": "Cặp Màn Hình Cong Biểu Đồ Sóng, Màn Nổi Holo & Bàn Phím Trộn",
+    "name_en": "Dual Curved Waveform Screens, Floating Holo Display & Mixer Control Deck",
+    "summary_vi": "Hộp vòm sau-phải chứa 2 màn hình cong biểu đồ sóng xanh và cột vàng không chữ, màn nổi holo phía trên ống kính và bàn điều khiển thanh trượt.",
+    "summary_en": "Rear-right curved hood with dual text-free cyan waveform and amber bar displays, floating holo panel, and brushed-metal fader keypad deck.",
+    "dir": [
+      0,
+      1.05,
+      0
+    ]
+  },
+  {
+    "id": "part_props",
+    "name_vi": "Tai Nghe Đệm Cam & Đôi Găng Tay Cơ Khí Đen Đỏ Trên Đệm",
+    "name_en": "Orange-Padded Headset & Articulated Black-Red Mechanical Gloves on Pad",
+    "summary_vi": "Tai nghe trùm tai đệm cam có cần micro ở thùy trái và đôi găng tay cơ khí đen đỏ có khớp kim loại đặt trên đệm viền cam bên phải.",
+    "summary_en": "Orange-cushioned headset with boom mic on the left lobe and a pair of black-and-red articulated mechanical gloves resting on an amber-rimmed pad.",
+    "dir": [
+      0,
+      1.55,
+      0
+    ]
+  }
+]

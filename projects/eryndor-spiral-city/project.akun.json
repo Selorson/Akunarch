@@ -1,0 +1,151 @@
+{
+  "schema_version": "2.0",
+  "slug": "eryndor-spiral-city",
+  "title": "Đại Đô Thị Xoáy Ốc Eryndor Toàn Cảnh",
+  "title_en": "Eryndor Spiral City Panorama",
+  "kind": "clockwork",
+  "planet": "earth",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 13,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_base",
+        "name_en": "64×64 m Square Stone Plinth, Two-Tier Cornice & Outer Snow Pines",
+        "name_vi": "Bệ Đá Vuông 64×64 m, Gờ Chỉ 2 Lớp & Rừng Thông Viền Ngoài",
+        "summary_en": "64×64 m stone plinth (5 m high) with two-tier cornice molding, entrance steps and 20 snow-covered corner pines.",
+        "summary_vi": "Bệ đá vuông 64×64 m cao 5 m có gờ chỉ 2 lớp, bậc thang cổng tiền sảnh và 20 cây thông phủ tuyết ở 4 góc."
+      },
+      {
+        "dir": [
+          0,
+          1.8,
+          0
+        ],
+        "id": "part_tier1",
+        "name_en": "Outer Arched Ring (Ø 50 m), Main Portal, Ice Canal & 3 Stone Bridges",
+        "name_vi": "Vành 1 (Ø 50 m), Cổng Vòm Chính, Kênh Băng & 3 Cầu Vòm Đá",
+        "summary_en": "Ø 50 m outer pierced arched wall, grand front portal, 4 m frozen canal spanned by 3 stone arch bridges, and lower half-timbered houses.",
+        "summary_vi": "Vành tường vòm cuốn ngoài Ø 50 m cao 6 m, cổng vòm chính, kênh băng rộng 4 m với 3 cầu vòm đá và phố khung gỗ hạ thành."
+      },
+      {
+        "dir": [
+          0,
+          3.6,
+          0
+        ],
+        "id": "part_tier2",
+        "name_en": "Middle Arched Ring (Ø 34 m), Mid Spiral Ramp & Mid-City Houses",
+        "name_vi": "Vành 2 (Ø 34 m), Đường Dốc Xoắn Giữa & Khu Phố Trung Thành",
+        "summary_en": "Ø 34 m middle arched rotunda wall, sweeping stone spiral ramp with parapets and warm-lit snow-roofed houses.",
+        "summary_vi": "Vành tường vòm cuốn thứ hai Ø 34 m, đường dốc xoắn lát đá có lan can và dãy nhà gỗ mái tuyết cửa sổ vàng ấm."
+      },
+      {
+        "dir": [
+          0,
+          5.4,
+          0
+        ],
+        "id": "part_tier3",
+        "name_en": "Inner Arched Ring (Ø 20 m) & Frost-Clad Upper Quarter",
+        "name_vi": "Vành 3 (Ø 20 m) & Khu Phố Thượng Thành Phủ Sương Muối",
+        "summary_en": "Ø 20 m inner arched ring linking the upper spiral ramp to the summit hill, lined with snow pines and wrought-iron lamps.",
+        "summary_vi": "Vành tường vòm cuốn trong Ø 20 m nối liền đường dốc xoắn lên chân đồi đỉnh cùng thông tuyết và đèn đường sắt rèn."
+      },
+      {
+        "dir": [
+          0,
+          7.0,
+          0
+        ],
+        "id": "part_summit_hill",
+        "name_en": "Snowy Summit Hill & Circular Stone Tower Plinth (z = 22 m)",
+        "name_vi": "Đồi Tuyết Đỉnh & Bệ Tháp Đá Tròn (z = 22 m)",
+        "summary_en": "Ø 14 m snow-draped limestone summit hill rising to a circular stone balustrade terrace at z ≈ 21.2–22.0 m.",
+        "summary_vi": "Đồi đá vôi phủ sương tuyết Ø 14 m thu lên bệ tháp tròn có lan can đá tại cao độ z ≈ 21,2–22,0 m."
+      },
+      {
+        "dir": [
+          0,
+          8.8,
+          0
+        ],
+        "id": "part_clocktower",
+        "name_en": "Eryndor Astronomical Clocktower (P0, Apex z ≈ 48 m)",
+        "name_vi": "Tháp Đồng Hồ Thiên Văn Eryndor (P0, Đỉnh z ≈ 48 m)",
+        "summary_en": "26 m black basalt and brass astronomical clocktower crowning the spiral city, with its armillary sphere reaching z ≈ 48 m.",
+        "summary_vi": "Tháp đồng hồ bazan đen và đồng thau cao 26 m ngự trị đỉnh đô thị xoáy ốc, quả cầu thiên văn vươn tới cao độ 48 m."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\eryndor-spiral-city\\clockwork\\eryndor-spiral-city.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\eryndor-spiral-city\\clockwork\\eryndor-spiral-city_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\eryndor-spiral-city\\clockwork\\eryndor-spiral-city_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

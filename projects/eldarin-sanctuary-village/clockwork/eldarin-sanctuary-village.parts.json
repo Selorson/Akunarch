@@ -1,0 +1,62 @@
+[
+  {
+    "id": "part_cliff_water",
+    "name_vi": "Vách đá bậc thang 3 cấp, Hồ ngọc lam & 2 Thác nước",
+    "name_en": "Three-Tiered Cliff, Turquoise Lake & Twin Waterfalls",
+    "summary_vi": "Khối nền đá 40×40 m có mặt cắt hồ ngọc lam ở góc trước (+X,-Y), 12 mỏm núi đá tai mèo và 2 dòng thác đổ xuống hồ.",
+    "summary_en": "40x40 m terraced cliff with cutaway turquoise lake at the front corner, 12 craggy peaks and two cascading waterfalls.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_paths_bridge",
+    "name_vi": "Đường cuội uốn, Bậc đá cong, Cầu vòm đá & Bến thuyền",
+    "name_en": "Winding Cobble Path, Curved Stone Stairs, Arch Bridge & Dock",
+    "summary_vi": "Hệ đường đá cuội uốn lượn nối bến gỗ thuyền neo, 12 bậc đá cong lên cổng vòm và cầu vòm đá 1 nhịp bắc ngang thác lớn.",
+    "summary_en": "Winding cobblestone paths linking the timber dock and rowboat, 12 curved stone steps to the portal and a single-span stone arch bridge.",
+    "dir": [
+      0,
+      2.0,
+      0
+    ]
+  },
+  {
+    "id": "part_village",
+    "name_vi": "Thánh thôn 4 Nhà khung gỗ mái ngói đá, Hàng rào & Thông nhỏ",
+    "name_en": "Sanctuary Village Timber Houses, Fences & Pines",
+    "summary_vi": "4 ngôi nhà khung gỗ mái ngói đá (N1 lớn 2 tầng có ống khói, N2 nhỏ trước-trái, N3 giữa có ống khói, N4 sau-phải), 2 hàng rào, 6 thùng gỗ, 4 cây thông nhỏ và 6 đèn lồng.",
+    "summary_en": "Four timber-framed slate-roofed village houses with stone chimneys, two wooden fences, six oak barrels, four small pines and six warm lanterns.",
+    "dir": [
+      0,
+      4.1,
+      0
+    ]
+  },
+  {
+    "id": "part_portal",
+    "name_vi": "Bệ bậc tròn & Cổng vòm đá rêu 4 đèn lồng",
+    "name_en": "Stepped Dais & Mossy Stone Portal Arch",
+    "summary_vi": "Bệ đá tròn 3 cấp ở cao độ z=14 m nâng cổng vòm đá rêu cổ kính treo đèn lồng ấm.",
+    "summary_en": "Three-stepped circular stone dais at z=14 m supporting the mossy carved portal arch.",
+    "dir": [
+      0,
+      6.2,
+      0
+    ]
+  },
+  {
+    "id": "part_sacred_tree",
+    "name_vi": "Cổ thụ bạc xoắn vân ngọc & 9 Cụm tán hoa pha lê ngọc lam",
+    "name_en": "Twisted Silver Sacred Tree & Nine Turquoise Crystal Canopy Clusters",
+    "summary_vi": "Cổ thụ thần mộc vỏ bạc xoắn vân ngọc lam (rễ trải Ø 16 m, thân Ø 3,5 m) vươn lên đỉnh z=50 m với 9 cụm tán cầu đính hoa pha lê ngọc lam.",
+    "summary_en": "Ancient twisted silver-bark sacred tree with sprawling 16 m roots and nine spherical foliage clusters studded with turquoise crystal flowers reaching z=50 m.",
+    "dir": [
+      0,
+      8.6,
+      0
+    ]
+  }
+]

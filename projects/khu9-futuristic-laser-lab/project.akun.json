@@ -1,0 +1,127 @@
+{
+  "schema_version": "2.0",
+  "slug": "khu9-futuristic-laser-lab",
+  "title": "Buồng Lõi Laser Cận Cảnh Khu 9",
+  "title_en": "Zone 9 Futuristic Laser Core",
+  "kind": "clockwork",
+  "planet": "earth",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 597,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_desk_hull",
+        "name_en": "Kidney-Shaped Console Hull & Three-Bay Pedestal (3.20 × 1.90 × 1.00 m)",
+        "name_vi": "Thân Bàn Cong Hình Hạt Đậu & Gầm 3 Khoang (3,20 × 1,90 × 1,00 m)",
+        "summary_en": "3.20 × 1.90 m kidney-shaped console desk (1.00 m high) in dark composite armor with three enclosed bays and a left maintenance hatch.",
+        "summary_vi": "Thân bàn cong hình hạt đậu 3,20 × 1,90 m cao 1,00 m bọc tấm composite đen mờ, gầm 3 khoang kín và cửa sập bảo trì hông trái."
+      },
+      {
+        "dir": [
+          0,
+          0.55,
+          0
+        ],
+        "id": "part_laser_chamber",
+        "name_en": "Vertical Containment Tank, Horizontal Optical Tube & Cyan Laser Array (z = 2.50 m)",
+        "name_vi": "Bồn Trụ Kính Đứng, Ống Kính Ngang & Mạng Tia Laser Xanh (Đỉnh z = 2,50 m)",
+        "summary_en": "Ø 0.90 m glass containment cylinder rising to z = 2.50 m linked to a Ø 0.55 m collared optical tube enclosing 10 crisscrossing cyan laser beams.",
+        "summary_vi": "Bồn trụ kính đứng Ø 0,90 m nắp đen giật cấp cao tới z = 2,50 m nối liền ống kính ngang Ø 0,55 m có 3 vòng đai kẹp và 10 tia laser xanh đan chéo."
+      },
+      {
+        "dir": [
+          0,
+          1.05,
+          0
+        ],
+        "id": "part_screens_controls",
+        "name_en": "Dual Curved Waveform Screens, Floating Holo Display & Mixer Control Deck",
+        "name_vi": "Cặp Màn Hình Cong Biểu Đồ Sóng, Màn Nổi Holo & Bàn Phím Trộn",
+        "summary_en": "Rear-right curved hood with dual text-free cyan waveform and amber bar displays, floating holo panel, and brushed-metal fader keypad deck.",
+        "summary_vi": "Hộp vòm sau-phải chứa 2 màn hình cong biểu đồ sóng xanh và cột vàng không chữ, màn nổi holo phía trên ống kính và bàn điều khiển thanh trượt."
+      },
+      {
+        "dir": [
+          0,
+          1.55,
+          0
+        ],
+        "id": "part_props",
+        "name_en": "Orange-Padded Headset & Articulated Black-Red Mechanical Gloves on Pad",
+        "name_vi": "Tai Nghe Đệm Cam & Đôi Găng Tay Cơ Khí Đen Đỏ Trên Đệm",
+        "summary_en": "Orange-cushioned headset with boom mic on the left lobe and a pair of black-and-red articulated mechanical gloves resting on an amber-rimmed pad.",
+        "summary_vi": "Tai nghe trùm tai đệm cam có cần micro ở thùy trái và đôi găng tay cơ khí đen đỏ có khớp kim loại đặt trên đệm viền cam bên phải."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\khu9-futuristic-laser-lab\\clockwork\\khu9-futuristic-laser-lab.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\khu9-futuristic-laser-lab\\clockwork\\khu9-futuristic-laser-lab_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\khu9-futuristic-laser-lab\\clockwork\\khu9-futuristic-laser-lab_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

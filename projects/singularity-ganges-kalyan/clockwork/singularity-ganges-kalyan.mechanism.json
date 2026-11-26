@@ -1,0 +1,648 @@
+{
+  "name": "Nhà & Xưởng Rèn Thép Wootz Dưới Gốc Me Của Cha Con Kalyan – Dona — bản cơ khí (E4-A)",
+  "_note": "Đơn vị mm, Blender Z-up. Thiết kế: docs/p_all/wave3_design.md (Mục E4-A) — CMP v2 nâng cỡ & hạ tâm bánh răng 2 hốc sườn lộ trọn 100%",
+  "beats_total": 48,
+  "shafts": [
+    {
+      "id": "s_esc",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -5068,
+        -3200,
+        440
+      ],
+      "length_mm": 1800,
+      "radius_mm": 45
+    },
+    {
+      "id": "s_t1",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -4708,
+        -3200,
+        440
+      ],
+      "length_mm": 1800,
+      "radius_mm": 45
+    },
+    {
+      "id": "s_main",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -4420,
+        -3200,
+        440
+      ],
+      "length_mm": 6600,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_k1",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -5344,
+        -6300,
+        440
+      ],
+      "length_mm": 500,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_k2",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -6488,
+        -6300,
+        440
+      ],
+      "length_mm": 500,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_k3",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        -7544,
+        -6300,
+        440
+      ],
+      "length_mm": 500,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_anvil",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        -550,
+        -150,
+        1800
+      ],
+      "length_mm": 1180,
+      "radius_mm": 55
+    },
+    {
+      "id": "s_p_drv",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        8130,
+        -3200,
+        440
+      ],
+      "length_mm": 650,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_p1",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        8130,
+        -2000,
+        440
+      ],
+      "length_mm": 550,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_p2",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        8130,
+        -620,
+        440
+      ],
+      "length_mm": 550,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_p3",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        8130,
+        640,
+        440
+      ],
+      "length_mm": 550,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_p4",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        8130,
+        1810,
+        440
+      ],
+      "length_mm": 750,
+      "radius_mm": 60
+    },
+    {
+      "id": "s_pot",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        3980,
+        -680,
+        1980
+      ],
+      "length_mm": 1350,
+      "radius_mm": 50
+    }
+  ],
+  "gears": [
+    {
+      "id": "g_esc",
+      "module": 12,
+      "teeth": 20,
+      "shaft": "s_esc",
+      "z_mm": -200,
+      "thickness": 80,
+      "material": "brass"
+    },
+    {
+      "id": "g_e2",
+      "module": 12,
+      "teeth": 40,
+      "shaft": "s_esc",
+      "z_mm": 150,
+      "thickness": 90,
+      "material": "brass"
+    },
+    {
+      "id": "g_t1",
+      "module": 12,
+      "teeth": 20,
+      "shaft": "s_t1",
+      "z_mm": 150,
+      "thickness": 90,
+      "material": "steel"
+    },
+    {
+      "id": "g_t1b",
+      "module": 12,
+      "teeth": 16,
+      "shaft": "s_t1",
+      "z_mm": 450,
+      "thickness": 95,
+      "material": "steel",
+      "clutch": [
+        0,
+        48
+      ]
+    },
+    {
+      "id": "g_main",
+      "module": 12,
+      "teeth": 32,
+      "shaft": "s_main",
+      "z_mm": 450,
+      "thickness": 110,
+      "material": "brass"
+    },
+    {
+      "id": "g_k_cl",
+      "module": 22,
+      "teeth": 24,
+      "shaft": "s_main",
+      "z_mm": -3100,
+      "thickness": 130,
+      "material": "brass",
+      "clutch": [
+        4,
+        40
+      ]
+    },
+    {
+      "id": "g_k1",
+      "module": 22,
+      "teeth": 60,
+      "shaft": "s_k1",
+      "z_mm": 0,
+      "thickness": 150,
+      "material": "brass"
+    },
+    {
+      "id": "g_k2",
+      "module": 22,
+      "teeth": 44,
+      "shaft": "s_k2",
+      "z_mm": 0,
+      "thickness": 150,
+      "material": "brass"
+    },
+    {
+      "id": "g_k3",
+      "module": 22,
+      "teeth": 52,
+      "shaft": "s_k3",
+      "z_mm": 0,
+      "thickness": 150,
+      "material": "brass"
+    },
+    {
+      "id": "g_av_bv1",
+      "module": 22,
+      "teeth": 20,
+      "shaft": "s_main",
+      "z_mm": 1800,
+      "thickness": 110,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_av_in",
+      "module": 22,
+      "teeth": 20,
+      "shaft": "s_anvil",
+      "z_mm": 140,
+      "thickness": 110,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_av",
+      "module": 22,
+      "teeth": 24,
+      "shaft": "s_anvil",
+      "z_mm": 480,
+      "thickness": 130,
+      "material": "brass",
+      "clutch": [
+        16,
+        42
+      ]
+    },
+    {
+      "id": "g_r_bv1",
+      "module": 30,
+      "teeth": 24,
+      "shaft": "s_main",
+      "z_mm": -200,
+      "thickness": 130,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_r_bv2",
+      "module": 30,
+      "teeth": 24,
+      "shaft": "s_p_drv",
+      "z_mm": -200,
+      "thickness": 130,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    },
+    {
+      "id": "g_p_cl",
+      "module": 30,
+      "teeth": 24,
+      "shaft": "s_p_drv",
+      "z_mm": 150,
+      "thickness": 150,
+      "material": "brass",
+      "clutch": [
+        8,
+        44
+      ]
+    },
+    {
+      "id": "g_p1",
+      "module": 30,
+      "teeth": 56,
+      "shaft": "s_p1",
+      "z_mm": 150,
+      "thickness": 160,
+      "material": "brass"
+    },
+    {
+      "id": "g_p2",
+      "module": 30,
+      "teeth": 36,
+      "shaft": "s_p2",
+      "z_mm": 150,
+      "thickness": 160,
+      "material": "brass"
+    },
+    {
+      "id": "g_p3",
+      "module": 30,
+      "teeth": 48,
+      "shaft": "s_p3",
+      "z_mm": 150,
+      "thickness": 160,
+      "material": "brass"
+    },
+    {
+      "id": "g_p4",
+      "module": 30,
+      "teeth": 30,
+      "shaft": "s_p4",
+      "z_mm": 150,
+      "thickness": 160,
+      "material": "brass"
+    },
+    {
+      "id": "g_pot_cl",
+      "module": 20,
+      "teeth": 20,
+      "shaft": "s_p4",
+      "z_mm": -250,
+      "thickness": 110,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc",
+      "clutch": [
+        10,
+        44
+      ]
+    },
+    {
+      "id": "g_pot",
+      "module": 20,
+      "teeth": 24,
+      "shaft": "s_pot",
+      "z_mm": 120,
+      "thickness": 120,
+      "material": "brass",
+      "kind": "bevel",
+      "style": "disc"
+    }
+  ],
+  "meshes": [
+    [
+      "g_e2",
+      "g_t1"
+    ],
+    [
+      "g_t1b",
+      "g_main"
+    ],
+    [
+      "g_k_cl",
+      "g_k1"
+    ],
+    [
+      "g_k1",
+      "g_k2"
+    ],
+    [
+      "g_k2",
+      "g_k3"
+    ],
+    [
+      "g_av_bv1",
+      "g_av_in"
+    ],
+    [
+      "g_r_bv1",
+      "g_r_bv2"
+    ],
+    [
+      "g_p_cl",
+      "g_p1"
+    ],
+    [
+      "g_p1",
+      "g_p2"
+    ],
+    [
+      "g_p2",
+      "g_p3"
+    ],
+    [
+      "g_p3",
+      "g_p4"
+    ],
+    [
+      "g_pot_cl",
+      "g_pot"
+    ]
+  ],
+  "pendulum": {
+    "id": "pendulum",
+    "escape_gear": "g_esc",
+    "amplitude_deg": 8
+  },
+  "lead_screws": [],
+  "hinges": [],
+  "racks": [],
+  "cam_drums": [
+    {
+      "id": "cd_hammer",
+      "gear": "g_av",
+      "pins_beats": [
+        18,
+        20,
+        22,
+        24,
+        26,
+        28,
+        30,
+        32,
+        34,
+        36,
+        38,
+        40
+      ],
+      "drives": "trip_hammer"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "o_k1",
+      "gear": "g_k1",
+      "drives": "left_bay"
+    },
+    {
+      "id": "o_k2",
+      "gear": "g_k2",
+      "drives": "left_bay"
+    },
+    {
+      "id": "o_k3",
+      "gear": "g_k3",
+      "drives": "left_bay"
+    },
+    {
+      "id": "o_p1",
+      "gear": "g_p1",
+      "drives": "right_bay"
+    },
+    {
+      "id": "o_p2",
+      "gear": "g_p2",
+      "drives": "right_bay"
+    },
+    {
+      "id": "o_p3",
+      "gear": "g_p3",
+      "drives": "right_bay"
+    },
+    {
+      "id": "o_p4",
+      "gear": "g_p4",
+      "drives": "right_bay"
+    },
+    {
+      "id": "o_pot",
+      "gear": "g_pot",
+      "drives": "crucible_stack"
+    }
+  ],
+  "parts": [
+    "pendulum",
+    "trip_hammer",
+    "crucible_stack",
+    "left_bay",
+    "right_bay"
+  ],
+  "motions": [
+    {
+      "part": "pendulum",
+      "by": "pendulum",
+      "type": "rotate",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "pivot_mm": [
+        -5068,
+        -5850,
+        1380
+      ]
+    },
+    {
+      "part": "trip_hammer",
+      "by": "cd_hammer.lift",
+      "type": "rotate",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "pivot_mm": [
+        480,
+        -150,
+        2950
+      ],
+      "scale": 25
+    },
+    {
+      "part": "crucible_stack",
+      "by": "g_pot",
+      "type": "rotate",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "pivot_mm": [
+        3980,
+        -680,
+        1980
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "heart",
+      "beats": [
+        0,
+        48
+      ],
+      "part": "pendulum",
+      "action": "con lắc trong khoang trái đập nhịp 8°, bánh thoát g_esc nhích từng răng"
+    },
+    {
+      "id": "left_bay",
+      "beats": [
+        4,
+        40
+      ],
+      "part": "left_bay",
+      "action": "3 bánh đồng lớn khoang trái g_k1 60T -> g_k2 44T -> g_k3 52T quay lộ máy"
+    },
+    {
+      "id": "right_bay",
+      "beats": [
+        8,
+        44
+      ],
+      "part": "right_bay",
+      "action": "5 bánh đồng lớn khoang phải g_p_cl 24T -> g_p1 56T -> g_p2 36T -> g_p3 48T -> g_p4 30T truyền động"
+    },
+    {
+      "id": "crucible",
+      "beats": [
+        10,
+        44
+      ],
+      "part": "crucible_stack",
+      "action": "chồng nồi nấu kim loại xếp tầng trong lò đồng Ukku xoay đều"
+    },
+    {
+      "id": "hammer",
+      "beats": [
+        18,
+        40
+      ],
+      "part": "trip_hammer",
+      "action": "búa máy tay đòn nhấc 25° và rơi nện 12 nhát xuống đe qua trống cam cd_hammer"
+    }
+  ]
+}

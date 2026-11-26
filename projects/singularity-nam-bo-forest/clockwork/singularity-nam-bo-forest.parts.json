@@ -1,0 +1,62 @@
+[
+  {
+    "id": "part_geology_base",
+    "name_vi": "Khối sa bàn mặt cắt trầm tích 44×34 m & Bờ đất rêu rừng",
+    "name_en": "44×34 m Geological Strata Cutaway Base & Mossy Forest Banks",
+    "summary_vi": "Khối địa chất cắt lớp dày 4 m lộ vỉa đất phù sa – đá ong phương Nam và thảm rêu ẩm bao bọc lòng suối đầu nguồn.",
+    "summary_en": "Four-meter-thick geological cutaway base exposing Southern alluvial and laterite strata beneath mossy rainforest banks.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_stream_horn_stones",
+    "name_vi": "Suối ngọc bích, Thác bậc 1,2 m & Bảy phiến đá sừng đen",
+    "name_en": "Emerald Stream, 1.2 m Stepped Waterfall & Seven Curved Horn Stones",
+    "summary_vi": "Dòng suối trong vắt đổ qua ghềnh thác bậc 1,2 m rải cuội trơn, bắc ngang bằng bảy phiến đá sừng bazan đen nhẵn cong vểnh.",
+    "summary_en": "Crystal-clear turquoise stream cascading down a 1.2 m rocky waterfall over river pebbles, crossed by seven curved black basalt horn stones.",
+    "dir": [
+      0,
+      2.0,
+      0
+    ]
+  },
+  {
+    "id": "part_cavern_cliffs",
+    "name_vi": "Vách đá vôi rêu, Lòng hang sàn phẳng bậc đá, 14 Nhũ đá & 4 Đỉnh núi nền",
+    "name_en": "Mossy Karst Cliffs, Stepped Flat Cavern, 14 Stalactites & 4 Karst Peaks",
+    "summary_vi": "Vách đá vôi cao 18 m khoét vòm hang rộng 12 m có sàn đá phẳng ấm áp cùng bậc đá tự nhiên, 14 nhũ đá rủ và 4 ngọn núi đá vôi cao 32 m.",
+    "summary_en": "Eighteen-meter mossy karst cliffs housing a 12 m arched cavern with a flat stone floor, natural steps, 14 stalactites, and four 32 m rear karst peaks.",
+    "dir": [
+      0,
+      4.2,
+      0
+    ]
+  },
+  {
+    "id": "part_dau_rai_tree",
+    "name_vi": "Đại thụ Dầu Rái cổ thụ cao 30 m & Bộ rễ bạnh Ø 9 m",
+    "name_en": "30 m Ancient Dipterocarpus Tree & 9 m Buttress Roots",
+    "summary_vi": "Cội dầu rái đại ngàn vươn cao 30 m tỏa tán lá xanh thẫm Ø 20 m, bộ rễ bạnh khổng lồ Ø 9 m bám chặt bờ suối trước cửa hang.",
+    "summary_en": "Monumental 30 m Dipterocarpus alatus ancient tree spreading a 20 m emerald canopy above 9 m buttress roots gripping the stream bank.",
+    "dir": [
+      0,
+      6.4,
+      0
+    ]
+  },
+  {
+    "id": "part_tropical_flora",
+    "name_vi": "Thảm ráy lá to, Dương xỉ, Phong lan tím, Cây rừng nền & Dây leo rủ",
+    "name_en": "Giant Taro, Ferns, Purple Orchids, Canopy Trees & Hanging Lianas",
+    "summary_vi": "Ba mươi bụi ráy lá tim, dương xỉ và phong lan tím rừng già kết hợp mười hai cây tán xanh cùng hai mươi hai dây leo buông rủ.",
+    "summary_en": "Thirty lush clusters of elephant-ear taro, ferns, and purple wild orchids paired with twelve jungle canopy trees and twenty-two hanging lianas.",
+    "dir": [
+      0,
+      8.4,
+      0
+    ]
+  }
+]

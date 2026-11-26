@@ -1,0 +1,62 @@
+[
+  {
+    "id": "part_sea_and_ship",
+    "name_vi": "Vịnh biển bão 68×46 m, Bọt sóng trắng & Thuyền dài Celtic 5 m",
+    "name_en": "68×46 m Stormy Sea Base, Crashing Surf & 5 m Celtic Longship",
+    "summary_vi": "Khối biển Bắc Đại Tây Dương cuộn sóng xuyên qua hẻm vực đá bazan cùng chiến thuyền dài Celtic buồm sọc mang khiên tròn.",
+    "summary_en": "Stormy North Atlantic sea cutaway surging through the basalt gorge alongside an empty striped-sail Celtic longship.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_basalt_cliffs",
+    "name_vi": "Hai khối đảo cột bazan lục giác (~500 cột), Thảm thạch nam tím & Thang cong 60 bậc",
+    "name_en": "Twin Hexagonal Basalt Cliffs (~500 Columns), Purple Heather & 60-Step Cliff Stairway",
+    "summary_vi": "Gần năm trăm cột đá bazan lục giác dựng đứng hai bên eo biển, thảm cỏ thạch nam tím bên trái và sáu mươi bậc đá uốn lượn xuống biển.",
+    "summary_en": "Nearly five hundred hexagonal basalt columns forming twin sea cliffs, topped with purple heather turf and a 60-step curved cliffside stair.",
+    "dir": [
+      0,
+      2.2,
+      0
+    ]
+  },
+  {
+    "id": "part_gate_and_bridge",
+    "name_vi": "Nhà cổng hai tháp vuông răng cưa, Cầu vòm đá 14 m & Cầu rút treo xích",
+    "name_en": "Twin-Tower Gatehouse, 14 m Stone Arch Bridge & Chain-Hoisted Drawbridge",
+    "summary_vi": "Nhà cổng đôi tháp vuông cổng sắt nối liền nhịp cầu vòm đá mười bốn mét và nhịp cầu rút năm mét có giá gỗ treo xích.",
+    "summary_en": "Crenellated twin-tower gatehouse with iron portcullis linked to a 14 m stone arch bridge and a 5 m chain-hoisted drawbridge.",
+    "dir": [
+      0,
+      4.5,
+      0
+    ]
+  },
+  {
+    "id": "part_courtyard_and_spear",
+    "name_vi": "Sân lễ đài, Ngọn giáo đỏ Gáe Bulg, Xoáy cổ ngữ xanh tím, 6 Lư lửa & 3 Tháp tròn",
+    "name_en": "Ritual Forecourt, Crimson Gáe Bulg Spear, Blue-Violet Rune Vortex, 6 Braziers & 3 Round Towers",
+    "summary_vi": "Sân thành răng cưa quy tụ bàn thờ tròn cắm ngọn giáo đỏ và xoáy cổ ngữ xanh tím ở trung tâm, sáu lư lửa cháy rực, bốn cờ đuôi nheo và ba tháp tròn mái nón.",
+    "summary_en": "Crenellated forecourt centering on the crimson spear and blue-violet rune vortex altar, flanked by six flaming braziers, four banners, and three conical round towers.",
+    "dir": [
+      0,
+      6.8,
+      0
+    ]
+  },
+  {
+    "id": "part_gothic_keep",
+    "name_vi": "Lâu đài chính cửa Gothic năm chóp nón cao 44 m",
+    "name_en": "44 m Five-Spire Gothic Citadel Keep",
+    "summary_vi": "Đại lâu đài đá đen mang vòm bay và năm chóp nón nhọn vươn lên đỉnh bốn mươi bốn mét giữa sương gió Xứ Bóng Tối.",
+    "summary_en": "Dark stone Gothic citadel keep with flying buttresses and five conical slate spires soaring to forty-four meters.",
+    "dir": [
+      0,
+      9.0,
+      0
+    ]
+  }
+]

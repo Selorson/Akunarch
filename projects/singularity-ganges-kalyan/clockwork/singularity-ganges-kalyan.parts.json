@@ -1,0 +1,25 @@
+{
+  "slug": "singularity-ganges-kalyan",
+  "parts": [
+    {
+      "id": "part_embankment",
+      "label_vi": "Nền đất 17×13 m, kè đá xếp, bến sông & 2 cầu thang 8/6 bậc"
+    },
+    {
+      "id": "part_boat_trough",
+      "label_vi": "Thuyền gỗ 4,5 m trống không người, dây buộc & máng tôi đá"
+    },
+    {
+      "id": "part_sheds",
+      "label_vi": "Hai lán xưởng rèn chữ L tường đất sét nứt & mái tranh"
+    },
+    {
+      "id": "part_forge_props",
+      "label_vi": "Đe trên gốc cây, lò Ukku vòm đất, 4 giá binh khí & 14 vò đất"
+    },
+    {
+      "id": "part_tamarind_tree",
+      "label_vi": "Cây me cổ thụ thân xoắn cao 14 m, tán rộng Ø 16 m"
+    }
+  ]
+}

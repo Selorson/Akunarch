@@ -1,0 +1,139 @@
+{
+  "schema_version": "2.0",
+  "slug": "singularity-kyoto-sanctuary",
+  "title": "Đền Thần Đạo Ngoại Ô Kyoto Của Miyamoto Okita",
+  "title_en": "Kyoto Outskirts Shinto Shrine",
+  "kind": "clockwork",
+  "planet": "earth",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 20,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_base",
+        "name_en": "Ishigaki Retaining Walls, Geological Cutaway & 15-Step Stair",
+        "name_vi": "Tường kè đá xếp, Lớp đất cắt & Cầu thang 15 bậc",
+        "summary_en": "28×28 m diorama with a three-layer 3.2 m earth cutaway, moss-clad polygonal and ashlar ishigaki walls, gravel court at z=5 m, flagstone plaza and 15-step stair.",
+        "summary_vi": "Sa bàn 28×28 m với lớp đất cắt 3 vỉa dày 3,2 m, tường kè đá đa giác và đá khối rêu phong, sân sỏi trên z=5 m, sân lát đá phiến và bậc đá 15 bậc."
+      },
+      {
+        "dir": [
+          0,
+          1.8,
+          0
+        ],
+        "id": "part_river",
+        "name_en": "Kamo Stream, Curved Vermilion Bridge & Empty Canopy Boat",
+        "name_vi": "Sông Kamo, Cầu cong đỏ & Thuyền mui gỗ trống",
+        "summary_en": "5 m turquoise stream along the front-right bank spanned by a vermilion arched bridge with an empty wooden canopy skiff.",
+        "summary_vi": "Dòng nước ngọc lam rộng 5 m dọc bờ phải-trước cùng cầu gỗ cong sơn son thếp vàng và thuyền mui gỗ mộc neo trống."
+      },
+      {
+        "dir": [
+          0,
+          3.6,
+          0
+        ],
+        "id": "part_torii",
+        "name_en": "Vermilion Torii Gate, Shimenawa Rope & Stone Tōrō Lanterns",
+        "name_vi": "Cổng Torii đỏ, Dây Shimenawa & Đèn đá Tōrō",
+        "summary_en": "7.2 m vermilion myōjin torii hung with a twisted shimenawa rope, four shide paper streamers and one straw tassel, with three stone tōrō lanterns.",
+        "summary_vi": "Cổng Torii myōjin sơn son cao 7,2 m treo dây bện shimenawa có 4 tua giấy shide và 1 tua rơm, cùng 3 cây đèn đá tōrō dẫn lối."
+      },
+      {
+        "dir": [
+          0,
+          5.4,
+          0
+        ],
+        "id": "part_haiden",
+        "name_en": "Irimoya-Karahafu Haiden, Chōzuya & Temple Belfry",
+        "name_vi": "Bái điện Irimoya-Karahafu, Chōzuya & Lầu chuông",
+        "summary_en": "12.9×9.6 m worship hall facing the river with black gold-banded pillars, engawa deck, shoji and tatami, under a tiled irimoya roof with a chidori gable and gilded karahafu porch reaching z=18.2 m; bamboo chōzuya and hakama belfry.",
+        "summary_vi": "Bái điện 12,9×9,6 m quay mặt ra sông, cột đen đai vàng, sàn engawa, shoji và chiếu tatami, mái ngói irimoya có đầu hồi chidori và hiên karahafu viền vàng cao tới z=18,2 m; nhà rửa tay chōzuya tre và lầu chuông váy gỗ."
+      },
+      {
+        "dir": [
+          0,
+          7.2,
+          0
+        ],
+        "id": "part_pagoda",
+        "name_en": "Mossy Rear Hill, Five-Tier Pagoda, Crimson Maple & Bamboo Groves",
+        "name_vi": "Đồi rêu sau, Tháp 5 tầng, Phong đỏ & Rừng trúc",
+        "summary_en": "A round-topped mossy rear hill with rocky crags, the five-tier pagoda standing on its earthen mound with a bronze sorin spire to z≈24 m, an ancient red maple gripping its rock and three bamboo groves.",
+        "summary_vi": "Đồi rêu sau đỉnh tròn có mỏm đá, tháp 5 tầng đứng trên gò đất chóp đồng sorin vươn tới z≈24 m, cây phong đỏ cổ thụ ôm mỏm đá và 3 khóm trúc."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\singularity-kyoto-sanctuary\\clockwork\\singularity-kyoto-sanctuary.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\singularity-kyoto-sanctuary\\clockwork\\singularity-kyoto-sanctuary_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\singularity-kyoto-sanctuary\\clockwork\\singularity-kyoto-sanctuary_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "schema_version": "2.0",
+  "slug": "singularity-dun-scaith",
+  "title": "Vịnh Biển Bão, Cầu Vòm & Pháo Đài Bóng Tối Dún Scáith",
+  "title_en": "Storm Bay, Arch Bridge & Fortress of Shadows Dun Scaith",
+  "kind": "clockwork",
+  "planet": "earth",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": 357,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "",
+  "description_en": "",
+  "local_image_path": null,
+  "concept_paths": [],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [],
+  "clockwork": {
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_sea_and_ship",
+        "name_en": "68×46 m Stormy Sea Base, Crashing Surf & 5 m Celtic Longship",
+        "name_vi": "Vịnh biển bão 68×46 m, Bọt sóng trắng & Thuyền dài Celtic 5 m",
+        "summary_en": "Stormy North Atlantic sea cutaway surging through the basalt gorge alongside an empty striped-sail Celtic longship.",
+        "summary_vi": "Khối biển Bắc Đại Tây Dương cuộn sóng xuyên qua hẻm vực đá bazan cùng chiến thuyền dài Celtic buồm sọc mang khiên tròn."
+      },
+      {
+        "dir": [
+          0,
+          2.2,
+          0
+        ],
+        "id": "part_basalt_cliffs",
+        "name_en": "Twin Hexagonal Basalt Cliffs (~500 Columns), Purple Heather & 60-Step Cliff Stairway",
+        "name_vi": "Hai khối đảo cột bazan lục giác (~500 cột), Thảm thạch nam tím & Thang cong 60 bậc",
+        "summary_en": "Nearly five hundred hexagonal basalt columns forming twin sea cliffs, topped with purple heather turf and a 60-step curved cliffside stair.",
+        "summary_vi": "Gần năm trăm cột đá bazan lục giác dựng đứng hai bên eo biển, thảm cỏ thạch nam tím bên trái và sáu mươi bậc đá uốn lượn xuống biển."
+      },
+      {
+        "dir": [
+          0,
+          4.5,
+          0
+        ],
+        "id": "part_gate_and_bridge",
+        "name_en": "Twin-Tower Gatehouse, 14 m Stone Arch Bridge & Chain-Hoisted Drawbridge",
+        "name_vi": "Nhà cổng hai tháp vuông răng cưa, Cầu vòm đá 14 m & Cầu rút treo xích",
+        "summary_en": "Crenellated twin-tower gatehouse with iron portcullis linked to a 14 m stone arch bridge and a 5 m chain-hoisted drawbridge.",
+        "summary_vi": "Nhà cổng đôi tháp vuông cổng sắt nối liền nhịp cầu vòm đá mười bốn mét và nhịp cầu rút năm mét có giá gỗ treo xích."
+      },
+      {
+        "dir": [
+          0,
+          6.8,
+          0
+        ],
+        "id": "part_courtyard_and_spear",
+        "name_en": "Ritual Forecourt, Crimson Gáe Bulg Spear, Blue-Violet Rune Vortex, 6 Braziers & 3 Round Towers",
+        "name_vi": "Sân lễ đài, Ngọn giáo đỏ Gáe Bulg, Xoáy cổ ngữ xanh tím, 6 Lư lửa & 3 Tháp tròn",
+        "summary_en": "Crenellated forecourt centering on the crimson spear and blue-violet rune vortex altar, flanked by six flaming braziers, four banners, and three conical round towers.",
+        "summary_vi": "Sân thành răng cưa quy tụ bàn thờ tròn cắm ngọn giáo đỏ và xoáy cổ ngữ xanh tím ở trung tâm, sáu lư lửa cháy rực, bốn cờ đuôi nheo và ba tháp tròn mái nón."
+      },
+      {
+        "dir": [
+          0,
+          9.0,
+          0
+        ],
+        "id": "part_gothic_keep",
+        "name_en": "44 m Five-Spire Gothic Citadel Keep",
+        "name_vi": "Lâu đài chính cửa Gothic năm chóp nón cao 44 m",
+        "summary_en": "Dark stone Gothic citadel keep with flying buttresses and five conical slate spires soaring to forty-four meters.",
+        "summary_vi": "Đại lâu đài đá đen mang vòm bay và năm chóp nón nhọn vươn lên đỉnh bốn mươi bốn mét giữa sương gió Xứ Bóng Tối."
+      }
+    ],
+    "glb_path": "E:\\Akunarch\\projects\\singularity-dun-scaith\\clockwork\\singularity-dun-scaith.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\singularity-dun-scaith\\clockwork\\singularity-dun-scaith_preview_1080p.png",
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\singularity-dun-scaith\\clockwork\\singularity-dun-scaith_mechanism.glb"
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "vfx_preset": "arcane_embers",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

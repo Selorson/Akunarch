@@ -38,78 +38,66 @@
           0.0,
           0
         ],
-        "id": "olympus_marble_massif_and_waterfalls",
-        "name_en": "Multi-Tiered Pentelic Marble Massif & Four Recessed Waterfalls",
-        "name_vi": "Khối Núi Cẩm Thạch Đa Tầng & Bốn Dòng Thác Xanh Đỉnh Olympus",
-        "summary_en": "Towering multi-tiered faceted white-grey marble massif with four frothy turquoise waterfalls in carved gullies.",
-        "summary_vi": "Khối núi đá cẩm thạch trắng xám vát cạnh dựng đứng nhiều tầng cùng bốn dòng thác bọt trắng xanh biếc."
+        "id": "part_sea_cliff",
+        "name_en": "Hexagonal Aegean Sea Base, 40 m Marble Cliff, 6 Waterfalls & Empty Trireme",
+        "name_vi": "Bệ nước lục giác Ø 60 m, Vách cẩm thạch 40 m, 6 Thác & Thuyền Trireme",
+        "summary_en": "60 m hexagonal Aegean sea basin with golden Greek-key trim, 40 m faceted Pentelic marble cliffs, six turquoise waterfalls and an empty 14 m wooden trireme.",
+        "summary_vi": "Bệ biển lục giác Ø 60 m khắc diềm vàng Hy Lạp, núi vách đá cẩm thạch trắng Pentelic cao 40 m, 6 dòng thác ngọc lam và thuyền gỗ Trireme 14 m trống."
       },
       {
         "dir": [
           0,
-          4.32,
+          2.2,
           0
         ],
-        "id": "helios_plaza_and_peristyle_sanctuary",
-        "name_en": "16-Ray Sun-Star Plaza, Golden Fountain & Wrapping Peristyle",
-        "name_vi": "Quảng Trường Sao Mặt Trời 16 Cánh, Đài Phun Nước & Hàng Cột Vòng Cung",
-        "summary_en": "Circular 16-ray gilded Sun-Star plaza, cliffside golden fountain, 258-deg fluted colonnade, and twin portals.",
-        "summary_vi": "Sân tròn ngôi sao mười sáu cánh mạ vàng, đài phun nước mũi vực và hàng cột đá trắng vòng cung khóa hai cổng."
+        "id": "part_exedra",
+        "name_en": "U-Shaped Exedra Colonnade, 16-Ray Sunburst Mosaic & Fountain",
+        "name_vi": "Exedra vòng cột chữ U Ø 23 m, Sàn khảm Mặt Trời 16 tia & Đài phun",
+        "summary_en": "23 m semicircular plaza inlaid with a 16-ray gilded Helios sunburst mosaic, 26 fluted classical columns and a 4 m projecting fountain with an anonymous golden deity.",
+        "summary_vi": "Quảng trường bán nguyệt Ø 23 m lát cẩm thạch khảm Mặt Trời Helios 16 tia, 26 cột rãnh Hy Lạp cổ điển và đài phun Ø 4 m gắn tượng thần vàng vô danh."
       },
       {
         "dir": [
           0,
-          7.35,
+          4.4,
           0
         ],
-        "id": "grand_stairways_and_sacred_braziers",
-        "name_en": "Grand Diagonal Marble Stairways & Burning Gilded Braziers",
-        "name_vi": "Đại Lộ Cầu Thang Đá Trắng Vút Đỉnh Núi & Hàng Chậu Lửa Vàng",
-        "summary_en": "Long diagonal balustraded marble stairway and upper ascent flanked by golden-amber sacred fire braziers.",
-        "summary_vi": "Đại lộ bậc thang cẩm thạch trắng có lan can vươn chéo lên đỉnh thượng, rực sáng hàng chậu lửa đồng mạ vàng."
+        "id": "part_rotunda",
+        "name_en": "Left Pierced-Arch Rotunda & Ribbed Silver Dome",
+        "name_vi": "Rotunda trái Ø 9 m cửa vòm cuốn & Vòm bạc",
+        "summary_en": "9 m circular tholos on the left terrace featuring a two-tier pierced round-arch drum and a ribbed silver dome.",
+        "summary_vi": "Đền tròn Ø 9 m bên cánh trái với hệ vòm cuốn xuyên thủng 2 tầng và mái vòm bạc có sườn nổi."
       },
       {
         "dir": [
           0,
-          10.82,
+          6.6,
           0
         ],
-        "id": "mid_left_pierced_marble_rotunda_tholos",
-        "name_en": "Mid-Left Pierced Arched Marble Rotunda & Ribbed White Dome",
-        "name_vi": "Đền Tròn Sườn Trái Trổ Ô Cửa Vòm & Mái Vòm Đá Trắng Chia Múi",
-        "summary_en": "Mid-slope marble Tholos rotunda with open round-arched colonnade, fenestrated drum, and pure white ribbed dome.",
-        "summary_vi": "Tòa đền tròn đá trắng nơi sườn trái trổ mười hai ô cửa vòm thoáng đãng, đội mái vòm bán cầu cẩm thạch trắng."
+        "id": "part_stairs_olive",
+        "name_en": "Grand Stairways, 10 Bronze Fire Braziers & Purple-Blossom Olive Tree",
+        "name_vi": "Hai cầu thang lớn, 10 Lư lửa đồng & Cây ô liu cổ thụ hoa tím",
+        "summary_en": "Central and long right marble stairways lined with ten bronze tripod fire braziers, ascending to a 6 m Greek-key pedestal crowned by an ancient purple-blossom olive tree.",
+        "summary_vi": "Thang lớn giữa và thang phải dài kèm 10 lư đồng ba chân rực lửa vàng ấm, dẫn lên bệ tròn Ø 6 m khắc vân chìa khoá Hy Lạp nâng cây ô liu cổ thụ hoa tím."
       },
       {
         "dir": [
           0,
-          13.92,
+          9.0,
           0
         ],
-        "id": "summit_pantheon_colonnade_and_guardians",
-        "name_en": "Summit Peripteral Pantheon, Gilded Guardians & Eagle Altar",
-        "name_vi": "Đại Điện Đỉnh Núi, Đôi Tượng Thần Vàng & Bàn Thờ Đại Bàng",
-        "summary_en": "Classical peripteral summit temple with wide stairs, twin gilded guardian statues, relief pediment, and eagle altar.",
-        "summary_vi": "Ngôi đền chữ nhật bốn mặt cột khía rãnh, trán tường phù điêu vàng, đôi tượng thần đứng gác và bệ đại bàng cổ."
-      },
-      {
-        "dir": [
-          0,
-          15.17,
-          0
-        ],
-        "id": "summit_attic_drum_and_golden_dome",
-        "name_en": "Marble Attic Podium, Fenestrated Drum & Ribbed Golden Dome",
-        "name_vi": "Đài Đế Đá Trắng, Cổ Vòm Trổ Cửa & Mái Vòm Bán Cầu Vàng Ròng",
-        "summary_en": "White marble attic podium, fenestrated drum, embossed coffered hemispherical golden dome, and summit lantern.",
-        "summary_vi": "Đài đế đá trắng nâng tầng cổ vòm trổ mười sáu cửa sổ cùng mái vòm bán cầu mạ vàng chạm hoa văn và lồng đèn đỉnh."
+        "id": "part_grand_temple",
+        "name_en": "Summit Peristyle Temple, Pediment Relief & 10 m Golden Dome",
+        "name_vi": "Đại điện Peristyle 18 × 28 m, Phù điêu trán tường & Vòm Vàng Ø 10 m",
+        "summary_en": "18 × 28 m summit peripteral temple with 32 nine-meter fluted columns, gilded triangular pediment relief, three anonymous golden statues and a 10 m coffered golden dome reaching z ≈ 64 m.",
+        "summary_vi": "Đại điện đỉnh núi 18 × 28 m với 32 cột rãnh cao 9 m, phù điêu trán tường tam giác mạ vàng, 3 tượng thần vàng vô danh và vòm đồng mạ vàng Ø 10 m vươn tới z ≈ 64 m."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\clockwork\\singularity-samos-olympus.glb",
     "intro_video_path": "E:\\Akunarch\\projects\\cinema-olympus-pantheon-chronicle\\cinema\\cinema-olympus-pantheon-chronicle.mp4",
     "pack_version": "2.1.0",
     "preview_render_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\clockwork\\singularity-samos-olympus_preview_1080p.png",
-    "mechanism_glb_path": null
+    "mechanism_glb_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\clockwork\\singularity-samos-olympus_mechanism.glb"
   },
   "chunks": {
     "pack_zip_path": null,
