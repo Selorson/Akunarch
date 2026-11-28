@@ -116,7 +116,7 @@
   - Môi trường `.venv`: Python 3.13, torch cu130.
   - Model nằm ở `D:\AI-Models`, ComfyUI đọc qua `extra_model_paths.yaml`.
   - Model mới cần thư mục mới (ví dụ `geometry_estimation`) thì thêm khoá vào yaml.
-  - Lệnh chạy: `.venv\Scripts\python.exe main.py` (cổng 8188, hàng đợi GPU của app gọi `/free` tại đây).
+  - Lệnh chạy: `.venv\Scripts\python.exe main.py` (cổng 8187, hàng đợi GPU của app gọi `/free` tại đây).
 - **Tìm file model của workflow:** xem template chính thức `Comfy-Org/workflow_templates/templates/<tên>.json` (trường `models[].url`). Chỉ tải đúng các file đó.
 - **Tải file lớn:** chạy `bin\scripts\download_comfy_models.ps1` bằng `Start-Process` (tiến trình tách rời).
   - Dùng `curl -C -` để tải nối tiếp được; log ghi ở `D:\AI-Models\_download.log`.
@@ -135,7 +135,7 @@
 
 ## 11. ComfyUI, FLUX, TRELLIS.2 qua hàng đợi (2026-11-14, Claude)
 - **Mode `comfy_workflow`** (worker `comfyui`) gọi `bin/scripts/comfy_run_workflow.py`:
-  - tự bật ComfyUI ở cổng 8188 rồi tự tắt, xả VRAM sau mỗi job;
+  - tự bật ComfyUI ở cổng 8187 rồi tự tắt, xả VRAM sau mỗi job;
   - đổi tham số bằng `set: ['<node>.<input>=<JSON>']`;
   - file ra mặc định ở `projects/<slug>/comfy/`.
   Không chạy model ngoài hàng đợi (Luật #5). Bật máy chủ chỉ để xuất workflow (chưa chạy model) thì được.
@@ -149,7 +149,7 @@
 - **Ảnh xem trước chỉ có một góc 3/4**, nên chi tiết đặt sai ở mặt sau không lộ ra. Soát bằng nút "Xoay" của sân khấu (chụp 4 góc) trước khi chốt, rồi mới chạy KTX2. *(2026-11-14, Claude)*
 
 ## 12. ComfyUI riêng của anh (2026-11-14, Claude)
-- **Hai bản, chung kho model:** bản Akunarch `E:\Akunarch\repos\ComfyUI` (cổng 8188, **không cài custom node**) và bản riêng `D:\ComfyUI-Rieng` (cổng 8189, có ComfyUI-Manager). Hướng dẫn cho anh: [`HUONG_DAN_COMFYUI.md`](HUONG_DAN_COMFYUI.md). `D:\Git-repo\ComfyUI` là junction trỏ vào bản Akunarch.
+- **Hai bản, chung kho model:** bản Akunarch `E:\Akunarch\repos\ComfyUI` (cổng 8187, **không cài custom node**) và bản riêng `D:\ComfyUI-Rieng` (cổng 8189, có ComfyUI-Manager). Hướng dẫn cho anh: [`HUONG_DAN_COMFYUI.md`](HUONG_DAN_COMFYUI.md). `D:\Git-repo\ComfyUI` là junction trỏ vào bản Akunarch.
 - **Cổng 8189 sống = anh đang dùng card:** hàng đợi Akunarch giữ mọi job ở `queued` kèm ghi chú "Chờ: ComfyUI riêng…". Job đứng mãi thì kiểm 8189 trước khi nghi lỗi. Test của hàng đợi phải trỏ `personal_comfyui_url` vào cổng đóng, không thì máy anh đang mở bản riêng làm test treo.
 - **Dựng lại bản riêng nhanh:** `git clone E:\Akunarch\repos\ComfyUI D:\ComfyUI-Rieng` (clone cục bộ), `uv venv --python 3.13`, `uv pip install torch… --index-url …/cu130` (cache uv có sẵn, vài phút), `-r requirements.txt -r manager_requirements.txt`, chép `extra_model_paths.yaml`. Venv do uv tạo **không có pip**; Manager tự dùng uv.
 - **Danh sách template chạy được ngay:** đọc `comfyui_workflow_templates_json/templates/index.json` + trường `models` trong từng workflow, đối chiếu `D:\AI-Models\<directory>\<name>`. Nhanh và chắc hơn soi giao diện.

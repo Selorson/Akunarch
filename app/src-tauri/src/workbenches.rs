@@ -1,7 +1,7 @@
 use crate::db::akunarch_projects_root;
 use crate::projects::{
-    ensure_project_folder_tree, get_project_by_slug, list_projects, sanitize_project_slug,
-    update_project_manifest_in_root, ProjectRecord,
+    ensure_project_folder_tree, get_project_by_slug, list_projects, mutate_project_manifest_in_root,
+    sanitize_project_slug, update_project_manifest_in_root, ProjectRecord,
 };
 use chrono::Utc;
 use image::{ImageBuffer, Luma};
@@ -584,13 +584,38 @@ pub fn pack_chunk_zip(conn: &Connection, slug: &str) -> Result<ChunkPackResult, 
     pack_chunk_zip_in_root(conn, &akunarch_projects_root(), slug)
 }
 
+/// Xóa file tạm khi hàm thoát bằng lỗi (đặt `.0 = None` sau khi đã đổi tên thành công).
+struct TmpFileGuard(Option<PathBuf>);
+
+impl Drop for TmpFileGuard {
+    fn drop(&mut self) {
+        if let Some(p) = self.0.take() {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+/// Chép file từ đĩa vào zip bằng stream (không nạp cả file vào RAM). Mở nguồn trước khi tạo entry để file thiếu không để lại entry rỗng.
+fn zip_add_file<W: Write + std::io::Seek>(
+    zip: &mut zip::ZipWriter<W>,
+    rel: &str,
+    src: &Path,
+    opts: SimpleFileOptions,
+) -> Result<(), String> {
+    let file = std::fs::File::open(src).map_err(|e| format!("Không đọc được {}: {e}", src.display()))?;
+    zip.start_file(rel, opts).map_err(|e| e.to_string())?;
+    std::io::copy(&mut std::io::BufReader::new(file), zip)
+        .map_err(|e| format!("Không chép được {} vào zip: {e}", src.display()))?;
+    Ok(())
+}
+
 pub fn pack_chunk_zip_in_root(
     conn: &Connection,
     projects_root: &Path,
     slug: &str,
 ) -> Result<ChunkPackResult, String> {
     let stitch_rep = stitch_chunk_with_neighbors_in_root(conn, projects_root, slug)?;
-    let mut proj = stitch_rep.project;
+    let proj = stitch_rep.project;
     let folder = PathBuf::from(&proj.folder_path);
     let chunks_dir = folder.join("chunks");
     std::fs::create_dir_all(&chunks_dir)
@@ -601,19 +626,21 @@ pub fn pack_chunk_zip_in_root(
         proj.manifest.planet, proj.manifest.chunk_x, proj.manifest.chunk_z
     );
     let out_zip = chunks_dir.join(&zip_name);
-    let file = std::fs::File::create(&out_zip)
-        .map_err(|e| format!("Không tạo được {}: {e}", out_zip.display()))?;
+    // Ghi vào .tmp rồi đổi tên khi xong: lỗi giữa chừng không được phá zip tốt cũ mà manifest đang trỏ tới.
+    let tmp_zip = chunks_dir.join(format!("{zip_name}.tmp"));
+    let mut tmp_guard = TmpFileGuard(Some(tmp_zip.clone()));
+    let file = std::fs::File::create(&tmp_zip)
+        .map_err(|e| format!("Không tạo được {}: {e}", tmp_zip.display()))?;
     let mut zip = zip::ZipWriter::new(file);
     let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let mut written_archive_paths: std::collections::HashSet<String> =
+        std::collections::HashSet::new();
 
     // 1. Heightmap 16-bit PNG
     let hm_png = Path::new(&stitch_rep.heightmap_png_path);
     if hm_png.is_file() {
-        if let Ok(bytes) = std::fs::read(hm_png) {
-            zip.start_file("heightmap_16bit.png", opts)
-                .map_err(|e| e.to_string())?;
-            zip.write_all(&bytes).map_err(|e| e.to_string())?;
-        }
+        zip_add_file(&mut zip, "heightmap_16bit.png", hm_png, opts)?;
+        written_archive_paths.insert("heightmap_16bit.png".to_string());
     }
 
     // 2. Optional 3D Gaussian Splat (.ply / .spz)
@@ -621,16 +648,14 @@ pub fn pack_chunk_zip_in_root(
     if let Some(sp) = proj.manifest.chunks.splat_path.as_deref() {
         let p = Path::new(sp.trim());
         if p.is_file() {
-            if let Ok(bytes) = std::fs::read(p) {
-                let fname = p
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("scene_splat.ply");
-                let rel = format!("splat/{fname}");
-                zip.start_file(&rel, opts).map_err(|e| e.to_string())?;
-                zip.write_all(&bytes).map_err(|e| e.to_string())?;
-                splat_archive_rel = Some(rel);
-            }
+            let fname = p
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("scene_splat.ply");
+            let rel = format!("splat/{fname}");
+            zip_add_file(&mut zip, &rel, p, opts)?;
+            written_archive_paths.insert(rel.clone());
+            splat_archive_rel = Some(rel);
         }
     }
 
@@ -640,11 +665,13 @@ pub fn pack_chunk_zip_in_root(
         let p = Path::new(az.audio_path.trim());
         let mut archive_audio = None;
         if p.is_file() {
-            if let Ok(bytes) = std::fs::read(p) {
-                let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("wav");
-                let rel = format!("audio/zone_{idx:02}_{}.{ext}", sanitize_project_slug(&az.id).unwrap_or_else(|_| format!("z{idx}")));
-                let _ = zip.start_file(&rel, opts);
-                let _ = zip.write_all(&bytes);
+            let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("wav");
+            let rel = format!(
+                "audio/zone_{idx:02}_{}.{ext}",
+                sanitize_project_slug(&az.id).unwrap_or_else(|_| format!("z{idx}"))
+            );
+            if zip_add_file(&mut zip, &rel, p, opts).is_ok() {
+                written_archive_paths.insert(rel.clone());
                 archive_audio = Some(rel);
             }
         }
@@ -659,66 +686,139 @@ pub fn pack_chunk_zip_in_root(
         }));
     }
 
-    // 3b. Sanitize placements & VN triggers for portable Selorson archive (BUG-11: zero host absolute paths, resolved via blender_source_glb)
-    let portable_placements: Vec<serde_json::Value> = proj
-        .manifest
-        .chunks
-        .placements
-        .iter()
-        .map(|pl| {
-            let src_glb = crate::gpu_queue::blender_source_glb(&pl.glb_path);
-            let fname = Path::new(src_glb.trim())
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("model.glb");
-            let model_slug = if !pl.slug_ref.trim().is_empty() {
-                pl.slug_ref.trim().to_string()
-            } else {
-                Path::new(fname)
+    // 3b. Sanitize placements & VN triggers for portable Selorson archive (BUG-11 + REM-79: bundle models/*.glb via blender_source_glb & vn_episode_<slug>.zip)
+    let mut bundled_models: HashMap<String, String> = HashMap::new();
+    let mut portable_placements = Vec::with_capacity(proj.manifest.chunks.placements.len());
+    for pl in &proj.manifest.chunks.placements {
+        let src_glb = crate::gpu_queue::blender_source_glb(&pl.glb_path);
+        let src_trimmed = src_glb.trim().to_string();
+        let src_path = Path::new(&src_trimmed);
+        let base_fname = src_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("model.glb");
+        let model_rel = if let Some(existing_rel) = bundled_models.get(&src_trimmed) {
+            existing_rel.clone()
+        } else {
+            let mut rel = format!("models/{base_fname}");
+            if written_archive_paths.contains(&rel) {
+                let stem = src_path
                     .file_stem()
                     .and_then(|s| s.to_str())
-                    .unwrap_or("model")
-                    .to_string()
-            };
-            json!({
-                "id": pl.id,
-                "slug": model_slug,
-                "title": pl.label,
-                "model_path": format!("models/{fname}"),
-                "x": pl.x,
-                "y": pl.y,
-                "z": pl.z,
-                "rot_y_deg": pl.rot_y_deg,
-                "scale": pl.scale,
-            })
-        })
-        .collect();
+                    .unwrap_or("model");
+                let ext = src_path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("glb");
+                let mut counter = 2usize;
+                while written_archive_paths.contains(&format!("models/{stem}_{counter}.{ext}")) {
+                    counter += 1;
+                }
+                rel = format!("models/{stem}_{counter}.{ext}");
+            }
+            // Nguồn thiếu thì báo lỗi, không để tên `models/..` bị mục khác chiếm rồi trỏ nhầm model.
+            if src_trimmed.is_empty() || !src_path.is_file() {
+                return Err(format!(
+                    "Vật thể '{}' thiếu model .glb nguồn: {}",
+                    pl.id,
+                    if src_trimmed.is_empty() { "(trống)" } else { src_trimmed.as_str() }
+                ));
+            }
+            zip_add_file(&mut zip, &rel, src_path, opts)?;
+            written_archive_paths.insert(rel.clone());
+            bundled_models.insert(src_trimmed.clone(), rel.clone());
+            rel
+        };
+        let model_slug = if !pl.slug_ref.trim().is_empty() {
+            pl.slug_ref.trim().to_string()
+        } else {
+            Path::new(base_fname)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("model")
+                .to_string()
+        };
+        portable_placements.push(json!({
+            "id": pl.id,
+            "slug": model_slug,
+            "title": pl.label,
+            "model_path": model_rel,
+            "x": pl.x,
+            "y": pl.y,
+            "z": pl.z,
+            "rot_y_deg": pl.rot_y_deg,
+            "scale": pl.scale,
+        }));
+    }
 
-    let portable_vn_triggers: Vec<serde_json::Value> = proj
-        .manifest
-        .chunks
-        .vn_triggers
-        .iter()
-        .map(|vt| {
-            let mut cloned = vt.clone();
-            if let Some(obj) = cloned.as_object_mut() {
-                obj.remove("local_episode_path");
-                if let Some(ep_slug) = obj
-                    .get("episode_slug")
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string)
-                {
-                    obj.insert(
-                        "episode_archive_name".to_string(),
-                        json!(format!("vn_episode_{ep_slug}.zip")),
-                    );
+    let mut portable_vn_triggers = Vec::with_capacity(proj.manifest.chunks.vn_triggers.len());
+    for vt in &proj.manifest.chunks.vn_triggers {
+        let local_ep_path = vt
+            .get("local_episode_path")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from);
+        let mut cloned = vt.clone();
+        if let Some(obj) = cloned.as_object_mut() {
+            obj.remove("local_episode_path");
+            if let Some(raw_ep_slug) = obj
+                .get("episode_slug")
+                .and_then(serde_json::Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+            {
+                // Làm sạch trước khi ghép vào tên entry zip và đường dẫn (chặn `../`).
+                let ep_slug = sanitize_project_slug(&raw_ep_slug)
+                    .map_err(|e| format!("episode_slug '{raw_ep_slug}' của vn_trigger không hợp lệ: {e}"))?;
+                obj.insert("episode_slug".to_string(), json!(ep_slug));
+                let ep_archive = format!("vn_episode_{ep_slug}.zip");
+                obj.insert("episode_archive_name".to_string(), json!(ep_archive));
+                if !written_archive_paths.contains(&ep_archive) {
+                    let mut candidates: Vec<PathBuf> = Vec::new();
+                    if let Some(lp) = local_ep_path.as_ref() {
+                        if lp
+                            .extension()
+                            .and_then(|e| e.to_str())
+                            .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+                        {
+                            candidates.push(lp.clone());
+                        }
+                        if let Some(parent) = lp.parent() {
+                            candidates.push(parent.join(&ep_archive));
+                        }
+                    }
+                    candidates.push(projects_root.join(&ep_slug).join("stage_vn").join(&ep_archive));
+                    if let Ok(Some(ep_proj)) = get_project_by_slug(conn, &ep_slug) {
+                        if let Some(zp) = ep_proj.manifest.stage_vn.episode_zip_path.as_deref() {
+                            let zpb = PathBuf::from(zp.trim());
+                            if !zp.trim().is_empty() {
+                                candidates.push(zpb);
+                            }
+                        }
+                        candidates.push(
+                            Path::new(&ep_proj.folder_path)
+                                .join("stage_vn")
+                                .join(&ep_archive),
+                        );
+                    }
+                    if let Some(own_zp) = proj.manifest.stage_vn.episode_zip_path.as_deref() {
+                        let p = PathBuf::from(own_zp.trim());
+                        if p.file_name().and_then(|n| n.to_str()) == Some(ep_archive.as_str()) {
+                            candidates.push(p);
+                        }
+                    }
+                    if let Some(zip_src) = candidates.into_iter().find(|p| p.is_file()) {
+                        zip_add_file(&mut zip, &ep_archive, &zip_src, opts)?;
+                        written_archive_paths.insert(ep_archive);
+                    }
                 }
             }
-            cloned
-        })
-        .collect();
+        }
+        portable_vn_triggers.push(cloned);
+    }
 
     // 4. Chunk manifest inside archive
     let chunk_manifest = json!({
@@ -751,20 +851,21 @@ pub fn pack_chunk_zip_in_root(
     zip.start_file("chunk_manifest.json", opts)
         .map_err(|e| e.to_string())?;
     zip.write_all(&manifest_bytes).map_err(|e| e.to_string())?;
-    let _ = std::fs::write(chunks_dir.join("chunk_manifest.json"), &manifest_bytes);
 
     zip.finish()
         .map_err(|e| format!("Lỗi đóng gói {zip_name}: {e}"))?;
+    std::fs::rename(&tmp_zip, &out_zip)
+        .map_err(|e| format!("Không thay được {}: {e}", out_zip.display()))?;
+    tmp_guard.0 = None;
+    let _ = std::fs::write(chunks_dir.join("chunk_manifest.json"), &manifest_bytes);
 
     let size_bytes = std::fs::metadata(&out_zip).map(|m| m.len()).unwrap_or(0);
     let zip_str = out_zip.to_string_lossy().to_string();
-    proj.manifest.chunks.pack_zip_path = Some(zip_str.clone());
-    let updated = update_project_manifest_in_root(
-        conn,
-        projects_root,
-        Some(&proj.slug.clone()),
-        &mut proj.manifest,
-    )?;
+    let zip_for_manifest = zip_str.clone();
+    let updated = mutate_project_manifest_in_root(conn, projects_root, &proj.slug, |m| {
+        m.chunks.pack_zip_path = Some(zip_for_manifest);
+        Ok(())
+    })?;
 
     Ok(ChunkPackResult {
         zip_path: zip_str,
@@ -1386,7 +1487,7 @@ pub fn pack_vn_episode_zip_in_root(
         ));
     }
 
-    let mut proj = get_project_by_slug(conn, &clean_slug)?
+    let _proj = get_project_by_slug(conn, &clean_slug)?
         .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
     let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
     let stage_dir = folder.join("stage_vn");
@@ -1455,17 +1556,16 @@ pub fn pack_vn_episode_zip_in_root(
 
     let size_bytes = std::fs::metadata(&zip_path).map(|m| m.len()).unwrap_or(0);
     let zip_str = zip_path.to_string_lossy().to_string();
-    proj.manifest.stage_vn.episode_zip_path = Some(zip_str.clone());
-    proj.manifest.stage_vn.episode_json_path =
-        Some(stage_dir.join("episode.json").to_string_lossy().to_string());
-    proj.manifest.stage_vn.episode_title = Some(episode.title_vi.clone());
+    let zip_for_manifest = zip_str.clone();
+    let ep_json_for_manifest = stage_dir.join("episode.json").to_string_lossy().to_string();
+    let ep_title = episode.title_vi.clone();
 
-    let updated = update_project_manifest_in_root(
-        conn,
-        projects_root,
-        Some(&clean_slug),
-        &mut proj.manifest,
-    )?;
+    let updated = mutate_project_manifest_in_root(conn, projects_root, &clean_slug, |m| {
+        m.stage_vn.episode_zip_path = Some(zip_for_manifest);
+        m.stage_vn.episode_json_path = Some(ep_json_for_manifest);
+        m.stage_vn.episode_title = Some(ep_title);
+        Ok(())
+    })?;
 
     Ok(VnPackResult {
         zip_path: zip_str,
@@ -1741,6 +1841,276 @@ mod tests {
         assert!(err.contains("project.akun.json") || err.contains("JSON"));
         assert_eq!(std::fs::read(&neighbor_manifest).unwrap(), b"{corrupt");
 
+        let _ = std::fs::remove_dir_all(&tmp_root);
+    }
+
+    #[test]
+    fn rem79_pack_chunk_zip_bundles_models_glb_and_vn_episode_zip() {
+        use std::io::Read;
+
+        let conn = Connection::open_in_memory().unwrap();
+        init_schema(&conn).unwrap();
+        let tmp_root = std::env::temp_dir().join(format!(
+            "akunarch_rem79_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(79)
+        ));
+
+        create_project_in_root(
+            &conn,
+            &tmp_root,
+            CreateProjectInput {
+                slug: "chunk-rem79-0-0".into(),
+                title: "Ô REM-79".into(),
+                title_en: "REM-79 Chunk".into(),
+                kind: "open_world".into(),
+                planet: "akunalia".into(),
+                region_slug: "zyberon".into(),
+                era: "".into(),
+                era_year: None,
+                lat: None,
+                lng: None,
+                biome: "zyberon".into(),
+                chunk_x: 0,
+                chunk_z: 0,
+                cowriter_entity_id: None,
+                cowriter_key: "".into(),
+                unlock_chapter: Some(1),
+                description_vi: "".into(),
+                description_en: "".into(),
+                local_image_path: None,
+                concept_paths: vec![],
+                bgm_audio_path: None,
+                glb_path: None,
+            },
+        )
+        .unwrap();
+        let _ = generate_chunk_terrain_in_root(&conn, &tmp_root, "chunk-rem79-0-0", None, Some(1.0))
+            .unwrap();
+
+        let cw_dir = tmp_root.join("chunk-rem79-0-0").join("clockwork");
+        let master_dir = cw_dir.join("_master");
+        std::fs::create_dir_all(&master_dir).unwrap();
+        let ktx_glb = cw_dir.join("sanctum.glb");
+        let master_glb = master_dir.join("sanctum.glb");
+        // Mark runtime .glb as KTX2 so blender_source_glb resolves to _master/sanctum.glb
+        let ktx_doc = serde_json::to_vec(&json!({
+            "asset": { "version": "2.0" },
+            "extensionsUsed": ["KHR_texture_basisu"]
+        }))
+        .unwrap();
+        let mut padded_json = ktx_doc;
+        while padded_json.len() % 4 != 0 {
+            padded_json.push(b' ');
+        }
+        let total_len = (20 + padded_json.len()) as u32;
+        let mut glb_bytes = Vec::new();
+        glb_bytes.extend_from_slice(&0x4654_6C67u32.to_le_bytes());
+        glb_bytes.extend_from_slice(&2u32.to_le_bytes());
+        glb_bytes.extend_from_slice(&total_len.to_le_bytes());
+        glb_bytes.extend_from_slice(&(padded_json.len() as u32).to_le_bytes());
+        glb_bytes.extend_from_slice(&0x4E4F_534Au32.to_le_bytes());
+        glb_bytes.extend_from_slice(&padded_json);
+        std::fs::write(&ktx_glb, &glb_bytes).unwrap();
+        std::fs::write(&master_glb, b"MASTER_GLB_PAYLOAD").unwrap();
+
+        let vn_stage_dir = tmp_root.join("vn-rem79").join("stage_vn");
+        std::fs::create_dir_all(&vn_stage_dir).unwrap();
+        let vn_zip = vn_stage_dir.join("vn_episode_vn-rem79.zip");
+        std::fs::write(&vn_zip, b"PK\x03\x04VN_EP_ZIP_PAYLOAD").unwrap();
+
+        crate::projects::mutate_project_manifest_in_root(&conn, &tmp_root, "chunk-rem79-0-0", |m| {
+            m.chunks.placements.push(crate::projects::ChunkPlacementItem {
+                id: "pl_sanctum".into(),
+                label: "Thánh Điện".into(),
+                slug_ref: "sanctum".into(),
+                glb_path: ktx_glb.to_string_lossy().to_string(),
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                rot_y_deg: 0.0,
+                scale: 1.0,
+            });
+            m.chunks.vn_triggers.push(json!({
+                "id": "vt_rem79",
+                "label": "Cổng VN",
+                "episode_slug": "vn-rem79",
+                "local_episode_path": vn_zip.to_string_lossy().to_string(),
+                "x": 2.0,
+                "z": 3.0,
+                "radius": 6.0
+            }));
+            Ok(())
+        })
+        .unwrap();
+
+        let packed = pack_chunk_zip_in_root(&conn, &tmp_root, "chunk-rem79-0-0").unwrap();
+        let zip_file = std::fs::File::open(&packed.zip_path).unwrap();
+        let mut archive = zip::ZipArchive::new(zip_file).unwrap();
+
+        let mut model_bytes = Vec::new();
+        archive
+            .by_name("models/sanctum.glb")
+            .expect("models/sanctum.glb must be bundled in chunk zip")
+            .read_to_end(&mut model_bytes)
+            .unwrap();
+        assert_eq!(model_bytes, b"MASTER_GLB_PAYLOAD");
+
+        let mut vn_bytes = Vec::new();
+        archive
+            .by_name("vn_episode_vn-rem79.zip")
+            .expect("vn_episode_vn-rem79.zip must be bundled in chunk zip")
+            .read_to_end(&mut vn_bytes)
+            .unwrap();
+        assert_eq!(vn_bytes, b"PK\x03\x04VN_EP_ZIP_PAYLOAD");
+
+        let _ = std::fs::remove_dir_all(&tmp_root);
+    }
+
+    fn rem79_chunk_fixture(tag: &str) -> (Connection, PathBuf, &'static str) {
+        let conn = Connection::open_in_memory().unwrap();
+        init_schema(&conn).unwrap();
+        let tmp_root = std::env::temp_dir().join(format!(
+            "akunarch_rem79_{tag}_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(79)
+        ));
+        let slug = "chunk-rem79x-0-0";
+        create_project_in_root(
+            &conn,
+            &tmp_root,
+            CreateProjectInput {
+                slug: slug.into(),
+                title: "Ô REM-79".into(),
+                title_en: "REM-79 Chunk".into(),
+                kind: "open_world".into(),
+                planet: "akunalia".into(),
+                region_slug: "zyberon".into(),
+                era: "".into(),
+                era_year: None,
+                lat: None,
+                lng: None,
+                biome: "zyberon".into(),
+                chunk_x: 0,
+                chunk_z: 0,
+                cowriter_entity_id: None,
+                cowriter_key: "".into(),
+                unlock_chapter: Some(1),
+                description_vi: "".into(),
+                description_en: "".into(),
+                local_image_path: None,
+                concept_paths: vec![],
+                bgm_audio_path: None,
+                glb_path: None,
+            },
+        )
+        .unwrap();
+        let _ = generate_chunk_terrain_in_root(&conn, &tmp_root, slug, None, Some(1.0)).unwrap();
+        (conn, tmp_root, slug)
+    }
+
+    fn rem79_placement(id: &str, glb: &Path) -> crate::projects::ChunkPlacementItem {
+        crate::projects::ChunkPlacementItem {
+            id: id.into(),
+            label: id.into(),
+            slug_ref: id.into(),
+            glb_path: glb.to_string_lossy().to_string(),
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            rot_y_deg: 0.0,
+            scale: 1.0,
+        }
+    }
+
+    #[test]
+    fn rem79_zip_add_file_streams_from_disk() {
+        use std::io::Read;
+        let dir = std::env::temp_dir().join(format!("akunarch_rem79_stream_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("big.bin");
+        let payload: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(&src, &payload).unwrap();
+
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        zip_add_file(&mut zip, "models/big.bin", &src, opts).unwrap();
+        let err = zip_add_file(&mut zip, "models/none.bin", &dir.join("none.bin"), opts).unwrap_err();
+        assert!(err.contains("none.bin"), "{err}");
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip.finish().unwrap().into_inner())).unwrap();
+        assert_eq!(archive.len(), 1, "file thiếu không được để lại entry rỗng");
+        let mut back = Vec::new();
+        archive.by_name("models/big.bin").unwrap().read_to_end(&mut back).unwrap();
+        assert_eq!(back, payload);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rem79_pack_chunk_zip_sanitizes_episode_slug_in_entry_name_and_paths() {
+        use std::io::Read;
+        let (conn, tmp_root, slug) = rem79_chunk_fixture("slug");
+        // thư mục "ngoài" mà slug độc hại sẽ trỏ tới nếu không làm sạch
+        let outside = tmp_root.join("outside");
+        std::fs::create_dir_all(outside.join("stage_vn")).unwrap();
+        std::fs::write(outside.join("stage_vn").join("vn_episode_outside.zip"), b"SAFE").unwrap();
+        std::fs::write(tmp_root.join("secret.txt"), b"NOPE").unwrap();
+        crate::projects::mutate_project_manifest_in_root(&conn, &tmp_root, slug, |m| {
+            m.chunks.vn_triggers.push(json!({
+                "id": "vt_evil", "label": "x", "episode_slug": "../outside",
+                "x": 0.0, "z": 0.0, "radius": 1.0
+            }));
+            Ok(())
+        })
+        .unwrap();
+
+        let packed = pack_chunk_zip_in_root(&conn, &tmp_root, slug).unwrap();
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&packed.zip_path).unwrap()).unwrap();
+        for i in 0..archive.len() {
+            let name = archive.by_index(i).unwrap().name().to_string();
+            assert!(!name.contains(".."), "entry name chứa '..': {name}");
+        }
+        let mut m = String::new();
+        archive.by_name("chunk_manifest.json").unwrap().read_to_string(&mut m).unwrap();
+        let cm: serde_json::Value = serde_json::from_str(&m).unwrap();
+        assert_eq!(cm["vn_triggers"][0]["episode_archive_name"], "vn_episode_outside.zip");
+        assert_eq!(cm["vn_triggers"][0]["episode_slug"], "outside");
+        let mut safe = Vec::new();
+        archive.by_name("vn_episode_outside.zip").unwrap().read_to_end(&mut safe).unwrap();
+        assert_eq!(safe, b"SAFE");
+        let _ = std::fs::remove_dir_all(&tmp_root);
+    }
+
+    #[test]
+    fn rem79_pack_chunk_zip_errors_when_model_source_is_missing() {
+        let (conn, tmp_root, slug) = rem79_chunk_fixture("model");
+        let ghost = tmp_root.join(slug).join("clockwork").join("ghost.glb");
+        crate::projects::mutate_project_manifest_in_root(&conn, &tmp_root, slug, |m| {
+            m.chunks.placements.push(rem79_placement("pl_ghost", &ghost));
+            Ok(())
+        })
+        .unwrap();
+        let err = pack_chunk_zip_in_root(&conn, &tmp_root, slug).expect_err("model thiếu nguồn phải báo lỗi");
+        assert!(err.contains("pl_ghost") && err.contains("ghost.glb"), "{err}");
+        let _ = std::fs::remove_dir_all(&tmp_root);
+    }
+
+    #[test]
+    fn rem79_failed_repack_keeps_previous_good_zip() {
+        let (conn, tmp_root, slug) = rem79_chunk_fixture("atomic");
+        let good = pack_chunk_zip_in_root(&conn, &tmp_root, slug).unwrap();
+        let before = std::fs::read(&good.zip_path).unwrap();
+        let ghost = tmp_root.join(slug).join("clockwork").join("moved.glb");
+        crate::projects::mutate_project_manifest_in_root(&conn, &tmp_root, slug, |m| {
+            m.chunks.placements.push(rem79_placement("pl_moved", &ghost));
+            Ok(())
+        })
+        .unwrap();
+        pack_chunk_zip_in_root(&conn, &tmp_root, slug).expect_err("model thiếu nguồn phải báo lỗi");
+        assert!(std::fs::read(&good.zip_path).unwrap() == before, "zip tốt cũ không được bị phá");
+        let leftovers: Vec<_> = std::fs::read_dir(tmp_root.join(slug).join("chunks"))
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "file .tmp mồ côi: {leftovers:?}");
         let _ = std::fs::remove_dir_all(&tmp_root);
     }
 }

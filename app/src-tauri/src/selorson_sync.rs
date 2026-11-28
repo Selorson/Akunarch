@@ -52,6 +52,8 @@ pub struct StudioLocationSyncPayload {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub local_intro_video_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub local_bgm_audio_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub local_clockwork_pack_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clockwork_pack_version: Option<String>,
@@ -412,6 +414,12 @@ pub fn build_sync_payload_for_project(
                 local_image_path: local_img,
                 local_preview_paths: manifest.concept_paths.clone(),
                 local_intro_video_path: manifest.clockwork.intro_video_path.clone(),
+                local_bgm_audio_path: manifest
+                    .bgm_audio_path
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string),
                 local_clockwork_pack_path: clockwork_pack_path,
                 clockwork_pack_version: Some(manifest.clockwork.pack_version.clone()),
                 local_desktop_pack_path: pack_path,
@@ -1391,8 +1399,11 @@ pub async fn push_project_to_selorson(
             ],
         );
 
-        if status.is_success() && resp_json.get("success").and_then(Value::as_bool).unwrap_or(false)
-        {
+        // Kết quả một phần (có data.errors) giữ nguyên trạng thái cũ của dự án, không coi là đã đồng bộ xong.
+        if matches!(
+            judge_sync_response(status.is_success(), &status.to_string(), &resp_json),
+            SyncVerdict::Complete { .. }
+        ) {
             let new_status = if draft_flag { "synced_draft" } else { "synced" };
             let _ = conn.execute(
                 "UPDATE projects SET status = ?2, last_synced_at = ?3, updated_at = ?3 WHERE id = ?1",
@@ -1401,15 +1412,65 @@ pub async fn push_project_to_selorson(
         }
     }
 
-    if !status.is_success() || !resp_json.get("success").and_then(Value::as_bool).unwrap_or(false) {
-        let msg = resp_json
-            .get("message")
-            .and_then(Value::as_str)
-            .unwrap_or("Đồng bộ thất bại");
-        return Err(format!("Selorson trả lỗi (HTTP {status}): {msg}"));
+    if let SyncVerdict::Failed(msg) = judge_sync_response(status.is_success(), &status.to_string(), &resp_json) {
+        return Err(msg);
     }
 
     Ok(resp_json)
+}
+
+/// Kết luận về phản hồi `/admin/sync/world-studio`: thất bại, một phần (có `data.errors`), hoặc hoàn tất.
+#[derive(Debug, PartialEq)]
+pub enum SyncVerdict {
+    Failed(String),
+    Partial { errors: Vec<String>, warnings: Vec<String> },
+    Complete { warnings: Vec<String> },
+}
+
+/// `data.errors`/`data.warnings` của Selorson là object `{kind,item,asset,message}` (chuỗi trần vẫn được chấp nhận).
+fn string_items(resp: &Value, key: &str) -> Vec<String> {
+    let part = |o: &Value, k: &str| o.get(k).and_then(Value::as_str).map(str::trim).unwrap_or("").to_string();
+    resp.pointer(&format!("/data/{key}"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|v| match v {
+            Value::Null => None,
+            Value::String(s) => Some(s.clone()),
+            Value::Object(_) => {
+                let head = ["kind", "item", "asset"]
+                    .iter()
+                    .map(|k| part(v, k))
+                    .filter(|p| !p.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let msg = part(v, "message");
+                Some(match (head.is_empty(), msg.is_empty()) {
+                    (true, true) => v.to_string(),
+                    (true, false) => msg,
+                    (false, true) => head,
+                    (false, false) => format!("{head}: {msg}"),
+                })
+            }
+            other => Some(other.to_string()),
+        })
+        .collect()
+}
+
+pub fn judge_sync_response(http_ok: bool, http_status: &str, resp: &Value) -> SyncVerdict {
+    let success = resp.get("success").and_then(Value::as_bool).unwrap_or(false);
+    let errors = string_items(resp, "errors");
+    let warnings = string_items(resp, "warnings");
+    if !http_ok || !success {
+        let msg = resp.get("message").and_then(Value::as_str).unwrap_or("Đồng bộ thất bại");
+        let detail = if errors.is_empty() { String::new() } else { format!(" ({})", errors.join("; ")) };
+        return SyncVerdict::Failed(format!("Selorson trả lỗi (HTTP {http_status}): {msg}{detail}"));
+    }
+    if errors.is_empty() {
+        SyncVerdict::Complete { warnings }
+    } else {
+        SyncVerdict::Partial { errors, warnings }
+    }
 }
 
 pub fn list_sync_logs(conn: &Connection, limit: usize) -> Result<Vec<SyncLogRow>, String> {
@@ -1449,6 +1510,47 @@ mod tests {
     use crate::projects::{create_project_in_root, CreateProjectInput};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
+
+    #[test]
+    fn selorson_sync_verdict_distinguishes_failed_partial_and_complete() {
+        let ok = |v: Value| judge_sync_response(true, "200 OK", &v);
+        assert_eq!(ok(json!({ "success": true, "data": { "created_locations": 1 } })), SyncVerdict::Complete { warnings: vec![] });
+        // cảnh báo: vẫn hoàn tất
+        assert_eq!(
+            ok(json!({ "success": true, "data": { "warnings": ["ảnh gallery lỗi"] } })),
+            SyncVerdict::Complete { warnings: vec!["ảnh gallery lỗi".into()] }
+        );
+        // success:true nhưng có errors -> một phần, không được coi là đã đồng bộ xong
+        assert_eq!(
+            ok(json!({ "success": true, "data": { "errors": ["place-a: thiếu glb"], "warnings": ["w"] } })),
+            SyncVerdict::Partial { errors: vec!["place-a: thiếu glb".into()], warnings: vec!["w".into()] }
+        );
+        // backend thật trả errors/warnings là object {kind,item,asset,message}
+        assert_eq!(
+            ok(json!({ "success": true, "data": {
+                "errors": [{ "kind": "location", "item": "eldarin", "asset": "glb", "message": "thiếu file" },
+                           { "kind": "chunk", "item": "", "asset": "", "message": "lỗi lưới" }, { "foo": 1 }],
+                "warnings": [{ "kind": "location", "item": "eldarin", "asset": "preview", "message": "ảnh hỏng" }]
+            } })),
+            SyncVerdict::Partial {
+                errors: vec!["location eldarin glb: thiếu file".into(), "chunk: lỗi lưới".into(), r#"{"foo":1}"#.into()],
+                warnings: vec!["location eldarin preview: ảnh hỏng".into()]
+            }
+        );
+        // errors rỗng / sai kiểu -> không phải một phần
+        assert_eq!(ok(json!({ "success": true, "data": { "errors": [] } })), SyncVerdict::Complete { warnings: vec![] });
+        assert_eq!(ok(json!({ "success": true, "data": { "errors": "x" } })), SyncVerdict::Complete { warnings: vec![] });
+        // success:false kèm errors -> thất bại, thông báo nêu cả lỗi từng mục
+        match ok(json!({ "success": false, "message": "Không tạo được gì", "data": { "errors": ["e1", "e2"] } })) {
+            SyncVerdict::Failed(m) => assert!(m.contains("Không tạo được gì") && m.contains("e1") && m.contains("e2"), "{m}"),
+            other => panic!("{other:?}"),
+        }
+        // HTTP lỗi dù body success:true -> thất bại
+        assert!(matches!(
+            judge_sync_response(false, "500 Internal Server Error", &json!({ "success": true })),
+            SyncVerdict::Failed(_)
+        ));
+    }
 
     #[test]
     fn sync_payload_sends_portable_master_glb_not_ktx2_runtime() {
@@ -2072,5 +2174,26 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn rem78_includes_local_bgm_audio_path_in_location_sync_payload() {
+        let mut manifest: crate::projects::ProjectManifest = serde_json::from_value(json!({
+            "slug": "eryndor-clocktower-concept",
+            "title": "Tháp Eryndor",
+            "kind": "clockwork",
+            "planet": "akunalia"
+        }))
+        .unwrap();
+        let payload_without = build_sync_payload_for_project(&manifest, true);
+        let serialized_without = serde_json::to_value(&payload_without).unwrap();
+        assert!(serialized_without["locations"][0].get("local_bgm_audio_path").is_none());
+
+        manifest.bgm_audio_path = Some(r"E:\Akunarch\projects\eryndor-clocktower-concept\audio\theme.wav".into());
+        let payload_with = build_sync_payload_for_project(&manifest, true);
+        assert_eq!(
+            payload_with.locations[0].local_bgm_audio_path.as_deref(),
+            Some(r"E:\Akunarch\projects\eryndor-clocktower-concept\audio\theme.wav")
+        );
     }
 }

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from comfy_run_workflow import apply_sets, collect_outputs, multipart  # noqa: E402
+from comfy_run_workflow import apply_sets, collect_outputs, multipart, pick_main_output  # noqa: E402
 
 WF = {"122": {"class_type": "LoadImage", "inputs": {"image": "x.png"}},
       "316": {"class_type": "PrimitiveBoolean", "inputs": {"value": False}},
@@ -33,6 +33,14 @@ class ComfyRunnerTest(unittest.TestCase):
             "322": {"3d": [{"filename": "m_00001_.glb", "subfolder": "3d", "type": "output"}], "text": ["ok"]}}}
         got = collect_outputs(hist)
         self.assertEqual([(f["filename"], f["subfolder"]) for f in got], [("a_00001_.png", ""), ("m_00001_.glb", "3d")])
+
+    def test_rem21_pick_main_output_prefers_3d_then_video_over_preview_image(self):
+        png, mp4, glb = Path("a.png"), Path("clip.MP4"), Path("m.glb")
+        self.assertEqual(pick_main_output([png, mp4]), mp4)            # cinema: video thắng ảnh xem trước/ảnh đầu danh sách
+        self.assertEqual(pick_main_output([png, mp4, glb]), glb)       # 3D vẫn thắng như trước
+        self.assertEqual(pick_main_output([png, Path("b.webm")]), Path("b.webm"))
+        self.assertEqual(pick_main_output([Path("c.mov"), png]), Path("c.mov"))
+        self.assertEqual(pick_main_output([png, Path("z.png")]), png)  # workflow ảnh thuần: giữ ảnh đầu
 
     def test_multipart_contains_file_and_boundary(self):
         body, ctype = multipart("image", "ảnh.png", b"\x89PNG", {"overwrite": "true"})

@@ -9,7 +9,7 @@ Máy có **2 bản ComfyUI**, dùng **chung một kho model**:
 | | Bản Akunarch | **Bản riêng của anh** |
 |---|---|---|
 | Thư mục | `E:\Akunarch\repos\ComfyUI` | `D:\ComfyUI-Rieng` |
-| Địa chỉ | 127.0.0.1:**8188** | 127.0.0.1:**8189** |
+| Địa chỉ | 127.0.0.1:**8187** | 127.0.0.1:**8189** |
 | Ai dùng | Hàng đợi Akunarch (em và Antigravity) tự bật, tự tắt | Anh tự bấm, hoặc dặn em chạy hộ |
 | Cài thêm node? | **Không.** Giữ sạch để dây chuyền Selorson không hỏng | Thoải mái (có Manager) |
 | Thành phẩm | `projects\<công trình>\comfy\` | `D:\ComfyUI-Rieng\output\` |
@@ -24,7 +24,7 @@ Ghi chú: `D:\Git-repo\ComfyUI` chỉ là lối tắt (junction) trỏ vào bả
 
 **Luật nhường card (anh chốt 2026-11-14):**
 - **Lúc anh đang bật bản riêng, Akunarch tự chờ.** Job GPU của Akunarch đứng ở trạng thái chờ, kèm ghi chú "Chờ: ComfyUI riêng của anh đang bật". Anh đóng cửa sổ đen thì job tự chạy tiếp.
-- **Ngược lại:** lúc anh bấm lối tắt mà Akunarch đang dùng card (ComfyUI cổng 8188 hoặc Blender), cửa sổ đen sẽ báo và **tự đợi việc đó xong mới mở**. Muốn mở ngay thì bấm phím **M**, nhưng dễ tràn VRAM.
+- **Ngược lại:** lúc anh bấm lối tắt mà Akunarch đang dùng card (ComfyUI cổng 8187 hoặc Blender), cửa sổ đen sẽ báo và **tự đợi việc đó xong mới mở**. Muốn mở ngay thì bấm phím **M**, nhưng dễ tràn VRAM.
 - Vậy nên **dùng xong thì nhớ đóng cửa sổ đen**, không thì việc của Selorson bị treo.
 
 ## 3. Chạy một việc trong 5 bước

@@ -6,7 +6,7 @@ Chạy tay:
   E:\\Akunarch\\repos\\ComfyUI\\.venv\\Scripts\\python.exe comfy_run_workflow.py --workflow <api.json> --out-dir <thư mục>
       [--image <ảnh> --image-node 122] [--set 316.value=true --set 6.text="..."] [--prefix ten] [--timeout 1800]
 
-Máy chủ ComfyUI chưa chạy thì tự bật (127.0.0.1:8188, kho model D:\\AI-Models), xong việc thì xả VRAM (/free) và tắt
+Máy chủ ComfyUI chưa chạy thì tự bật (127.0.0.1:8187, kho model D:\\AI-Models), xong việc thì xả VRAM (/free) và tắt
 — đúng luật 1 model một lúc của GpuJobQueue. Dòng cuối stdout: `OUTPUT=<file đầu ra chính>`.
 """
 
@@ -26,7 +26,7 @@ from pathlib import Path
 
 COMFY_DIR = Path(r"E:\Akunarch\repos\ComfyUI")
 COMFY_PY = COMFY_DIR / ".venv" / "Scripts" / "python.exe"
-BASE = "http://127.0.0.1:8188"
+BASE = "http://127.0.0.1:8187"
 
 
 def apply_sets(wf: dict, sets: list[str]) -> dict:
@@ -53,6 +53,15 @@ def collect_outputs(history_entry: dict) -> list[dict]:
             if isinstance(items, list):
                 files += [f for f in items if isinstance(f, dict) and f.get("filename") and f.get("type") == "output"]
     return files
+
+
+def pick_main_output(saved: list[Path]) -> Path:
+    """File OUTPUT= chính: 3D trước, rồi video (cinema cần clip, không phải ảnh xem trước), cuối cùng file đầu tiên."""
+    for exts in ((".glb", ".gltf", ".obj", ".ply"), (".mp4", ".webm", ".mov")):
+        hit = next((p for p in saved if p.suffix.lower() in exts), None)
+        if hit is not None:
+            return hit
+    return saved[0]
 
 
 def multipart(field: str, filename: str, data: bytes, extra: dict[str, str]) -> tuple[bytes, str]:
@@ -118,7 +127,7 @@ def _safe_output_dest(out_dir: Path, prefix: str, subfolder: str, filename: str,
 def start_server(log_path: Path) -> subprocess.Popen:
     with open(log_path, "w", encoding="utf-8") as log:
         p = subprocess.Popen(
-            [str(COMFY_PY), "main.py", "--listen", "127.0.0.1", "--port", "8188", "--disable-auto-launch"],
+            [str(COMFY_PY), "main.py", "--listen", "127.0.0.1", "--port", "8187", "--disable-auto-launch"],
             cwd=COMFY_DIR,
             stdout=log,
             stderr=subprocess.STDOUT,

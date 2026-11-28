@@ -1,7 +1,7 @@
 //! Dọn cây tiến trình con mồ côi sau khi app chết ngang (crash, `panic = "abort"`, `taskkill /F`).
 //!
 //! Hai lớp, chỉ áp cho tiến trình do `run_hidden_command` bật (Blender, Python/TRELLIS/Hunyuan,
-//! PowerShell → ktx, ComfyUI runner → máy chủ 8188 do runner tự bật, các `*-cli.exe`):
+//! PowerShell → ktx, ComfyUI runner → máy chủ 8187 do runner tự bật, các `*-cli.exe`):
 //!
 //! 1. **Job Object `KILL_ON_JOB_CLOSE`** (chặn từ gốc): con được gán vào một job mà chỉ app giữ handle
 //!    (handle không kế thừa). App chết kiểu gì thì nhân Windows cũng đóng handle → giết cả cây trong job,
@@ -158,7 +158,7 @@ impl Drop for ChildGuard {
 
 /// Job Object riêng cho từng lệnh `run_hidden_command` (`KILL_ON_JOB_CLOSE`).
 /// Khi lệnh kết thúc, quá hạn hoặc bị hủy qua `gpu_cancel_job`, `Drop` đóng handle Job Object →
-/// nhân Windows tự kết liễu tức thì toàn bộ cây tiến trình con + cháu (Blender, ComfyUI :8188, toktx, node...).
+/// nhân Windows tự kết liễu tức thì toàn bộ cây tiến trình con + cháu (Blender, ComfyUI :8187, toktx, node...).
 pub struct ScopedJobObject {
     #[cfg(windows)]
     handle: Option<isize>,
@@ -533,7 +533,7 @@ mod tests {
         let live = |pid: u32| (pid == 100).then(|| id(100, 5000, PY));
         let snapshot = [
             (100, 9, Some(5000)),
-            (110, 100, Some(5100)), // máy chủ ComfyUI 8188 do runner bật
+            (110, 100, Some(5100)), // máy chủ ComfyUI 8187 do runner bật
             (111, 110, Some(5200)), // cháu
             (120, 100, Some(4000)), // ppid trùng nhưng tạo TRƯỚC cha → con của chủ cũ PID 100 → tha
             (121, 120, Some(4100)),

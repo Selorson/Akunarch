@@ -153,7 +153,29 @@
 			const msg =
 				(res.message as string | undefined) ??
 				'Đã đẩy gói tài nguyên sang Selorson ở trạng thái Nháp!';
-			onNotify(msg);
+			const items = (k: string): string[] => {
+				const v = (res.data as Record<string, unknown> | undefined)?.[k];
+				if (!Array.isArray(v)) return [];
+				// Selorson trả object {kind,item,asset,message}; chuỗi trần vẫn nhận.
+				return v.flatMap((x): string[] => {
+					if (typeof x === 'string') return [x];
+					if (x && typeof x === 'object') {
+						const o = x as Record<string, unknown>;
+						const str = (k: string) => (typeof o[k] === 'string' ? (o[k] as string).trim() : '');
+						const head = [str('kind'), str('item'), str('asset')].filter(Boolean).join(' ');
+						const m = str('message');
+						return [head && m ? `${head}: ${m}` : head || m || JSON.stringify(x)];
+					}
+					return x == null ? [] : [String(x)];
+				});
+			};
+			const errors = items('errors');
+			const warnings = items('warnings');
+			const detail =
+				(errors.length ? ` Lỗi: ${errors.join('; ')}.` : '') +
+				(warnings.length ? ` Cảnh báo: ${warnings.join('; ')}.` : '');
+			// Có data.errors nghĩa là đồng bộ chưa trọn vẹn: báo lỗi, dự án giữ trạng thái cũ.
+			onNotify(msg + detail, errors.length > 0);
 			await onSyncedRefresh();
 			await handleFetchOverview();
 		} catch (err) {

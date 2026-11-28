@@ -14,7 +14,7 @@
 
 	const RELEASES_URL = 'https://github.com/Selorson/Akunarch-Release/releases';
 
-	let version = $state('2.3.2');
+	let version = $state('2.3.3');
 	let checking = $state(false);
 	let downloading = $state(false);
 	let hasUpdate = $state(false);
@@ -40,7 +40,7 @@
 				const { getVersion } = await import('@tauri-apps/api/app');
 				version = await getVersion();
 			} catch {
-				// giữ mặc định 2.3.2
+				// giữ mặc định 2.3.3
 			}
 		}
 	});

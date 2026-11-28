@@ -787,6 +787,77 @@ def build_phase3_vn_project(conn: sqlite3.Connection, ts_iso: str) -> tuple[str,
     return slug, zip_path
 
 
+def glb_uses_ktx2_basisu(glb_path: Path) -> bool | None:
+    try:
+        data = glb_path.read_bytes()
+    except OSError:
+        return None
+    if len(data) < 20:
+        return None
+    magic, version, _total_len, chunk0_len, chunk0_type = struct.unpack("<5I", data[:20])
+    if magic != 0x46546C67 or version != 2 or chunk0_type != 0x4E4F534A:
+        return None
+    if 20 + chunk0_len > len(data):
+        return None
+    json_bytes = data[20 : 20 + chunk0_len]
+    try:
+        doc = json.loads(json_bytes.decode("utf-8"))
+        has_ext = any(
+            "KHR_texture_basisu" in (doc.get(k) or [])
+            for k in ("extensionsUsed", "extensionsRequired")
+        )
+        has_ktx2 = any(
+            str(im.get("mimeType", "")).lower() == "image/ktx2"
+            for im in (doc.get("images") or [])
+            if isinstance(im, dict)
+        )
+        return has_ext or has_ktx2
+    except Exception:
+        raw = json_bytes.decode("utf-8", errors="ignore")
+        return ("KHR_texture_basisu" in raw) or ("image/ktx2" in raw)
+
+
+def blender_source_glb(glb_path: Path) -> Path:
+    if glb_uses_ktx2_basisu(glb_path) is False:
+        return glb_path
+    master = glb_path.parent / "_master" / glb_path.name
+    if master.is_file():
+        return master
+    return glb_path
+
+
+def safe_episode_slug(raw: str) -> str:
+    """Slug tập VN an toàn để ghép vào tên entry zip và đường dẫn (không có dấu chấm, gạch chéo)."""
+    slug = re.sub(r"[^a-z0-9]+", "-", str(raw).strip().lower()).strip("-")
+    if len(slug) < 2:
+        raise ValueError(f"episode_slug không hợp lệ: {raw!r}")
+    return slug
+
+
+def plan_model_bundle(placements: list[dict], resolve=None) -> tuple[dict[str, Path], list[str]]:
+    """Gom model .glb vào `models/`: khử trùng theo đường dẫn NGUỒN (không theo tên file), tên trùng thì thêm _N.
+    Trả (arcname -> nguồn, danh sách model_path theo thứ tự placement). Nguồn không có trên đĩa -> FileNotFoundError."""
+    resolve = resolve or blender_source_glb
+    bundled: dict[str, Path] = {}
+    arc_of_source: dict[Path, str] = {}
+    paths: list[str] = []
+    for pl in placements:
+        src = resolve(Path(pl["glb_path"]))
+        if not src.is_file():
+            raise FileNotFoundError(f"Placement '{pl.get('id', '?')}' thiếu model nguồn: {src}")
+        arc = arc_of_source.get(src)
+        if arc is None:
+            arc = f"models/{src.name}"
+            n = 2
+            while arc in bundled:
+                arc = f"models/{src.stem}_{n}{src.suffix}"
+                n += 1
+            arc_of_source[src] = arc
+            bundled[arc] = src
+        paths.append(arc)
+    return bundled, paths
+
+
 def build_phase2_adjacent_chunks(
     conn: sqlite3.Connection, vn_zip_path: Path, ts0_iso: str, ts1_iso: str
 ) -> None:
@@ -968,19 +1039,20 @@ def build_phase2_adjacent_chunks(
         # Pack chunk_akunalia_<x>_<z>.zip
         zip_name = f"chunk_akunalia_{cdef['chunk_x']}_{cdef['chunk_z']}.zip"
         pack_zip = chunks_dir / zip_name
+        bundled_models, model_paths = plan_model_bundle(cdef["placements"])
         portable_placements = [
             {
                 "id": pl["id"],
                 "slug": pl["slug"],
                 "title": pl["title"],
-                "model_path": f"models/{Path(pl['glb_path']).name}",
+                "model_path": model_path,
                 "x": pl["x"],
                 "y": pl["y"],
                 "z": pl["z"],
                 "rot_y_deg": pl["rot_y_deg"],
                 "scale": pl["scale"],
             }
-            for pl in cdef["placements"]
+            for pl, model_path in zip(cdef["placements"], model_paths)
         ]
         portable_audio_zones = [
             {
@@ -994,15 +1066,31 @@ def build_phase2_adjacent_chunks(
             }
             for az in audio_zones
         ]
-        portable_vn_triggers = [
-            {
-                k: v
-                for k, v in vt.items()
-                if k != "local_episode_path"
-            }
-            | ({"episode_archive_name": f"vn_episode_{vt['episode_slug']}.zip"} if vt.get("episode_slug") else {})
-            for vt in cdef["vn_triggers"]
-        ]
+        bundled_vn_zips: dict[str, Path] = {}
+        portable_vn_triggers = []
+        for vt in cdef["vn_triggers"]:
+            ep_slug = safe_episode_slug(vt["episode_slug"]) if str(vt.get("episode_slug") or "").strip() else ""
+            local_ep = str(vt.get("local_episode_path") or "").strip()
+            clean_vt = {k: v for k, v in vt.items() if k != "local_episode_path"}
+            if ep_slug:
+                clean_vt["episode_slug"] = ep_slug
+                ep_arcname = f"vn_episode_{ep_slug}.zip"
+                clean_vt["episode_archive_name"] = ep_arcname
+                if ep_arcname not in bundled_vn_zips:
+                    candidates = []
+                    if local_ep:
+                        lp = Path(local_ep)
+                        if lp.suffix.lower() == ".zip":
+                            candidates.append(lp)
+                        candidates.append(lp.parent / ep_arcname)
+                    candidates.append(PROJECTS_ROOT / ep_slug / "stage_vn" / ep_arcname)
+                    if vn_zip_path.name == ep_arcname:
+                        candidates.append(vn_zip_path)
+                    for cand in candidates:
+                        if cand.is_file():
+                            bundled_vn_zips[ep_arcname] = cand
+                            break
+            portable_vn_triggers.append(clean_vt)
         chunk_meta = {
             "slug": slug,
             "planet": "akunalia",
@@ -1024,6 +1112,10 @@ def build_phase2_adjacent_chunks(
             zf.write(hm_png, arcname="heightmap_16bit.png")
             zf.write(splat_ply, arcname=f"splat/{splat_ply.name}")
             zf.write(bgm_wav, arcname=f"audio/{bgm_wav.name}")
+            for model_arcname, src_glb in bundled_models.items():
+                zf.write(src_glb, arcname=model_arcname)
+            for ep_arcname, ep_zip in bundled_vn_zips.items():
+                zf.write(ep_zip, arcname=ep_arcname)
             zf.writestr("chunk_manifest.json", json.dumps(chunk_meta, ensure_ascii=False, indent=2))
 
         manifest = {

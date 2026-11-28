@@ -618,7 +618,7 @@
 				</div>
 				<label style="display:flex; align-items:center; gap:6px; margin-top:8px; font-size:12px; cursor:pointer;">
 					<input type="checkbox" bind:checked={draft.cinema.comfyui_enabled} />
-					<span>Kết nối ComfyUI (127.0.0.1:8188 + tự động <code>/free</code> VRAM)</span>
+					<span>Kết nối ComfyUI (127.0.0.1:8187 + tự động <code>/free</code> VRAM)</span>
 				</label>
 				{#if draft.cinema.comfyui_enabled}
 					<label class="field-lbl" style="margin-top:6px;">

@@ -32,7 +32,7 @@ function withCowriter(fn) {
 	}
 }
 
-const server = new McpServer({ name: 'akunarch', version: '0.1.0' });
+const server = new McpServer({ name: 'akunarch', version: '2.3.3' });
 const tool = (name, description, inputSchema, fn) => server.registerTool(name, { description, inputSchema }, run(fn));
 
 tool('app_status', 'Trạng thái akunarch.exe đã cài: đang chạy?, có cổng điều khiển CDP?, SHA-256 của exe.', {}, async () =>

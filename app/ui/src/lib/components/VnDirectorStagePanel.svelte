@@ -74,6 +74,9 @@
 	});
 
 	let episode = $state<VnEpisodeDocument | null>(null);
+	let loadedEpisodeSlug = $state<string | null>(null);
+	let baselineEpisodeJson = $state('');
+	let lastHandledGpuCount = -1;
 	let selectedNodeId = $state<string>('n01_arrival');
 	let lintIssues = $state<VnLintIssue[]>([]);
 	let loadingEp = $state(false);
@@ -183,12 +186,38 @@
 		return activeProject?.manifest.clockwork.glb_path ?? glbProjects[0]?.manifest.clockwork.glb_path ?? null;
 	});
 
-	async function loadEpisodeForSlug(slug: string) {
+	function hasUnsavedEpisodeEdits(): boolean {
+		if (!episode || !baselineEpisodeJson) return false;
+		return JSON.stringify(episode) !== baselineEpisodeJson;
+	}
+
+	async function loadEpisodeForSlug(slug: string, fromGpuCompletion = false) {
 		if (!isTauriRuntime()) return;
 		loadingEp = true;
 		try {
 			const loaded = await api.vnLoadEpisode(slug);
+			if (activeProject?.slug !== slug) return;
+
+			if (fromGpuCompletion && slug === loadedEpisodeSlug && episode && hasUnsavedEpisodeEdits()) {
+				// REM-22: giữ nguyên lời thoại/nhánh đang sửa dở; chỉ trộn đường dẫn giọng lồng tiếng mới
+				const freshById = new Map(loaded.nodes.map((n) => [n.id, n]));
+				for (const node of episode.nodes) {
+					const fresh = freshById.get(node.id);
+					if (!fresh) continue;
+					if (fresh.voice_vi_path && fresh.voice_vi_path !== node.voice_vi_path) {
+						node.voice_vi_path = fresh.voice_vi_path;
+					}
+					if (fresh.voice_en_path && fresh.voice_en_path !== node.voice_en_path) {
+						node.voice_en_path = fresh.voice_en_path;
+					}
+				}
+				baselineEpisodeJson = JSON.stringify(loaded);
+				return;
+			}
+
 			episode = loaded;
+			loadedEpisodeSlug = slug;
+			baselineEpisodeJson = JSON.stringify(loaded);
 			if (!loaded.nodes.some((n) => n.id === selectedNodeId)) {
 				selectedNodeId = loaded.entry_node_id || loaded.nodes[0]?.id || 'n01_arrival';
 			}
@@ -205,10 +234,16 @@
 
 	$effect(() => {
 		const slug = activeProject?.slug;
-		const _gpuTick = lastFinishedGpuCount;
+		const gpuTick = lastFinishedGpuCount;
 		if (!slug) return;
 		untrack(() => {
-			void loadEpisodeForSlug(slug);
+			const gpuIncremented =
+				lastHandledGpuCount >= 0 && gpuTick > lastHandledGpuCount && slug === loadedEpisodeSlug;
+			if (slug === loadedEpisodeSlug && gpuTick === lastHandledGpuCount) {
+				return;
+			}
+			lastHandledGpuCount = gpuTick;
+			void loadEpisodeForSlug(slug, gpuIncremented);
 		});
 	});
 
@@ -475,6 +510,8 @@
 			rigCtrl?.syncRigFromCamera();
 			const res = await api.vnSaveEpisode(activeProject.slug, episode);
 			episode = res.episode;
+			loadedEpisodeSlug = activeProject.slug;
+			baselineEpisodeJson = JSON.stringify(res.episode);
 			lintIssues = res.lint_issues;
 			await onProjectMutated(res.project, `Đã lưu kịch bản VN '${episode.title_vi}'.`);
 		} catch (err) {
@@ -488,7 +525,10 @@
 		if (!activeProject || !episode) return;
 		savingEp = true;
 		try {
-			await api.vnSaveEpisode(activeProject.slug, episode);
+			const saved = await api.vnSaveEpisode(activeProject.slug, episode);
+			episode = saved.episode;
+			loadedEpisodeSlug = activeProject.slug;
+			baselineEpisodeJson = JSON.stringify(saved.episode);
 			const packed = await api.vnPackEpisode(activeProject.slug);
 			lintIssues = packed.lint_issues;
 			await onProjectMutated(
@@ -523,6 +563,8 @@
 			}
 			const res = await api.vnSaveEpisode(activeProject.slug, episode);
 			episode = res.episode;
+			loadedEpisodeSlug = activeProject.slug;
+			baselineEpisodeJson = JSON.stringify(res.episode);
 			await onProjectMutated(
 				res.project,
 				`Đã chụp Camera Rig 3D 2K và gắn làm bối cảnh cho node '${selectedNode.id}'.`

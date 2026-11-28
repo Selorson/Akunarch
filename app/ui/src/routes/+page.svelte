@@ -28,7 +28,7 @@
 	type NavTab = 'vault' | 'projects' | 'chunks' | 'vn' | 'cinema' | 'gpu' | 'sync' | 'update';
 
 	let activeTab = $state<NavTab>('vault');
-	let appVersion = $state('2.3.2');
+	let appVersion = $state('2.3.3');
 	let completedGpuCounter = $state(0);
 	let dbPath = $state('');
 	let projectsRoot = $state('E:\\Akunarch\\projects');
@@ -105,7 +105,7 @@
 			const { getVersion } = await import('@tauri-apps/api/app');
 			appVersion = await getVersion();
 		} catch {
-			// giữ mặc định 2.3.2
+			// giữ mặc định 2.3.3
 		}
 		try {
 			const boot = await api.bootstrap();

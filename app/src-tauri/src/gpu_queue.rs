@@ -10,15 +10,97 @@ use tokio::sync::{Mutex, Notify};
 
 const CANCELLED_SENTINEL: &str = "__AKUNARCH_JOB_CANCELLED__";
 
+/// VRAM trống tối thiểu (MB) để bắt đầu job GPU nặng; thấp hơn nghĩa là tiến trình ngoài đang giữ card dù `/queue` rỗng.
+const MIN_FREE_VRAM_MB_FOR_HEAVY_JOB: i64 = 4096;
+
+/// Giữ job nặng vì thiếu VRAM tối đa chừng này, hết hạn thì chạy tiếp (fail-open) để không chờ vô hạn.
+const VRAM_HOLD_MAX: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+/// Đọc stdout CSV của `nvidia-smi --query-gpu=memory.free ...`; tiêm được để test không gọi nvidia-smi thật.
+pub type FreeVramReader = Arc<
+    dyn Fn() -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<String, String>> + Send>>
+        + Send
+        + Sync,
+>;
+
+pub fn nvidia_smi_free_vram_reader() -> FreeVramReader {
+    Arc::new(|| {
+        Box::pin(async {
+            let mut cmd = tokio::process::Command::new("nvidia-smi");
+            cmd.args(["--query-gpu=memory.free", "--format=csv,noheader,nounits"]);
+            cmd.kill_on_drop(true);
+            #[cfg(windows)]
+            {
+                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                cmd.creation_flags(CREATE_NO_WINDOW);
+            }
+            let out = tokio::time::timeout(std::time::Duration::from_millis(2000), cmd.output())
+                .await
+                .map_err(|_| "nvidia-smi quá 2s".to_string())?
+                .map_err(|e| format!("không chạy được nvidia-smi: {e}"))?;
+            if !out.status.success() {
+                return Err(format!("nvidia-smi thoát với {}", out.status));
+            }
+            Ok(String::from_utf8_lossy(&out.stdout).to_string())
+        })
+    })
+}
+
+/// Parse `memory.free` (MB, mỗi GPU một dòng); nhiều GPU lấy card trống nhất. Không đọc được số nào -> `None`.
+pub fn parse_free_vram_mb(csv: &str) -> Option<i64> {
+    csv.lines().filter_map(|l| l.trim().parse::<i64>().ok()).max()
+}
+
+/// `Some(lý do chờ)` khi VRAM trống < `required_mb`. Không đọc được nvidia-smi thì fail-open (ghi log, không chặn job).
+async fn low_vram_hold_reason(required_mb: i64, reader: &FreeVramReader) -> Option<String> {
+    let csv = match reader().await {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("[gpu_queue] bỏ qua kiểm VRAM trống (fail-open): {e}");
+            return None;
+        }
+    };
+    let Some(free_mb) = parse_free_vram_mb(&csv) else {
+        eprintln!("[gpu_queue] bỏ qua kiểm VRAM trống (fail-open), nvidia-smi trả: {:?}", csv.trim());
+        return None;
+    };
+    (free_mb < required_mb).then(|| {
+        format!(
+            "Chờ: VRAM trống chỉ còn {free_mb} MB (cần ≥ {required_mb} MB); có ứng dụng khác đang giữ card, giải phóng thì job tự chạy."
+        )
+    })
+}
+
+/// Gộp cảnh báo của job đã hoàn tất thành `error_log` (rỗng nếu không có).
+fn format_job_warnings(warnings: &[String]) -> String {
+    if warnings.is_empty() {
+        String::new()
+    } else {
+        format!("Cảnh báo: {}", warnings.join(" | "))
+    }
+}
+
+fn is_heavy_gpu_worker(worker_kind: &str) -> bool {
+    matches!(worker_kind, "comfyui" | "worldgen" | "hunyuan3d" | "blender" | "tts")
+}
+
 #[derive(Clone, Default)]
 struct WorkerCancelToken {
     notify: Arc<Notify>,
     cancelled: Arc<AtomicBool>,
     personal_comfyui_url: String,
     personal_lock_path: Option<PathBuf>,
+    filmforge_comfyui_url: String,
+    /// Cảnh báo không làm hỏng job (vd. ComfyUI không ra video, lùi về bản Blender); ghi vào `error_log` khi job xong.
+    warnings: Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 impl WorkerCancelToken {
+    fn warn(&self, msg: String) {
+        eprintln!("[gpu_queue] {msg}");
+        self.warnings.lock().unwrap_or_else(|e| e.into_inner()).push(msg);
+    }
+
     fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::SeqCst)
     }
@@ -89,18 +171,39 @@ async fn personal_comfyui_busy_raw(base_url: &str, lock_path: Option<&Path>) -> 
     if personal_comfyui_lock_active(lock_path) {
         return true;
     }
-    comfyui_alive(base_url).await
+    comfyui_queue_alive(base_url).await
+}
+
+async fn external_comfyui_busy_reason(
+    personal_url: &str,
+    personal_lock_path: Option<&Path>,
+    filmforge_url: &str,
+) -> Option<&'static str> {
+    if personal_comfyui_busy_raw(personal_url, personal_lock_path).await {
+        return Some(
+            "Chờ: ComfyUI riêng của anh đang bật (cổng 8189); đóng cửa sổ đó thì job tự chạy.",
+        );
+    }
+    if comfyui_queue_has_active_work(filmforge_url).await {
+        return Some(
+            "Chờ: ComfyUI của FilmForge (cổng 8188) đang có tác vụ trong /queue; chạy xong thì job tự chạy.",
+        );
+    }
+    None
 }
 
 async fn wait_if_personal_comfyui_busy(cancel: &WorkerCancelToken) -> Result<(), String> {
-    if cancel.personal_comfyui_url.trim().is_empty() {
+    if cancel.personal_comfyui_url.trim().is_empty() && cancel.filmforge_comfyui_url.trim().is_empty()
+    {
         return Ok(());
     }
-    while personal_comfyui_busy_raw(
+    while external_comfyui_busy_reason(
         &cancel.personal_comfyui_url,
         cancel.personal_lock_path.as_deref(),
+        &cancel.filmforge_comfyui_url,
     )
     .await
+    .is_some()
     {
         if cancel.is_cancelled() {
             return Err(CANCELLED_SENTINEL.to_string());
@@ -117,8 +220,12 @@ async fn wait_if_personal_comfyui_busy(cancel: &WorkerCancelToken) -> Result<(),
     Ok(())
 }
 
-/// ComfyUI riêng của anh (`D:\ComfyUI-Rieng`, mở bằng lối tắt Desktop "ComfyUI riêng"). Khác bản Akunarch ở cổng 8188.
+/// ComfyUI nội bộ của Akunarch (`E:\Akunarch\repos\ComfyUI`) chạy cổng riêng 8187 (tách khỏi FilmForge :8188 và ComfyUI riêng :8189).
+pub const INTERNAL_COMFYUI_URL: &str = "http://127.0.0.1:8187";
+/// ComfyUI riêng của anh (`D:\ComfyUI-Rieng`, mở bằng lối tắt Desktop "ComfyUI riêng").
 pub const PERSONAL_COMFYUI_URL: &str = "http://127.0.0.1:8189";
+/// ComfyUI của FilmForge (`D:\ComfyUI-Rieng`, cổng 8188) — kiểm tra `/queue` trước khi chạy GPU hoặc gọi `/free`.
+pub const FILMFORGE_COMFYUI_URL: &str = "http://127.0.0.1:8188";
 
 pub const VALID_WORKER_KINDS: &[&str] = &[
     "blender",
@@ -270,10 +377,18 @@ pub struct GpuJobQueue {
     personal_comfyui_url: Arc<String>,
     /// Lockfile do `comfyui_rieng.ps1` ghi trong suốt thời gian khởi động & chạy ComfyUI riêng cổng 8189.
     personal_lock_path: Option<PathBuf>,
+    /// ComfyUI của FilmForge (`:8188`) — kiểm tra `/queue` rỗng trước khi chạy GPU hoặc gọi `/free`.
+    filmforge_comfyui_url: Arc<String>,
     /// Cờ chống nhân bản nhiều task `sleep(5s)` khi nhiều job cùng bị hoãn bởi ComfyUI riêng hoặc lỗi DB tạm thời.
     hold_retry_scheduled: Arc<AtomicBool>,
     /// Cho phép `gpu_cancel_job` hủy ngay cả job đang `'running'` và thu hồi toàn bộ cây tiến trình con.
     running_cancel: Arc<std::sync::Mutex<Option<(i64, Arc<Notify>, Arc<AtomicBool>)>>>,
+    /// Kiểm VRAM trống (nvidia-smi) trước job GPU nặng; tiêm được cho test.
+    free_vram_reader: FreeVramReader,
+    /// ComfyUI nội bộ của Akunarch (:8187); tiêm được để test không gọi cổng thật.
+    internal_comfyui_url: Arc<String>,
+    /// Job nặng đang bị giữ vì thiếu VRAM trống, từ lúc nào (để giới hạn thời gian giữ).
+    vram_hold_started: Arc<std::sync::Mutex<std::collections::HashMap<i64, std::time::Instant>>>,
 }
 
 impl GpuJobQueue {
@@ -303,8 +418,12 @@ impl GpuJobQueue {
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new(PERSONAL_COMFYUI_URL.to_string()),
             personal_lock_path: Some(lock_dir.join("personal_comfyui_8189.lock")),
+            filmforge_comfyui_url: Arc::new(FILMFORGE_COMFYUI_URL.to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
             running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            free_vram_reader: nvidia_smi_free_vram_reader(),
+            internal_comfyui_url: Arc::new(INTERNAL_COMFYUI_URL.to_string()),
+            vram_hold_started: Default::default(),
         };
         queue.spawn_worker_loop();
         queue
@@ -459,12 +578,42 @@ impl GpuJobQueue {
         list_gpu_jobs(&conn, limit)
     }
 
+    fn note_queued_wait(&self, job_id: i64, reason: &str) {
+        if let Ok(conn) = open_db_with_retry(&self.db_path) {
+            let _ = conn.execute(
+                "UPDATE gpu_jobs SET error_log = ?2 WHERE id = ?1 AND status = 'queued'",
+                params![job_id, reason],
+            );
+        }
+    }
+
+    /// `Some(lý do)` nếu VRAM trống vẫn thiếu SAU khi app tự xả phần của mình (/free :8187 + nhường sân khấu WebGL).
+    async fn heavy_job_vram_gate(&self, kind: &str, job_id: i64) -> Option<String> {
+        low_vram_hold_reason(MIN_FREE_VRAM_MB_FOR_HEAVY_JOB, &self.free_vram_reader).await?;
+        let first_hold = self.vram_hold_started.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+        let _ = release_comfyui_vram_guarded(
+            &self.internal_comfyui_url,
+            &self.personal_comfyui_url,
+            self.personal_lock_path.as_deref(),
+            &self.filmforge_comfyui_url,
+        )
+        .await;
+        if first_hold {
+            if let Some(notify) = self.job_start_notifier.get() {
+                if notify(json!({ "kind": kind, "job_id": job_id })) {
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+            }
+        }
+        low_vram_hold_reason(MIN_FREE_VRAM_MB_FOR_HEAVY_JOB, &self.free_vram_reader).await
+    }
+
     /// Acquires the single GPU supervisor mutex, guarantees exclusive execution,
     /// switches VRAM cleanly when changing heavy worker families, and updates `gpu_jobs`.
     pub async fn try_process_next_queued_job(&self) -> bool {
         let mut last_worker_guard = self.gpu_mutex.lock().await;
 
-        let next_job = {
+        let candidates: Vec<(i64, Option<i64>, String, Value)> = {
             let Ok(conn) = open_db_with_retry(&self.db_path) else {
                 self.schedule_delayed_wakeup(2000);
                 return false;
@@ -474,45 +623,84 @@ impl GpuJobQueue {
                  FROM gpu_jobs
                  WHERE status = 'queued'
                  ORDER BY id ASC
-                 LIMIT 1",
+                 LIMIT 32",
             ) else {
                 self.schedule_delayed_wakeup(2000);
                 return false;
             };
-            stmt.query_row([], |r| {
+            let rows = stmt.query_map([], |r| {
                 let id: i64 = r.get(0)?;
                 let project_id: Option<i64> = r.get(1)?;
                 let worker_kind: String = r.get(2)?;
                 let payload_str: String = r.get(3)?;
                 let payload: Value = serde_json::from_str(&payload_str).unwrap_or_else(|_| json!({}));
                 Ok((id, project_id, worker_kind, payload))
-            })
-            .ok()
+            });
+            match rows {
+                Ok(it) => it.filter_map(Result::ok).collect(),
+                Err(_) => Vec::new(),
+            }
         };
-
-        let Some((job_id, project_id, worker_kind, mut payload)) = next_job else {
+        if candidates.is_empty() {
             return false;
-        };
+        }
 
-        // Anh đang dùng ComfyUI riêng (bao gồm cả lúc mới mở lockfile 30s đầu hoặc cổng 8189 đang sống) → giữ job ở 'queued', 5s sau thử lại.
-        if personal_comfyui_busy_raw(
+        // Anh đang dùng ComfyUI riêng (:8189) hoặc FilmForge (:8188) có job trong /queue → giữ MỌI job ở 'queued', 5s sau thử lại.
+        if let Some(wait_reason) = external_comfyui_busy_reason(
             &self.personal_comfyui_url,
             self.personal_lock_path.as_deref(),
+            &self.filmforge_comfyui_url,
         )
         .await
         {
-            if let Ok(conn) = open_db_with_retry(&self.db_path) {
-                let _ = conn.execute(
-                    "UPDATE gpu_jobs SET error_log = ?2 WHERE id = ?1 AND status = 'queued'",
-                    params![
-                        job_id,
-                        "Chờ: ComfyUI riêng của anh đang bật (cổng 8189); đóng cửa sổ đó thì job tự chạy."
-                    ],
-                );
-            }
+            self.note_queued_wait(candidates[0].0, wait_reason);
             self.schedule_delayed_wakeup(5000);
             return false;
         }
+
+        // Card còn quá ít VRAM trống (model nằm lại trong VRAM của app khác khi /queue rỗng) chỉ giữ job NẶNG;
+        // job nhẹ phía sau vẫn được chọn để không bị chặn đầu hàng.
+        let mut vram_gate: Option<Option<String>> = None;
+        let mut picked = None;
+        for cand in candidates {
+            if !is_heavy_gpu_worker(&cand.2) {
+                picked = Some(cand);
+                break;
+            }
+            if vram_gate.is_none() {
+                vram_gate = Some(self.heavy_job_vram_gate(&cand.2, cand.0).await);
+            }
+            match vram_gate.as_ref().and_then(|g| g.as_deref()) {
+                None => {
+                    self.vram_hold_started.lock().unwrap_or_else(|e| e.into_inner()).remove(&cand.0);
+                    picked = Some(cand);
+                    break;
+                }
+                Some(reason) => {
+                    let started = *self
+                        .vram_hold_started
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .entry(cand.0)
+                        .or_insert_with(std::time::Instant::now);
+                    if started.elapsed() >= VRAM_HOLD_MAX {
+                        eprintln!(
+                            "[gpu_queue] job #{} chờ VRAM quá {} phút, chạy tiếp (fail-open): {reason}",
+                            cand.0,
+                            VRAM_HOLD_MAX.as_secs() / 60
+                        );
+                        self.vram_hold_started.lock().unwrap_or_else(|e| e.into_inner()).remove(&cand.0);
+                        picked = Some(cand);
+                        break;
+                    }
+                    self.note_queued_wait(cand.0, reason);
+                }
+            }
+        }
+        let Some((job_id, project_id, worker_kind, mut payload)) = picked else {
+            self.schedule_delayed_wakeup(5000);
+            return false;
+        };
 
         // Automatically resolve `project_id` -> `project_slug` when UI dispatches via project_id
         if let Some(pid) = project_id {
@@ -537,7 +725,18 @@ impl GpuJobQueue {
             }
         }
 
-        // BUG-04: chỉ chuyển sang 'running' nếu dòng vẫn đang ở 'queued' (tránh chạy nhầm job vừa bị hủy trong lúc chờ probe :8189)
+        // REM-23: gán running_cancel NGAY TRƯỚC khi UPDATE status = 'running' để cancel_job không bị khe hở giữa DB và token.
+        let cancel_notify = Arc::new(Notify::new());
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+        {
+            let mut rg = self
+                .running_cancel
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            *rg = Some((job_id, cancel_notify.clone(), cancel_flag.clone()));
+        }
+
+        // BUG-04: chỉ chuyển sang 'running' nếu dòng vẫn đang ở 'queued' (tránh chạy nhầm job vừa bị hủy trong lúc chờ probe :8189/:8188)
         let claimed_rows = match open_db_with_retry(&self.db_path) {
             Ok(conn) => {
                 let now = Utc::now().to_rfc3339();
@@ -550,42 +749,49 @@ impl GpuJobQueue {
                 .unwrap_or(0)
             }
             Err(_) => {
+                let mut rg = self
+                    .running_cancel
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                *rg = None;
                 self.schedule_delayed_wakeup(2000);
                 return false;
             }
         };
         if claimed_rows == 0 {
-            return true;
-        }
-
-        let cancel_notify = Arc::new(Notify::new());
-        let cancel_flag = Arc::new(AtomicBool::new(false));
-        {
             let mut rg = self
                 .running_cancel
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            *rg = Some((job_id, cancel_notify.clone(), cancel_flag.clone()));
+            *rg = None;
+            return true;
         }
+
         let cancel_token = WorkerCancelToken {
             notify: cancel_notify.clone(),
             cancelled: cancel_flag.clone(),
             personal_comfyui_url: (*self.personal_comfyui_url).clone(),
             personal_lock_path: self.personal_lock_path.clone(),
+            filmforge_comfyui_url: (*self.filmforge_comfyui_url).clone(),
+            warnings: Default::default(),
         };
+        let job_warnings = cancel_token.warnings.clone();
 
         let prev_active = self.active_jobs_counter.fetch_add(1, Ordering::SeqCst);
         debug_assert_eq!(prev_active, 0, "Single-Mutex GPU Supervisor violated!");
 
         // Automatic VRAM flush before switching between heavy GPU models
-        let is_heavy_gpu = matches!(
-            worker_kind.as_str(),
-            "comfyui" | "worldgen" | "hunyuan3d" | "blender" | "tts"
-        );
+        let is_heavy_gpu = is_heavy_gpu_worker(&worker_kind);
         if is_heavy_gpu {
             if let Some(prev) = last_worker_guard.as_deref() {
                 if prev != worker_kind {
-                    let _ = release_comfyui_vram_inner("http://127.0.0.1:8188").await;
+                    let _ = release_comfyui_vram_guarded(
+                        INTERNAL_COMFYUI_URL,
+                        &self.personal_comfyui_url,
+                        self.personal_lock_path.as_deref(),
+                        &self.filmforge_comfyui_url,
+                    )
+                    .await;
                 }
             }
             *last_worker_guard = Some(worker_kind.clone());
@@ -634,7 +840,13 @@ impl GpuJobQueue {
                 .and_then(Value::as_bool)
                 .unwrap_or(false)
         {
-            let _ = release_comfyui_vram_inner("http://127.0.0.1:8188").await;
+            let _ = release_comfyui_vram_guarded(
+                INTERNAL_COMFYUI_URL,
+                &self.personal_comfyui_url,
+                self.personal_lock_path.as_deref(),
+                &self.filmforge_comfyui_url,
+            )
+            .await;
         }
 
         self.active_jobs_counter.fetch_sub(1, Ordering::SeqCst);
@@ -670,9 +882,16 @@ impl GpuJobQueue {
                         let _ = conn.execute(
                             "UPDATE gpu_jobs
                              SET status = 'completed', progress_pct = 100.0, vram_peak_mb = ?2,
-                                 output_path = ?3, error_log = '', updated_at = ?4, payload_json = ?5
+                                 output_path = ?3, error_log = ?6, updated_at = ?4, payload_json = ?5
                              WHERE id = ?1",
-                            params![job_id, peak_mb, output_path, now, payload.to_string()],
+                            params![
+                                job_id,
+                                peak_mb,
+                                output_path,
+                                now,
+                                payload.to_string(),
+                                format_job_warnings(&job_warnings.lock().unwrap_or_else(|e| e.into_inner()))
+                            ],
                         );
                     }
                     Err(err_msg) => {
@@ -875,7 +1094,7 @@ async fn run_hidden_command(
             return Err(CANCELLED_SENTINEL.to_string());
         }
         _ = tokio::time::sleep(std::time::Duration::from_secs(timeout_secs)) => {
-            // Giết CẢ CÂY trước (ktx.exe / node / ComfyUI :8188 con cháu), đóng ScopedJobObject, rồi mới tới tiến trình trực tiếp
+            // Giết CẢ CÂY trước (ktx.exe / node / ComfyUI :8187 con cháu), đóng ScopedJobObject, rồi mới tới tiến trình trực tiếp
             if let Some(p) = pid {
                 kill_process_tree(p);
             }
@@ -2444,6 +2663,8 @@ async fn execute_worker_step(
             wait_if_personal_comfyui_busy(cancel).await?;
 
             // Step 2: Optional ComfyUI pass (chỉ chạy khi có workflow .api.json hợp lệ đã cấu hình) + mandatory POST /free VRAM release
+            let mut visual_input = raw_mp4.clone();
+            let mut visual_from_comfy = false;
             if proj.manifest.cinema.comfyui_enabled
                 || payload
                     .get("comfyui_enabled")
@@ -2464,8 +2685,13 @@ async fn execute_worker_step(
                             .filter(|s| !s.is_empty())
                     });
                 let Some(wf_path) = wf_opt.filter(|p| Path::new(p).is_file()) else {
-                    let _ = release_comfyui_vram_inner("http://127.0.0.1:8188").await;
-                    let _ = std::fs::remove_file(&raw_mp4);
+                    let _ = release_comfyui_vram_guarded(
+                        INTERNAL_COMFYUI_URL,
+                        &cancel.personal_comfyui_url,
+                        cancel.personal_lock_path.as_deref(),
+                        &cancel.filmforge_comfyui_url,
+                    )
+                    .await;
                     return Err(
                         "Đã bật tùy chọn ComfyUI trong Điện ảnh nhưng chưa cấu hình cinema.comfyui_workflow_path trỏ tới tệp .api.json hợp lệ trên ổ đĩa. Hãy gắn file workflow đã kiểm thử hoặc tắt tùy chọn ComfyUI."
                             .to_string(),
@@ -2494,10 +2720,29 @@ async fn execute_worker_step(
                     cancel,
                 )
                 .await;
-                let _ = release_comfyui_vram_inner("http://127.0.0.1:8188").await;
-                if let Err(e) = comfy_res {
-                    let _ = std::fs::remove_file(&raw_mp4);
-                    return Err(e);
+                let _ = release_comfyui_vram_guarded(
+                    INTERNAL_COMFYUI_URL,
+                    &cancel.personal_comfyui_url,
+                    cancel.personal_lock_path.as_deref(),
+                    &cancel.filmforge_comfyui_url,
+                )
+                .await;
+                // Lỗi/hủy ComfyUI vẫn giữ raw_mp4 (render Blender tốn 15 phút); chỉ thiếu OUTPUT hợp lệ mới lùi về raw_mp4.
+                let (comfy_stdout, _) = comfy_res?;
+                // `comfyui_output: "image"` khai workflow ảnh; mặc định là workflow video.
+                let allow_image = payload
+                    .get("comfyui_output")
+                    .and_then(Value::as_str)
+                    .is_some_and(|k| k.trim().eq_ignore_ascii_case("image"));
+                (visual_input, visual_from_comfy) =
+                    select_cinema_visual(&comfy_stdout, &raw_mp4, allow_image);
+                if !visual_from_comfy {
+                    cancel.warn(format!(
+                        "Điện ảnh: ComfyUI không trả {} hợp lệ, đã dùng lại bản render Blender ({}). Log ComfyUI: {}",
+                        if allow_image { "video/ảnh" } else { "video" },
+                        raw_mp4.display(),
+                        comfy_stdout.trim().chars().take(300).collect::<String>()
+                    ));
                 }
             }
 
@@ -2606,63 +2851,16 @@ async fn execute_worker_step(
             let final_mp4 = cinema_dir.join(format!("{}.mp4", proj.slug));
             let final_mp4_str = final_mp4.to_string_lossy().to_string();
 
-            let mux_args = if use_vfx && vfx_overlay.is_file() {
-                vec![
-                    "-y".to_string(),
-                    "-i".to_string(),
-                    raw_mp4.to_string_lossy().to_string(),
-                    "-loop".to_string(),
-                    "1".to_string(),
-                    "-i".to_string(),
-                    vfx_overlay.to_string_lossy().to_string(),
-                    "-i".to_string(),
-                    master_wav.to_string_lossy().to_string(),
-                    "-filter_complex".to_string(),
-                    format!(
-                        "[1:v]scale={width}:{height},format=rgba,colorchannelmixer=aa=0.34[vfx];[0:v][vfx]overlay=0:0:shortest=1[vout]"
-                    ),
-                    "-map".to_string(),
-                    "[vout]".to_string(),
-                    "-map".to_string(),
-                    "2:a:0".to_string(),
-                    "-c:v".to_string(),
-                    "libx264".to_string(),
-                    "-pix_fmt".to_string(),
-                    "yuv420p".to_string(),
-                    "-crf".to_string(),
-                    "18".to_string(),
-                    "-c:a".to_string(),
-                    "aac".to_string(),
-                    "-b:a".to_string(),
-                    "192k".to_string(),
-                    "-shortest".to_string(),
-                    "-movflags".to_string(),
-                    "+faststart".to_string(),
-                    final_mp4_str.clone(),
-                ]
-            } else {
-                vec![
-                    "-y".to_string(),
-                    "-i".to_string(),
-                    raw_mp4.to_string_lossy().to_string(),
-                    "-i".to_string(),
-                    master_wav.to_string_lossy().to_string(),
-                    "-map".to_string(),
-                    "0:v:0".to_string(),
-                    "-map".to_string(),
-                    "1:a:0".to_string(),
-                    "-c:v".to_string(),
-                    "copy".to_string(),
-                    "-c:a".to_string(),
-                    "aac".to_string(),
-                    "-b:a".to_string(),
-                    "192k".to_string(),
-                    "-shortest".to_string(),
-                    "-movflags".to_string(),
-                    "+faststart".to_string(),
-                    final_mp4_str.clone(),
-                ]
-            };
+            let mux_args = build_cinema_mux_args(
+                &visual_input,
+                visual_from_comfy,
+                (use_vfx && vfx_overlay.is_file()).then_some(vfx_overlay.as_path()),
+                &master_wav,
+                &final_mp4,
+                width,
+                height,
+                fps,
+            );
             run_hidden_command(ffmpeg_bin, &mux_args, 300, "Cinema Step 5: FFmpeg H.264+AAC Mux", cancel)
                 .await?;
             let _ = std::fs::remove_file(&raw_mp4);
@@ -2715,6 +2913,140 @@ async fn execute_worker_step(
             "Chế độ thực thi '{other}' cho worker '{worker_kind}' sẽ được kích hoạt ở phân xưởng chuyên biệt tiếp theo."
         )),
     }
+}
+
+pub fn parse_comfy_output_path(stdout: &str) -> Option<PathBuf> {
+    stdout
+        .lines()
+        .rev()
+        .find_map(|l| l.trim().strip_prefix("OUTPUT="))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+}
+
+/// Chọn hình ảnh đầu vào Step 5 sau ComfyUI: video thật (OUTPUT hoặc SAVED) > `raw_mp4` của Blender.
+/// Ảnh đơn chỉ được nhận khi `allow_image` (payload khai workflow là workflow ảnh): workflow video chỉ để lại ảnh xem trước
+/// thì không được thay bản render Blender bằng một khung hình lặp. Trả `(đường dẫn, từ_comfy)`; không bao giờ xóa `raw_mp4`.
+pub fn select_cinema_visual(comfy_stdout: &str, raw_mp4: &Path, allow_image: bool) -> (PathBuf, bool) {
+    let ext = |p: &Path| p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
+    let is_video = |p: &Path| matches!(ext(p).as_str(), "mp4" | "webm" | "mov");
+    let is_image = |p: &Path| matches!(ext(p).as_str(), "png" | "jpg" | "jpeg" | "webp" | "bmp");
+    let mut cands: Vec<PathBuf> = parse_comfy_output_path(comfy_stdout).into_iter().collect();
+    cands.extend(
+        comfy_stdout
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("SAVED="))
+            .map(|s| PathBuf::from(s.trim())),
+    );
+    cands.retain(|p| p.is_file());
+    let image = cands.iter().find(|p| allow_image && is_image(p));
+    match cands.iter().find(|p| is_video(p)).or(image) {
+        Some(p) => (p.clone(), true),
+        None => (raw_mp4.to_path_buf(), false),
+    }
+}
+
+pub fn build_cinema_mux_args(
+    visual_input: &Path,
+    visual_from_comfy: bool,
+    vfx_overlay: Option<&Path>,
+    master_wav: &Path,
+    final_mp4: &Path,
+    width: u64,
+    height: u64,
+    fps: u64,
+) -> Vec<String> {
+    let visual_str = visual_input.to_string_lossy().to_string();
+    let wav_str = master_wav.to_string_lossy().to_string();
+    let final_str = final_mp4.to_string_lossy().to_string();
+    let is_still_image = visual_input
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| {
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "bmp"
+            )
+        });
+
+    let mut args = vec!["-y".to_string()];
+    if is_still_image {
+        args.extend([
+            "-loop".to_string(),
+            "1".to_string(),
+            "-framerate".to_string(),
+            fps.to_string(),
+        ]);
+    }
+    args.extend(["-i".to_string(), visual_str]);
+
+    if let Some(vfx) = vfx_overlay {
+        args.extend([
+            "-loop".to_string(),
+            "1".to_string(),
+            "-i".to_string(),
+            vfx.to_string_lossy().to_string(),
+            "-i".to_string(),
+            wav_str,
+            "-filter_complex".to_string(),
+            format!(
+                "[0:v]scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1[base];[1:v]scale={width}:{height},format=rgba,colorchannelmixer=aa=0.34[vfx];[base][vfx]overlay=0:0:shortest=1[vout]"
+            ),
+            "-map".to_string(),
+            "[vout]".to_string(),
+            "-map".to_string(),
+            "2:a:0".to_string(),
+            "-c:v".to_string(),
+            "libx264".to_string(),
+            "-pix_fmt".to_string(),
+            "yuv420p".to_string(),
+            "-crf".to_string(),
+            "18".to_string(),
+        ]);
+    } else if is_still_image || visual_from_comfy {
+        args.extend([
+            "-i".to_string(),
+            wav_str,
+            "-vf".to_string(),
+            format!(
+                "scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1"
+            ),
+            "-map".to_string(),
+            "0:v:0".to_string(),
+            "-map".to_string(),
+            "1:a:0".to_string(),
+            "-c:v".to_string(),
+            "libx264".to_string(),
+            "-pix_fmt".to_string(),
+            "yuv420p".to_string(),
+            "-crf".to_string(),
+            "18".to_string(),
+        ]);
+    } else {
+        args.extend([
+            "-i".to_string(),
+            wav_str,
+            "-map".to_string(),
+            "0:v:0".to_string(),
+            "-map".to_string(),
+            "1:a:0".to_string(),
+            "-c:v".to_string(),
+            "copy".to_string(),
+        ]);
+    }
+
+    args.extend([
+        "-c:a".to_string(),
+        "aac".to_string(),
+        "-b:a".to_string(),
+        "192k".to_string(),
+        "-shortest".to_string(),
+        "-movflags".to_string(),
+        "+faststart".to_string(),
+        final_str,
+    ]);
+    args
 }
 
 fn format_vtt_timestamp(sec: f64) -> String {
@@ -2897,6 +3229,15 @@ fn parse_nvidia_smi_csv(text: &str) -> Option<VramTelemetry> {
 /// Asynchronous bounded VRAM probe (`2000ms` timeout + `kill_on_drop`) so a hung GPU display driver
 /// can never stall Tauri IPC or `GpuJobQueue`.
 pub async fn probe_nvidia_vram_async() -> VramTelemetry {
+    // Test không được spawn nvidia-smi thật (kể cả qua probe_vram_with_app).
+    #[cfg(test)]
+    return offline_vram_telemetry();
+    #[cfg(not(test))]
+    probe_nvidia_vram_via_smi().await
+}
+
+#[cfg(not(test))]
+async fn probe_nvidia_vram_via_smi() -> VramTelemetry {
     let mut cmd = tokio::process::Command::new("nvidia-smi");
     cmd.args([
         "--query-gpu=name,memory.total,memory.used,memory.free,utilization.gpu,temperature.gpu",
@@ -2926,8 +3267,42 @@ pub async fn release_comfyui_vram(comfyui_base_url: Option<&str>) -> VramRelease
     let url = comfyui_base_url
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .unwrap_or("http://127.0.0.1:8188");
-    release_comfyui_vram_inner(url).await
+        .unwrap_or(INTERNAL_COMFYUI_URL);
+    let personal_lock = akunarch_data_dir().join("personal_comfyui_8189.lock");
+    release_comfyui_vram_guarded(
+        url,
+        PERSONAL_COMFYUI_URL,
+        Some(&personal_lock),
+        FILMFORGE_COMFYUI_URL,
+    )
+    .await
+}
+
+fn is_external_comfyui_port(url: &str) -> bool {
+    let trimmed = url.trim().trim_end_matches('/');
+    trimmed.ends_with(":8188") || trimmed.ends_with(":8189")
+}
+
+/// Chỉ từ chối `/free` tới cổng ngoài (:8188/:8189). `/free` trên :8187 của chính Akunarch luôn gửi, kể cả khi bên khác
+/// bận: xả model của mình là nhường VRAM; ba tham số cuối giữ nguyên chữ ký cho các nơi gọi.
+pub async fn release_comfyui_vram_guarded(
+    target_url: &str,
+    _personal_url: &str,
+    _personal_lock_path: Option<&Path>,
+    _filmforge_url: &str,
+) -> VramReleaseResult {
+    if is_external_comfyui_port(target_url) {
+        let vram_after = probe_vram_with_app().await;
+        return VramReleaseResult {
+            comfyui_reachable: false,
+            unloaded_models: false,
+            message: format!(
+                "Từ chối gửi /free tới {target_url}: Akunarch chỉ được xả VRAM ComfyUI nội bộ (:8187)."
+            ),
+            vram_after,
+        };
+    }
+    release_comfyui_vram_inner(target_url).await
 }
 
 fn http_probe_client() -> &'static reqwest::Client {
@@ -2940,8 +3315,11 @@ fn http_probe_client() -> &'static reqwest::Client {
     })
 }
 
-async fn comfyui_alive(base_url: &str) -> bool {
-    let endpoint = format!("{}/system_stats", base_url.trim_end_matches('/'));
+async fn comfyui_queue_alive(base_url: &str) -> bool {
+    if base_url.trim().is_empty() {
+        return false;
+    }
+    let endpoint = format!("{}/queue", base_url.trim_end_matches('/'));
     matches!(
         http_probe_client()
             .get(&endpoint)
@@ -2950,6 +3328,36 @@ async fn comfyui_alive(base_url: &str) -> bool {
             .await,
         Ok(r) if r.status().is_success()
     )
+}
+
+async fn comfyui_queue_has_active_work(base_url: &str) -> bool {
+    if base_url.trim().is_empty() {
+        return false;
+    }
+    let endpoint = format!("{}/queue", base_url.trim_end_matches('/'));
+    let Ok(resp) = http_probe_client()
+        .get(&endpoint)
+        .timeout(std::time::Duration::from_millis(1500))
+        .send()
+        .await
+    else {
+        return false;
+    };
+    if !resp.status().is_success() {
+        return false;
+    }
+    let Ok(val) = resp.json::<Value>().await else {
+        return false;
+    };
+    let running = val
+        .get("queue_running")
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty());
+    let pending = val
+        .get("queue_pending")
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty());
+    running || pending
 }
 
 async fn release_comfyui_vram_inner(base_url: &str) -> VramReleaseResult {
@@ -2989,7 +3397,7 @@ async fn release_comfyui_vram_inner(base_url: &str) -> VramReleaseResult {
             comfyui_reachable: false,
             unloaded_models: false,
             message: format!(
-                "ComfyUI (127.0.0.1:8188) hiện đang tắt (0 MB chiếm dụng bởi ComfyUI). VRAM trống sẵn sàng: {} MB.",
+                "ComfyUI ({base_url}) hiện đang tắt (0 MB chiếm dụng bởi ComfyUI). VRAM trống sẵn sàng: {} MB.",
                 vram_after.free_mb
             ),
             vram_after,
@@ -3247,8 +3655,12 @@ mod tests {
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: None,
+            filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
             running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            free_vram_reader: fake_free_vram_reader(Ok("16000")),
+            internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            vram_hold_started: Default::default(),
         };
 
         // Enqueue 3 jobs back-to-back
@@ -3313,8 +3725,12 @@ Connection: close
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new(format!("http://127.0.0.1:{port}")),
             personal_lock_path: None,
+            filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
             running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            free_vram_reader: fake_free_vram_reader(Ok("16000")),
+            internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            vram_hold_started: Default::default(),
         };
         let job = queue
             .enqueue(EnqueueGpuJobInput {
@@ -3454,8 +3870,12 @@ Connection: close
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: Some(lock_file.clone()),
+            filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
             running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            free_vram_reader: fake_free_vram_reader(Ok("16000")),
+            internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            vram_hold_started: Default::default(),
         };
 
         let j1 = queue
@@ -3515,6 +3935,8 @@ Connection: close
             cancelled: flag.clone(),
             personal_comfyui_url: "http://127.0.0.1:9".to_string(),
             personal_lock_path: None,
+            filmforge_comfyui_url: "http://127.0.0.1:9".to_string(),
+            warnings: Default::default(),
         };
 
         let ps_script = format!(
@@ -3559,5 +3981,405 @@ Connection: close
         );
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn rem21_parses_comfy_output_and_routes_to_cinema_mux_args() {
+        let out = "SAVED=E:\\x\\a.png\nOUTPUT=E:\\x\\comfy_clip.mp4\n";
+        let parsed = parse_comfy_output_path(out).unwrap();
+        assert_eq!(parsed, PathBuf::from(r"E:\x\comfy_clip.mp4"));
+
+        let wav = Path::new(r"E:\x\master.wav");
+        let mp4 = Path::new(r"E:\x\final.mp4");
+        let vfx = Path::new(r"E:\x\vfx.png");
+
+        let args_img = build_cinema_mux_args(
+            Path::new(r"E:\x\frame.png"),
+            true,
+            Some(vfx),
+            wav,
+            mp4,
+            1280,
+            720,
+            24,
+        );
+        assert!(args_img.windows(2).any(|w| w == ["-loop", "1"]));
+        assert!(args_img.windows(2).any(|w| w == ["-i", r"E:\x\frame.png"]));
+        assert!(args_img.windows(2).any(|w| w == ["-c:v", "libx264"]));
+
+        let args_vid = build_cinema_mux_args(
+            Path::new(r"E:\x\comfy_clip.mp4"),
+            true,
+            None,
+            wav,
+            mp4,
+            1280,
+            720,
+            24,
+        );
+        assert!(args_vid.windows(2).any(|w| w == ["-i", r"E:\x\comfy_clip.mp4"]));
+        assert!(args_vid.windows(2).any(|w| w == ["-c:v", "libx264"]));
+
+        let args_raw = build_cinema_mux_args(
+            Path::new(r"E:\x\raw.mp4"),
+            false,
+            None,
+            wav,
+            mp4,
+            1280,
+            720,
+            24,
+        );
+        assert!(args_raw.windows(2).any(|w| w == ["-c:v", "copy"]));
+    }
+
+    #[test]
+    fn rem21_cinema_visual_falls_back_to_raw_render_when_comfy_output_is_missing_or_wrong() {
+        let dir = std::env::temp_dir().join(format!("akunarch_rem21_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let raw = dir.join("p_raw.mp4");
+        let clip = dir.join("p_comfy_clip.mp4");
+        let png = dir.join("p_comfy_preview.png");
+        let glb = dir.join("p_comfy.glb");
+        for f in [&raw, &clip, &png, &glb] {
+            std::fs::write(f, b"x").unwrap();
+        }
+        let s = |p: &Path| p.to_string_lossy().to_string();
+
+        // OUTPUT là video thật -> dùng bản ComfyUI
+        let out = format!("SAVED={}
+OUTPUT={}
+", s(&clip), s(&clip));
+        assert_eq!(select_cinema_visual(&out, &raw, false), (clip.clone(), true));
+        // OUTPUT là ảnh xem trước nhưng SAVED có video -> vẫn lấy video
+        let out = format!("SAVED={}
+SAVED={}
+OUTPUT={}
+", s(&png), s(&clip), s(&png));
+        assert_eq!(select_cinema_visual(&out, &raw, false), (clip.clone(), true));
+        // workflow video chỉ để lại ảnh xem trước -> KHÔNG nhận ảnh, dùng lại raw_mp4
+        let out = format!("SAVED={}
+OUTPUT={}
+", s(&png), s(&png));
+        assert_eq!(select_cinema_visual(&out, &raw, false), (raw.clone(), false));
+        // workflow ảnh (payload khai) -> chấp nhận ảnh đơn
+        assert_eq!(select_cinema_visual(&out, &raw, true), (png.clone(), true));
+        // không có OUTPUT / file không tồn tại / định dạng không phải hình-video -> dùng lại raw_mp4
+        for bad in [
+            "chỉ có log, không có OUTPUT".to_string(),
+            format!("OUTPUT={}
+", s(&dir.join("khong_ton_tai.mp4"))),
+            format!("SAVED={}
+OUTPUT={}
+", s(&glb), s(&glb)),
+        ] {
+            assert_eq!(select_cinema_visual(&bad, &raw, true), (raw.clone(), false), "{bad}");
+        }
+        assert!(raw.is_file(), "bản render Blender không được bị xóa");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rem21_job_warnings_are_formatted_for_error_log() {
+        assert_eq!(format_job_warnings(&[]), "");
+        let t = WorkerCancelToken::default();
+        t.warn("a".into());
+        t.warn("b".into());
+        assert_eq!(format_job_warnings(&t.warnings.lock().unwrap()), "Cảnh báo: a | b");
+    }
+
+    fn fake_free_vram_reader(result: Result<&'static str, &'static str>) -> FreeVramReader {
+        Arc::new(move || {
+            Box::pin(async move { result.map(str::to_string).map_err(str::to_string) })
+        })
+    }
+
+    #[test]
+    fn rem74_parse_free_vram_mb_from_nvidia_smi_csv() {
+        assert_eq!(parse_free_vram_mb("13824
+"), Some(13824));
+        assert_eq!(parse_free_vram_mb("  900 
+"), Some(900));
+        assert_eq!(parse_free_vram_mb("2048
+15000
+"), Some(15000), "nhiều GPU lấy card trống nhất");
+        assert_eq!(parse_free_vram_mb(""), None);
+        assert_eq!(parse_free_vram_mb("[N/A]
+"), None);
+        assert_eq!(parse_free_vram_mb("No devices were found"), None);
+    }
+
+    #[tokio::test]
+    async fn rem74_low_vram_hold_reason_holds_only_when_known_and_low_and_fails_open() {
+        let need = MIN_FREE_VRAM_MB_FOR_HEAVY_JOB;
+        let low = low_vram_hold_reason(need, &fake_free_vram_reader(Ok("1024
+"))).await;
+        assert!(low.is_some_and(|m| m.contains("1024") && m.contains(&need.to_string())));
+        assert!(low_vram_hold_reason(need, &fake_free_vram_reader(Ok("14000
+"))).await.is_none());
+        // nvidia-smi thiếu/lỗi/rác -> fail-open, không chặn job
+        assert!(low_vram_hold_reason(need, &fake_free_vram_reader(Err("không có nvidia-smi"))).await.is_none());
+        assert!(low_vram_hold_reason(need, &fake_free_vram_reader(Ok("[N/A]"))).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn rem74_queue_holds_heavy_job_when_free_vram_is_low_but_runs_light_and_fail_open() {
+        let tmp_db = std::env::temp_dir().join(format!(
+            "akunarch_rem74_vram_{}.db",
+            Utc::now().timestamp_nanos_opt().unwrap_or(74)
+        ));
+        let _ = open_akunarch_db_at(&tmp_db).unwrap();
+        let mk = |reader: FreeVramReader| GpuJobQueue {
+            db_path: tmp_db.clone(),
+            gpu_mutex: Arc::new(Mutex::new(None)),
+            wakeup: Arc::new(Notify::new()),
+            active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            personal_lock_path: None,
+            filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            free_vram_reader: reader,
+            internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            vram_hold_started: Default::default(),
+        };
+        let low = mk(fake_free_vram_reader(Ok("512")));
+        let job = low
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "blender".into(),
+                payload: json!({ "mode": "probe" }),
+            })
+            .unwrap();
+        assert!(!low.try_process_next_queued_job().await, "VRAM trống 512 MB phải giữ job nặng");
+        let held = low.get_job(job.id).unwrap();
+        assert_eq!(held.status, "queued");
+        assert!(held.error_log.contains("512"), "{}", held.error_log);
+
+        // nvidia-smi hỏng -> fail-open: job chạy tiếp
+        let broken = mk(fake_free_vram_reader(Err("nvidia-smi không chạy được")));
+        assert!(broken.try_process_next_queued_job().await);
+        assert_eq!(broken.get_job(job.id).unwrap().status, "completed");
+        let _ = std::fs::remove_file(&tmp_db);
+    }
+
+    fn fake_seq_vram_reader(
+        seq: Vec<&'static str>,
+        calls: Arc<AtomicUsize>,
+    ) -> FreeVramReader {
+        Arc::new(move || {
+            let i = calls.fetch_add(1, Ordering::SeqCst).min(seq.len() - 1);
+            let v = seq[i].to_string();
+            Box::pin(async move { Ok(v) })
+        })
+    }
+
+    fn rem74_test_queue(tag: &str, reader: FreeVramReader) -> (GpuJobQueue, PathBuf) {
+        let tmp_db = std::env::temp_dir().join(format!(
+            "akunarch_rem74_{tag}_{}.db",
+            Utc::now().timestamp_nanos_opt().unwrap_or(74)
+        ));
+        let _ = open_akunarch_db_at(&tmp_db).unwrap();
+        let q = GpuJobQueue {
+            db_path: tmp_db.clone(),
+            gpu_mutex: Arc::new(Mutex::new(None)),
+            wakeup: Arc::new(Notify::new()),
+            active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            personal_lock_path: None,
+            filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            free_vram_reader: reader,
+            internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            vram_hold_started: Default::default(),
+        };
+        (q, tmp_db)
+    }
+
+    fn rem74_enqueue(q: &GpuJobQueue, kind: &str) -> i64 {
+        q.enqueue(EnqueueGpuJobInput {
+            project_id: None,
+            worker_kind: kind.into(),
+            payload: json!({ "mode": "probe" }),
+        })
+        .unwrap()
+        .id
+    }
+
+    #[tokio::test]
+    async fn rem74_f1_own_release_runs_before_hold_and_hold_is_bounded() {
+        // sau khi app tự xả VRAM của mình, đọc lại thấy đủ -> job chạy, không giữ
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (q, db) = rem74_test_queue("f1a", fake_seq_vram_reader(vec!["512", "16000"], calls.clone()));
+        let id = rem74_enqueue(&q, "blender");
+        assert!(q.try_process_next_queued_job().await);
+        assert_eq!(q.get_job(id).unwrap().status, "completed");
+        assert_eq!(calls.load(Ordering::SeqCst), 2, "đọc, tự xả, đọc lại");
+        let _ = std::fs::remove_file(&db);
+
+        // VRAM bị giữ mãi: giữ job, nhưng quá hạn thì fail-open chạy tiếp
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (q, db) = rem74_test_queue("f1b", fake_seq_vram_reader(vec!["512"], calls));
+        let id = rem74_enqueue(&q, "blender");
+        assert!(!q.try_process_next_queued_job().await);
+        assert_eq!(q.get_job(id).unwrap().status, "queued");
+        let past = std::time::Instant::now()
+            .checked_sub(VRAM_HOLD_MAX + std::time::Duration::from_secs(1))
+            .expect("Instant đủ lớn");
+        q.vram_hold_started.lock().unwrap().insert(id, past);
+        assert!(q.try_process_next_queued_job().await, "quá hạn giữ -> fail-open");
+        assert_eq!(q.get_job(id).unwrap().status, "completed");
+        assert!(q.vram_hold_started.lock().unwrap().is_empty());
+        let _ = std::fs::remove_file(&db);
+    }
+
+    #[tokio::test]
+    async fn rem74_f5_held_heavy_job_does_not_block_light_job_behind_it() {
+        let (q, db) = rem74_test_queue("f5", fake_free_vram_reader(Ok("512")));
+        let heavy = rem74_enqueue(&q, "blender");
+        let light = rem74_enqueue(&q, "effectcraft");
+        assert!(q.try_process_next_queued_job().await, "job nhẹ phía sau phải chạy được");
+        assert_eq!(q.get_job(light).unwrap().status, "completed");
+        let held = q.get_job(heavy).unwrap();
+        assert_eq!(held.status, "queued");
+        assert!(held.error_log.contains("512"), "{}", held.error_log);
+        let _ = std::fs::remove_file(&db);
+    }
+
+    #[tokio::test]
+    async fn rem74_port_separation_and_filmforge_queue_guard() {
+        use std::io::{Read, Write};
+        use std::sync::atomic::AtomicUsize;
+
+        assert_eq!(INTERNAL_COMFYUI_URL, "http://127.0.0.1:8187");
+        assert_eq!(FILMFORGE_COMFYUI_URL, "http://127.0.0.1:8188");
+        assert_eq!(PERSONAL_COMFYUI_URL, "http://127.0.0.1:8189");
+
+        // Refuses to send /free to :8188 or :8189
+        let block_8188 = release_comfyui_vram_guarded(
+            "http://127.0.0.1:8188",
+            "http://127.0.0.1:9",
+            None,
+            "http://127.0.0.1:9",
+        )
+        .await;
+        assert!(!block_8188.unloaded_models);
+        assert!(block_8188.message.contains("8187"));
+
+        // Mock FilmForge :8188 /queue busy -> holds queued job (but still frees own :8187)
+        let ff_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let ff_port = ff_listener.local_addr().unwrap().port();
+        let ff_busy = Arc::new(AtomicBool::new(true));
+        let ff_busy_srv = ff_busy.clone();
+        let ff_stop = Arc::new(AtomicBool::new(false));
+        let ff_stop_srv = ff_stop.clone();
+        ff_listener.set_nonblocking(true).unwrap();
+        let ff_thread = std::thread::spawn(move || {
+            while !ff_stop_srv.load(Ordering::SeqCst) {
+                match ff_listener.accept() {
+                    Ok((mut s, _)) => {
+                        let mut buf = [0u8; 1024];
+                        let _ = s.read(&mut buf);
+                        let body = if ff_busy_srv.load(Ordering::SeqCst) {
+                            r#"{"queue_running":[["ff-1"]],"queue_pending":[]}"#
+                        } else {
+                            r#"{"queue_running":[],"queue_pending":[]}"#
+                        };
+                        let resp = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        );
+                        let _ = s.write_all(resp.as_bytes());
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
+        let internal_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let internal_port = internal_listener.local_addr().unwrap().port();
+        let free_hits = Arc::new(AtomicUsize::new(0));
+        let free_hits_srv = free_hits.clone();
+        let int_stop = Arc::new(AtomicBool::new(false));
+        let int_stop_srv = int_stop.clone();
+        internal_listener.set_nonblocking(true).unwrap();
+        let int_thread = std::thread::spawn(move || {
+            while !int_stop_srv.load(Ordering::SeqCst) {
+                match internal_listener.accept() {
+                    Ok((mut s, _)) => {
+                        let mut buf = [0u8; 1024];
+                        let n = s.read(&mut buf).unwrap_or(0);
+                        let req = String::from_utf8_lossy(&buf[..n]);
+                        if req.contains("POST /free") {
+                            free_hits_srv.fetch_add(1, Ordering::SeqCst);
+                        }
+                        let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
+        let internal_url = format!("http://127.0.0.1:{internal_port}");
+        let ff_url = format!("http://127.0.0.1:{ff_port}");
+
+        // REM-74: /free trên :8187 của chính mình vẫn phải gửi khi FilmForge bận (xả model của mình là nhường VRAM, không phải xâm phạm)
+        let freed_while_busy =
+            release_comfyui_vram_guarded(&internal_url, "http://127.0.0.1:9", None, &ff_url).await;
+        assert!(freed_while_busy.unloaded_models);
+        assert_eq!(free_hits.load(Ordering::SeqCst), 1, "must call /free on own :8187 even while FilmForge /queue is busy");
+
+        let tmp_db = std::env::temp_dir().join(format!(
+            "akunarch_rem74_test_{}.db",
+            Utc::now().timestamp_nanos_opt().unwrap_or(74)
+        ));
+        let _ = open_akunarch_db_at(&tmp_db).unwrap();
+        let queue = GpuJobQueue {
+            db_path: tmp_db.clone(),
+            gpu_mutex: Arc::new(Mutex::new(None)),
+            wakeup: Arc::new(Notify::new()),
+            active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            personal_lock_path: None,
+            filmforge_comfyui_url: Arc::new(ff_url.clone()),
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            free_vram_reader: fake_free_vram_reader(Ok("16000")),
+            internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            vram_hold_started: Default::default(),
+        };
+        let job = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "blender".into(),
+                payload: json!({ "mode": "probe" }),
+            })
+            .unwrap();
+        assert!(!queue.try_process_next_queued_job().await, "FilmForge /queue busy must hold job");
+        assert_eq!(queue.get_job(job.id).unwrap().status, "queued");
+
+        ff_busy.store(false, Ordering::SeqCst);
+        let allowed = release_comfyui_vram_guarded(&internal_url, "http://127.0.0.1:9", None, &ff_url).await;
+        assert!(allowed.unloaded_models);
+        assert_eq!(free_hits.load(Ordering::SeqCst), 2);
+        assert!(queue.try_process_next_queued_job().await, "Empty FilmForge /queue allows job");
+        assert_eq!(queue.get_job(job.id).unwrap().status, "completed");
+
+        ff_stop.store(true, Ordering::SeqCst);
+        int_stop.store(true, Ordering::SeqCst);
+        ff_thread.join().unwrap();
+        int_thread.join().unwrap();
+        let _ = std::fs::remove_file(&tmp_db);
     }
 }

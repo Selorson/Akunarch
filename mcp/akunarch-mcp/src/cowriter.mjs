@@ -5,8 +5,22 @@ import { join } from 'node:path';
 export const COWRITER_DB = join(process.env.LOCALAPPDATA ?? 'C:\\Users\\Admin\\AppData\\Local', 'Co-Writer', 'co_writer.db');
 const COLS = 'id, subject_key, kind, name, summary, visual_anchor, mention_count';
 
+export function toReadOnlySqliteUri(dbPath) {
+	const raw = String(dbPath ?? '').trim();
+	if (raw.startsWith('file:')) {
+		return raw.includes('mode=ro') ? raw : `${raw}${raw.includes('?') ? '&' : '?'}mode=ro`;
+	}
+	const normalized = raw
+		.replace(/\\/g, '/')
+		.replace(/%/g, '%25')
+		.replace(/\?/g, '%3F')
+		.replace(/#/g, '%23');
+	return `file:${normalized}?mode=ro`;
+}
+
 export function openCowriterRO(path = COWRITER_DB) {
-	const db = new DatabaseSync(path, { readOnly: true, timeout: 3000 });
+	const uri = toReadOnlySqliteUri(path);
+	const db = new DatabaseSync(uri, { readOnly: true, timeout: 3000 });
 	try {
 		db.exec('PRAGMA query_only = ON');
 		return db;

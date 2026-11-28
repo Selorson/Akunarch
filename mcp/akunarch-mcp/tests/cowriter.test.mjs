@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openCowriterRO, cowriterEntity, cowriterSearch } from '../src/cowriter.mjs';
+import { openCowriterRO, cowriterEntity, cowriterSearch, toReadOnlySqliteUri } from '../src/cowriter.mjs';
 import { buildPushArgs } from '../src/selorson.mjs';
 
 let dir, path;
@@ -35,7 +35,9 @@ test('cowriterSearch lọc kind, sắp theo mention_count', () => {
 	db.close();
 });
 
-test('Co-Writer mở chỉ-đọc: ghi phải bị từ chối', () => {
+test('Co-Writer mở chỉ-đọc qua SQLite URI ?mode=ro: ghi phải bị từ chối', () => {
+	const uri = toReadOnlySqliteUri(path);
+	assert.ok(uri.startsWith('file:') && uri.endsWith('?mode=ro'), uri);
 	const db = openCowriterRO(path);
 	assert.throws(() => db.exec("INSERT INTO story_entities(name) VALUES('x')"));
 	db.close();

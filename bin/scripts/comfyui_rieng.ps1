@@ -29,10 +29,11 @@ if (Test-Port 8189) {
     exit
 }
 
-# Akunarch đang dùng card? Kiểm đủ cổng 8188, Blender, worker Python CUDA (Hunyuan3D / Splat / TTS / Comfy) và bảng gpu_jobs chỉ-đọc
+# Akunarch hoặc FilmForge đang dùng card? Kiểm đủ cổng 8187 (Akunarch), 8188 (FilmForge), Blender, worker Python CUDA (Hunyuan3D / Splat / TTS / Comfy) và bảng gpu_jobs chỉ-đọc
 function Get-AkunarchBusy {
     $why = @()
-    if (Test-Port 8188) { $why += 'ComfyUI của Akunarch (cổng 8188)' }
+    if (Test-Port 8187) { $why += 'ComfyUI của Akunarch (cổng 8187)' }
+    if (Test-Port 8188) { $why += 'ComfyUI của FilmForge (cổng 8188)' }
     if (Get-Process blender -ErrorAction SilentlyContinue) { $why += 'Blender' }
     try {
         $pyGpu = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue |
