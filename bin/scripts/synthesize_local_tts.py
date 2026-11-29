@@ -26,11 +26,12 @@ import tempfile
 import time
 from pathlib import Path
 
-HF_CACHE_DIR = r"D:\hf-cache"
-VIENEU_REPO = Path(r"E:\Akunarch\repos\VieNeu-TTS")
-VIENEU_PYTHON = VIENEU_REPO / ".venv" / "Scripts" / "python.exe"
-OMNIVOICE_REPO = Path(r"E:\Akunarch\repos\OmniVoice")
-OMNIVOICE_PYTHON = OMNIVOICE_REPO / ".venv" / "Scripts" / "python.exe"
+HF_CACHE_DIR = os.environ.get("HF_HOME", r"D:\hf-cache")
+VIENEU_REPO = Path(os.environ.get("AKUNARCH_VIENEU_DIR", r"E:\Akunarch\repos\VieNeu-TTS"))
+VIENEU_PYTHON = Path(os.environ.get("AKUNARCH_VIENEU_PY", str(VIENEU_REPO / ".venv" / "Scripts" / "python.exe")))
+OMNIVOICE_REPO = Path(os.environ.get("AKUNARCH_OMNIVOICE_DIR", r"E:\Akunarch\repos\OmniVoice"))
+OMNIVOICE_PYTHON = Path(os.environ.get("AKUNARCH_OMNIVOICE_PY", str(OMNIVOICE_REPO / ".venv" / "Scripts" / "python.exe")))
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 
 SOUTHERN_VI_DEFAULT_VOICES = {
     "female": "Thùy Dung",
@@ -266,6 +267,7 @@ def _dispatch_worker_subprocess(python_exe: Path, worker_name: str, items: list[
             encoding="utf-8",
             errors="replace",
             timeout=600,
+            creationflags=CREATE_NO_WINDOW,
         )
         if proc.returncode != 0:
             err_tail = "\n".join((proc.stderr or proc.stdout).splitlines()[-15:])
@@ -279,6 +281,10 @@ def _dispatch_worker_subprocess(python_exe: Path, worker_name: str, items: list[
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Sequential Local TTS Synthesizer (VieNeu-TTS + OmniVoice)")
     parser.add_argument("--lang", default="vi", choices=["vi", "en"], help="Language for single-line mode")
     parser.add_argument("--text", default="", help="Text to synthesize in single-line mode")
@@ -321,15 +327,31 @@ def main() -> int:
     en_items = [it for it in items if not str(it.get("lang", "vi")).lower().startswith("vi")]
 
     all_results: list[dict] = []
+    worker_errors: list[str] = []
     if vi_items:
-        all_results.extend(_dispatch_worker_subprocess(VIENEU_PYTHON, "vieneu", vi_items))
+        try:
+            all_results.extend(_dispatch_worker_subprocess(VIENEU_PYTHON, "vieneu", vi_items))
+        except Exception as exc:
+            worker_errors.append(f"VI (VieNeu-TTS): {exc}")
     if en_items:
-        all_results.extend(_dispatch_worker_subprocess(OMNIVOICE_PYTHON, "omnivoice", en_items))
+        try:
+            all_results.extend(_dispatch_worker_subprocess(OMNIVOICE_PYTHON, "omnivoice", en_items))
+        except Exception as exc:
+            worker_errors.append(f"EN (OmniVoice): {exc}")
 
-    summary = {"ok": True, "count": len(all_results), "items": all_results}
+    summary = {
+        "ok": len(worker_errors) == 0,
+        "count": len(all_results),
+        "items": all_results,
+        "errors": worker_errors,
+    }
     if args.report_json:
         Path(args.report_json).parent.mkdir(parents=True, exist_ok=True)
         Path(args.report_json).write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    if worker_errors:
+        print(f"[LOCAL_TTS_PARTIAL_OR_ERR] {json.dumps(summary, ensure_ascii=False)}", file=sys.stderr)
+        return 1
 
     print(f"[LOCAL_TTS_OK] {json.dumps(summary, ensure_ascii=False)}")
     return 0

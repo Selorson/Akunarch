@@ -14,7 +14,12 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
-const TOOLS = 'E:\\Akunarch\\bin\\tools';
+const LOCAL_TOOLS = path.resolve(import.meta.dirname, '..', 'tools');
+const TOOLS =
+	process.env.AKUNARCH_TOOLS_DIR ||
+	(fs.existsSync(path.join(LOCAL_TOOLS, 'gltf-transform', 'package.json'))
+		? LOCAL_TOOLS
+		: 'E:\\Akunarch\\bin\\tools');
 const KTX = path.join(TOOLS, 'ktx-software', 'bin', 'ktx.exe');
 const req = createRequire(path.join(TOOLS, 'gltf-transform', 'package.json'));
 const { NodeIO } = req('@gltf-transform/core');
@@ -51,11 +56,19 @@ const report = [];
 try {
 	root.listTextures().forEach((tex, i) => {
 		if (tex.getMimeType() !== 'image/ktx2') throw new Error(`Texture ${tex.getName()} chưa là KTX2 (${tex.getMimeType()})`);
-		const src = path.join(tmp, `${i}_in.ktx2`);
-		const dst = path.join(tmp, `${i}_bc7.ktx2`);
-		fs.writeFileSync(src, tex.getImage());
-		execFileSync(KTX, ['transcode', '--target', 'bc7', '--zstd', '18', src, dst], { stdio: 'pipe' });
-		const out = fs.readFileSync(dst);
+		const imgBytes = Buffer.from(tex.getImage());
+		const existingVk = imgBytes.length >= 16 ? imgBytes.readUInt32LE(12) : 0;
+		let out = imgBytes;
+		if (existingVk !== VK_BC7_UNORM && existingVk !== VK_BC7_SRGB) {
+			const src = path.join(tmp, `${i}_in.ktx2`);
+			const dst = path.join(tmp, `${i}_bc7.ktx2`);
+			fs.writeFileSync(src, imgBytes);
+			execFileSync(KTX, ['transcode', '--target', 'bc7', '--zstd', '18', src, dst], {
+				stdio: 'pipe',
+				windowsHide: true
+			});
+			out = fs.readFileSync(dst);
+		}
 		const vk = out.readUInt32LE(12);
 		const wantSrgb = colorTex.has(tex) && !dataTex.has(tex);
 		const wantLinear = dataTex.has(tex) && !colorTex.has(tex);

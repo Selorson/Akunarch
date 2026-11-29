@@ -206,7 +206,7 @@ pub(crate) mod sys {
     pub(crate) enum PdhState {
         Uninitialized,
         Ready(Pdh),
-        Unavailable,
+        Unavailable(std::time::Instant),
     }
 
     static PDH: Mutex<PdhState> = Mutex::new(PdhState::Uninitialized);
@@ -327,13 +327,30 @@ pub(crate) mod sys {
     }
 
     pub fn sample(root: u32) -> AppVramSample {
-        let Ok(mut guard) = PDH.lock() else {
+        // Thử khóa có trần thời gian (tối đa ~600 ms): nếu một luồng khác đang lấy mẫu PDH bình thường (~50–150 ms)
+        // thì chờ luồng đó nhả khóa để không rớt mẫu giả tạo; nếu driver WDDM bị treo cứng vĩnh viễn thì vẫn thoát an toàn.
+        let mut guard_opt = None;
+        for attempt in 0..12 {
+            if let Ok(g) = PDH.try_lock() {
+                guard_opt = Some(g);
+                break;
+            }
+            if attempt < 11 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+        let Some(mut guard) = guard_opt else {
             return AppVramSample::default();
         };
-        if matches!(*guard, PdhState::Uninitialized) {
+        let should_reopen = match *guard {
+            PdhState::Uninitialized => true,
+            PdhState::Unavailable(since) => since.elapsed() >= std::time::Duration::from_secs(30),
+            PdhState::Ready(_) => false,
+        };
+        if should_reopen {
             *guard = match open() {
                 Some(p) => PdhState::Ready(p),
-                None => PdhState::Unavailable,
+                None => PdhState::Unavailable(std::time::Instant::now()),
             };
         }
         let PdhState::Ready(ref pdh) = *guard else {

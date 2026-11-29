@@ -21,7 +21,43 @@ pub fn akunarch_data_dir() -> PathBuf {
             return PathBuf::from(local_app_data).join("Akunarch");
         }
     }
-    PathBuf::from(r"E:\Akunarch\.localdata")
+    if let Ok(user_profile) = std::env::var("USERPROFILE") {
+        if !user_profile.trim().is_empty() {
+            return PathBuf::from(user_profile)
+                .join("AppData")
+                .join("Local")
+                .join("Akunarch");
+        }
+    }
+    std::env::temp_dir().join("Akunarch-LocalData")
+}
+
+/// Resolves the root workspace/install directory containing `bin/` and `concepts/`
+/// (`AKUNARCH_ROOT` -> ancestor of `current_exe()` containing `bin/scripts` -> `E:\Akunarch` -> `%USERPROFILE%\Akunarch`).
+pub fn akunarch_install_root() -> PathBuf {
+    if let Ok(custom) = std::env::var("AKUNARCH_ROOT") {
+        let trimmed = custom.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for anc in exe.ancestors().skip(1) {
+            if anc.join("bin").join("scripts").is_dir() || anc.join("bin").join("materialcraft-cli.exe").is_file() {
+                return anc.to_path_buf();
+            }
+        }
+    }
+    let canonical_e = PathBuf::from(r"E:\Akunarch");
+    if canonical_e.is_dir() || Path::new(r"E:\").exists() {
+        return canonical_e;
+    }
+    if let Ok(user_profile) = std::env::var("USERPROFILE") {
+        if !user_profile.trim().is_empty() {
+            return PathBuf::from(user_profile).join("Akunarch");
+        }
+    }
+    std::env::temp_dir().join("Akunarch")
 }
 
 pub fn akunarch_db_path() -> PathBuf {
@@ -35,7 +71,17 @@ pub fn akunarch_projects_root() -> PathBuf {
             return PathBuf::from(trimmed);
         }
     }
-    PathBuf::from(r"E:\Akunarch\projects")
+    let default_e = PathBuf::from(r"E:\Akunarch\projects");
+    if default_e.is_dir() || Path::new(r"E:\").exists() {
+        return default_e;
+    }
+    // Trên máy người dùng không có ổ E:, tự lùi về thư mục dự án độc lập ngoài akunarch_data_dir()
+    if let Ok(user_profile) = std::env::var("USERPROFILE") {
+        if !user_profile.trim().is_empty() {
+            return PathBuf::from(user_profile).join("Akunarch").join("projects");
+        }
+    }
+    std::env::temp_dir().join("Akunarch-Projects")
 }
 
 pub fn open_akunarch_db() -> Result<Connection, String> {
@@ -221,13 +267,23 @@ pub fn set_setting(conn: &Connection, key: &str, value: &str) -> Result<(), Stri
 }
 
 pub fn scan_and_index_local_assets(conn: &Connection) -> Result<Vec<AssetLibraryRow>, String> {
-    let polyhaven_root = Path::new(r"E:\Tools-3D\polyhaven");
+    let polyhaven_root = std::env::var("AKUNARCH_POLYHAVEN_DIR")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"E:\Tools-3D\polyhaven"));
     if polyhaven_root.is_dir() {
-        index_polyhaven_dir(conn, polyhaven_root)?;
+        index_polyhaven_dir(conn, &polyhaven_root)?;
     }
-    let ai_meshes_root = Path::new(r"E:\Tools-3D\ai_meshes");
+    let ai_meshes_root = std::env::var("AKUNARCH_AI_MESHES_DIR")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"E:\Tools-3D\ai_meshes"));
     if ai_meshes_root.is_dir() {
-        if let Ok(entries) = std::fs::read_dir(ai_meshes_root) {
+        if let Ok(entries) = std::fs::read_dir(&ai_meshes_root) {
             for entry in entries.flatten() {
                 let p = entry.path();
                 if p.is_file()
@@ -255,6 +311,14 @@ pub fn scan_and_index_local_assets(conn: &Connection) -> Result<Vec<AssetLibrary
         }
     }
     list_asset_library(conn)
+}
+
+fn polyhaven_kind_prefix(kind_hint: &str) -> &'static str {
+    match kind_hint {
+        "hdris" => "ph-hdri",
+        "models" => "ph-mdl",
+        _ => "ph-tex",
+    }
 }
 
 fn index_polyhaven_dir(conn: &Connection, root: &Path) -> Result<(), String> {
@@ -296,7 +360,7 @@ fn upsert_polyhaven_folder(conn: &Connection, dir: &Path, kind_hint: &str) {
         .and_then(|n| n.to_str())
         .unwrap_or("pbr")
         .to_lowercase();
-    let slug = format!("ph-{}", raw_name.replace('_', "-"));
+    let slug = format!("{}-{}", polyhaven_kind_prefix(kind_hint), raw_name.replace('_', "-"));
     let category = match kind_hint {
         "hdris" => "hdr_env",
         "models" => {
@@ -361,13 +425,18 @@ fn upsert_polyhaven_file(conn: &Connection, file: &Path, kind_hint: &str) {
         .and_then(|s| s.to_str())
         .unwrap_or("asset")
         .to_lowercase();
-    let slug = format!("ph-{}", stem.replace('_', "-"));
-    let category = if kind_hint == "hdris"
+    let is_hdri = kind_hint == "hdris"
         || file
             .extension()
             .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("hdr") || e.eq_ignore_ascii_case("exr"))
-    {
+            .is_some_and(|e| e.eq_ignore_ascii_case("hdr") || e.eq_ignore_ascii_case("exr"));
+    let prefix = if is_hdri {
+        "ph-hdri"
+    } else {
+        polyhaven_kind_prefix(kind_hint)
+    };
+    let slug = format!("{prefix}-{}", stem.replace('_', "-"));
+    let category = if is_hdri {
         "hdr_env"
     } else {
         "pbr_material"
@@ -487,6 +556,31 @@ mod tests {
             set_setting(&c3, "probe_key", "v2").unwrap();
             assert_eq!(get_setting(&c3, "probe_key").as_deref(), Some("v2"));
         }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn vertical_audit_polyhaven_slug_prefixes_prevent_cross_category_clobber() {
+        let dir = std::env::temp_dir().join(format!("akunarch_ph_audit_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("textures").join("aerial_rock")).unwrap();
+        std::fs::create_dir_all(dir.join("models").join("aerial_rock")).unwrap();
+        std::fs::create_dir_all(dir.join("hdris")).unwrap();
+        std::fs::write(dir.join("textures").join("aerial_rock").join("diff_2k.jpg"), b"jpg").unwrap();
+        std::fs::write(dir.join("models").join("aerial_rock").join("aerial_rock.glb"), b"glTF").unwrap();
+        std::fs::write(dir.join("hdris").join("aerial_rock.hdr"), b"#?RADIANCE").unwrap();
+
+        let conn = Connection::open_in_memory().unwrap();
+        init_schema(&conn).unwrap();
+        index_polyhaven_dir(&conn, &dir).unwrap();
+
+        let rows = list_asset_library(&conn).unwrap();
+        let slugs: Vec<&str> = rows.iter().map(|r| r.slug.as_str()).collect();
+        assert!(slugs.contains(&"ph-tex-aerial-rock"), "missing texture slug: {slugs:?}");
+        assert!(slugs.contains(&"ph-mdl-aerial-rock"), "missing model slug: {slugs:?}");
+        assert!(slugs.contains(&"ph-hdri-aerial-rock"), "missing hdri slug: {slugs:?}");
+        assert_eq!(rows.len(), 3);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

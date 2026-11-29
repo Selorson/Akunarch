@@ -22,7 +22,11 @@
 		lastFinishedGpuCount: number;
 		onSelectSlug: (slug: string) => void;
 		onCreateProject: (input: CreateProjectInput) => Promise<void>;
-		onProjectMutated: (updated: ProjectRecord, notice?: string) => Promise<void>;
+		onProjectMutated: (
+			updated: ProjectRecord,
+			notice?: string,
+			expectedSlug?: string
+		) => Promise<void>;
 		onEnqueueGpuForProject: (
 			project: ProjectRecord,
 			workerKind: string,
@@ -114,7 +118,45 @@
 	let rigCtrl: {
 		captureBackdropDataUrl: () => { beauty: string; depth: string } | null;
 		syncRigFromCamera: () => void;
+		updateLiveEnv: (fov: number, exposure: number, weather: string) => void;
 	} | null = null;
+
+	const FORBIDDEN_RULE_34_TERMS = [
+		'trang tử',
+		'trang chu',
+		'zhuangzi',
+		'khổng tử',
+		'confucius',
+		'lão tử',
+		'laozi',
+		'nietzsche',
+		'dostoevsky',
+		'kant',
+		'kantian',
+		'john rawls',
+		'rawls',
+		'rawlsian',
+		'schopenhauer',
+		'heidegger',
+		'kierkegaard',
+		'evagrius',
+		'ponticus',
+		'steins;gate',
+		'lượng tử',
+		'quantum',
+		'entropy',
+		'relativity',
+		'spacetime',
+		'wavefunction'
+	];
+
+	const FORBIDDEN_TERM_MATCHERS = FORBIDDEN_RULE_34_TERMS.map((term) => {
+		const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		return {
+			term,
+			re: new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu')
+		};
+	});
 
 	let selectedNode = $derived.by(() => {
 		if (!episode || episode.nodes.length === 0) return null;
@@ -146,20 +188,9 @@
 					message: `Cấm trợ từ 'ạ' trái phương ngữ Nam Bộ tại ${loc}`
 				});
 			}
-			const combined = `${vi}\n${en}`.toLowerCase();
-			for (const term of [
-				'lượng tử',
-				'quantum',
-				'entropy',
-				'relativity',
-				'spacetime',
-				'wavefunction',
-				'nietzsche',
-				'kant',
-				'trang tử',
-				'steins;gate'
-			]) {
-				if (combined.includes(term)) {
+			const combined = `${vi}\n${en}`;
+			for (const { term, re } of FORBIDDEN_TERM_MATCHERS) {
+				if (re.test(combined)) {
 					out.push({
 						severity: 'blocker',
 						rule_code: 'RULE_34_SUBTEXT_ONLY',
@@ -169,11 +200,47 @@
 				}
 			}
 		};
-		checkViEn('synopsis', episode.synopsis_vi, episode.synopsis_en);
+		checkViEn('synopsis', episode.synopsis_vi ?? '', episode.synopsis_en ?? '');
 		for (const n of episode.nodes) {
-			checkViEn(`node:${n.id}`, n.text_vi, n.text_en);
+			checkViEn(`node:${n.id}`, n.text_vi ?? '', n.text_en ?? '');
+			for (const ch of n.choices ?? []) {
+				checkViEn(`choice:${ch.id}`, ch.label_vi ?? '', ch.label_en ?? '');
+			}
+			for (const hs of n.hotspots ?? []) {
+				checkViEn(
+					`hotspot:${hs.id}`,
+					`${hs.label_vi ?? ''} ${hs.inspect_vi ?? ''}`,
+					`${hs.label_en ?? ''} ${hs.inspect_en ?? ''}`
+				);
+			}
+		}
+		for (const tip of episode.tips ?? []) {
+			checkViEn(
+				`tip:${tip.id}`,
+				`${tip.term_vi ?? ''} ${tip.body_vi ?? ''}`,
+				`${tip.term_en ?? ''} ${tip.body_en ?? ''}`
+			);
+		}
+		for (const sh of episode.memory_shards ?? []) {
+			checkViEn(
+				`shard:${sh.id}`,
+				`${sh.title_vi ?? ''} ${sh.echo_vi ?? ''}`,
+				`${sh.title_en ?? ''} ${sh.echo_en ?? ''}`
+			);
 		}
 		return out;
+	});
+
+	let combinedLintIssues = $derived.by(() => {
+		const seen = new Set<string>();
+		const merged: VnLintIssue[] = [];
+		for (const iss of [...liveClientLintIssues, ...lintIssues]) {
+			const key = `${iss.location}:${iss.rule_code}:${iss.message}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
+			merged.push(iss);
+		}
+		return merged;
 	});
 
 	let sourceGlbPathForRig = $derived.by(() => {
@@ -218,12 +285,17 @@
 			episode = loaded;
 			loadedEpisodeSlug = slug;
 			baselineEpisodeJson = JSON.stringify(loaded);
+			const entryNode =
+				loaded.nodes.find((n) => n.id === loaded.entry_node_id) ?? loaded.nodes[0] ?? null;
+			const entryId = entryNode?.id ?? 'n01_arrival';
 			if (!loaded.nodes.some((n) => n.id === selectedNodeId)) {
-				selectedNodeId = loaded.entry_node_id || loaded.nodes[0]?.id || 'n01_arrival';
+				selectedNodeId = entryId;
 			}
-			playNodeId = loaded.entry_node_id || loaded.nodes[0]?.id || 'n01_arrival';
-			unlockedTips = [...(loaded.nodes[0]?.unlock_tip_ids ?? [])];
-			unlockedShards = loaded.nodes[0]?.unlock_shard_id ? [loaded.nodes[0].unlock_shard_id] : [];
+			playNodeId = entryId;
+			unlockedTips = [...(entryNode?.unlock_tip_ids ?? [])];
+			unlockedShards = entryNode?.unlock_shard_id ? [entryNode.unlock_shard_id] : [];
+			inspectedHotspot = null;
+			showTipsDrawer = false;
 			lintIssues = [];
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
@@ -231,6 +303,13 @@
 			loadingEp = false;
 		}
 	}
+
+	$effect(() => {
+		return () => {
+			voiceAudioEl?.pause();
+			bgmAudioEl?.pause();
+		};
+	});
 
 	$effect(() => {
 		const slug = activeProject?.slug;
@@ -247,17 +326,66 @@
 		});
 	});
 
-	// Play voice automatically when stepping nodes in Play Preview
+	// Play voice automatically when stepping nodes in Play Preview, and stop stale voice on silent nodes / mode switch
 	$effect(() => {
 		const node = playNode;
 		const lang = previewLang;
 		const mode = stageViewMode;
-		if (mode !== 'play' || !node || !voiceAudioEl) return;
+		const el = voiceAudioEl;
+		if (!el) return;
+		if (mode !== 'play' || !node) {
+			el.pause();
+			return;
+		}
 		const vPath = lang === 'vi' ? node.voice_vi_path : node.voice_en_path;
 		if (vPath && vPath.trim()) {
-			voiceAudioEl.src = mediaUrl(vPath);
-			void voiceAudioEl.play().catch(() => {});
+			el.src = mediaUrl(vPath);
+			void el.play().catch(() => {});
+		} else {
+			el.pause();
+			el.removeAttribute('src');
 		}
+	});
+
+	// Play or pause background music smoothly across nodes in Play Preview
+	let currentBgmUrl = '';
+	$effect(() => {
+		const mode = stageViewMode;
+		const node = playNode;
+		const ep = episode;
+		const projBgm = activeProject?.manifest.bgm_audio_path ?? null;
+		const el = bgmAudioEl;
+		if (!el) return;
+		if (mode !== 'play' || !ep || !node) {
+			el.pause();
+			currentBgmUrl = '';
+			return;
+		}
+		const bgmPath = node.bgm_override_path?.trim() || ep.bgm_path?.trim() || projBgm?.trim() || '';
+		if (!bgmPath) {
+			el.pause();
+			currentBgmUrl = '';
+			return;
+		}
+		const nextUrl = mediaUrl(bgmPath);
+		if (currentBgmUrl !== nextUrl) {
+			currentBgmUrl = nextUrl;
+			el.src = nextUrl;
+			el.volume = 0.42;
+			void el.play().catch(() => {});
+		} else if (el.paused) {
+			el.volume = 0.42;
+			void el.play().catch(() => {});
+		}
+	});
+
+	// Live sync FOV, Exposure, and Weather to 3D Camera Rig without tearing down WebGL lease
+	$effect(() => {
+		const fov = episode?.camera_rig.fov_deg ?? 36;
+		const exp = episode?.camera_rig.exposure ?? 1.08;
+		const weather = episode?.camera_rig.weather ?? 'mist';
+		if (stageViewMode !== 'rig3d') return;
+		rigCtrl?.updateLiveEnv(fov, exp, weather);
 	});
 
 	// C2: 🧹 hoặc job GPU nặng sắp chạy → thoát rig3d (về play 2D) để nhường VRAM
@@ -449,6 +577,20 @@
 						Math.round(controls.target.z * 100) / 100
 					];
 				},
+				updateLiveEnv: (fov: number, exposure: number, nextWeather: string) => {
+					if (disposed || tornDown || !lease.active) return;
+					camera.fov = Math.min(90, Math.max(18, Number(fov) || 36));
+					camera.updateProjectionMatrix();
+					renderer.toneMappingExposure = Math.min(2.5, Math.max(0.4, Number(exposure) || 1.08));
+					bgLinear.set(nextWeather === 'sunset' ? '#1c1420' : '#0c1522');
+					applyBackground(renderer.toneMappingExposure);
+					if (scene.fog instanceof THREE.FogExp2) {
+						scene.fog.color.set(nextWeather === 'sunset' ? '#251824' : '#0e1c2b');
+						scene.fog.density = nextWeather === 'clear' ? 0.004 : 0.014;
+					}
+					key.color.set(nextWeather === 'sunset' ? '#ffbe82' : '#fff0d4');
+					requestRender();
+				},
 				captureBackdropDataUrl: () => {
 					const w = 2560;
 					const h = 1440;
@@ -456,6 +598,7 @@
 					const prevW = Math.max(320, host.clientWidth);
 					const prevH = Math.max(200, host.clientHeight);
 					const prevMat = scene.overrideMaterial;
+					const prevBg = scene.background;
 					let depthMat: InstanceType<typeof THREE.MeshDepthMaterial> | null = null;
 					try {
 						renderer.setPixelRatio(1);
@@ -474,12 +617,14 @@
 
 						depthMat = new THREE.MeshDepthMaterial();
 						scene.overrideMaterial = depthMat;
+						scene.background = new THREE.Color(0x000000);
 						renderer.setRenderTarget(null);
 						renderer.render(scene, camera);
 						const depth = renderer.domElement.toDataURL('image/png');
 						return { beauty, depth };
 					} finally {
 						scene.overrideMaterial = prevMat;
+						scene.background = prevBg;
 						depthMat?.dispose();
 						renderer.setPixelRatio(dpr());
 						renderer.setSize(prevW, prevH, false);
@@ -491,6 +636,14 @@
 					}
 				}
 			};
+			const initRig = untrack(() => episode?.camera_rig);
+			if (initRig) {
+				rigCtrl.updateLiveEnv(
+					initRig.fov_deg ?? 36,
+					initRig.exposure ?? 1.08,
+					initRig.weather ?? 'mist'
+				);
+			}
 			requestRender();
 		})().catch((err) => {
 			console.error('[vn-rig3d] Lỗi dựng sân khấu 3D:', err);
@@ -503,37 +656,53 @@
 		};
 	});
 
-	async function handleSaveEpisode() {
-		if (!activeProject || !episode) return;
+	const MAX_IPC_UPLOAD_BYTES = 64 * 1024 * 1024;
+
+	async function handleSaveEpisode(): Promise<boolean> {
+		if (!activeProject || !episode || savingEp || loadedEpisodeSlug !== activeProject.slug) {
+			return false;
+		}
+		const targetSlug = activeProject.slug;
 		savingEp = true;
 		try {
 			rigCtrl?.syncRigFromCamera();
-			const res = await api.vnSaveEpisode(activeProject.slug, episode);
-			episode = res.episode;
-			loadedEpisodeSlug = activeProject.slug;
-			baselineEpisodeJson = JSON.stringify(res.episode);
-			lintIssues = res.lint_issues;
-			await onProjectMutated(res.project, `Đã lưu kịch bản VN '${episode.title_vi}'.`);
+			const res = await api.vnSaveEpisode(targetSlug, episode);
+			if (activeProject?.slug === targetSlug) {
+				episode = res.episode;
+				loadedEpisodeSlug = targetSlug;
+				baselineEpisodeJson = JSON.stringify(res.episode);
+				lintIssues = res.lint_issues;
+			}
+			await onProjectMutated(res.project, `Đã lưu kịch bản VN '${res.episode.title_vi}'.`, targetSlug);
+			return true;
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
+			return false;
 		} finally {
 			savingEp = false;
 		}
 	}
 
 	async function handlePackVnZip() {
-		if (!activeProject || !episode) return;
+		if (!activeProject || !episode || savingEp || loadedEpisodeSlug !== activeProject.slug) return;
+		const targetSlug = activeProject.slug;
 		savingEp = true;
 		try {
-			const saved = await api.vnSaveEpisode(activeProject.slug, episode);
-			episode = saved.episode;
-			loadedEpisodeSlug = activeProject.slug;
-			baselineEpisodeJson = JSON.stringify(saved.episode);
-			const packed = await api.vnPackEpisode(activeProject.slug);
-			lintIssues = packed.lint_issues;
+			rigCtrl?.syncRigFromCamera();
+			const saved = await api.vnSaveEpisode(targetSlug, episode);
+			if (activeProject?.slug === targetSlug) {
+				episode = saved.episode;
+				loadedEpisodeSlug = targetSlug;
+				baselineEpisodeJson = JSON.stringify(saved.episode);
+			}
+			const packed = await api.vnPackEpisode(targetSlug);
+			if (activeProject?.slug === targetSlug) {
+				lintIssues = packed.lint_issues;
+			}
 			await onProjectMutated(
 				packed.project,
-				`Đã đóng gói ${packed.zip_path} (${packed.bundled_files_count} tệp lồng tiếng/phông nền · ${Math.round(packed.size_bytes / 1024)} KB).`
+				`Đã đóng gói ${packed.zip_path} (${packed.bundled_files_count} tệp lồng tiếng/phông nền · ${Math.round(packed.size_bytes / 1024)} KB).`,
+				targetSlug
 			);
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
@@ -543,33 +712,51 @@
 	}
 
 	async function handleCaptureRigToNodeBackdrop() {
-		if (!activeProject || !episode || !selectedNode || !rigCtrl) return;
+		if (
+			!activeProject ||
+			!episode ||
+			!selectedNode ||
+			!rigCtrl ||
+			savingEp ||
+			loadedEpisodeSlug !== activeProject.slug
+		) {
+			return;
+		}
+		const targetSlug = activeProject.slug;
+		const targetNodeId = selectedNode.id;
 		savingEp = true;
 		try {
 			rigCtrl.syncRigFromCamera();
 			const cap = rigCtrl.captureBackdropDataUrl();
 			if (!cap) return;
 			const savedPlate = await api.projectsSaveMangaPlates(
-				activeProject.slug,
+				targetSlug,
 				2560,
 				1440,
 				cap.beauty,
 				cap.depth,
-				`vn_${selectedNode.id}`
+				`vn_${targetNodeId}`
 			);
-			selectedNode.backdrop_path = savedPlate.beauty_plate_path;
-			if (!episode.default_backdrop_path) {
-				episode.default_backdrop_path = savedPlate.beauty_plate_path;
+			const uniqueBeautyPath = savedPlate.plate?.beauty_path || savedPlate.beauty_plate_path;
+			const nodeToBind = episode.nodes.find((n) => n.id === targetNodeId);
+			if (nodeToBind) {
+				nodeToBind.backdrop_path = uniqueBeautyPath;
 			}
-			const res = await api.vnSaveEpisode(activeProject.slug, episode);
-			episode = res.episode;
-			loadedEpisodeSlug = activeProject.slug;
-			baselineEpisodeJson = JSON.stringify(res.episode);
+			if (!episode.default_backdrop_path) {
+				episode.default_backdrop_path = uniqueBeautyPath;
+			}
+			const res = await api.vnSaveEpisode(targetSlug, episode);
+			if (activeProject?.slug === targetSlug) {
+				episode = res.episode;
+				loadedEpisodeSlug = targetSlug;
+				baselineEpisodeJson = JSON.stringify(res.episode);
+				stageViewMode = 'play';
+			}
 			await onProjectMutated(
 				res.project,
-				`Đã chụp Camera Rig 3D 2K và gắn làm bối cảnh cho node '${selectedNode.id}'.`
+				`Đã chụp Camera Rig 3D 2K và gắn làm bối cảnh riêng cho node '${targetNodeId}'.`,
+				targetSlug
 			);
-			stageViewMode = 'play';
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
 		} finally {
@@ -578,8 +765,12 @@
 	}
 
 	async function handleSynthesizeLine(lang: 'vi' | 'en') {
-		if (!activeProject || !episode || !selectedNode) return;
-		await handleSaveEpisode();
+		if (!activeProject || !episode || !selectedNode || loadedEpisodeSlug !== activeProject.slug) {
+			return;
+		}
+		const targetProject = activeProject;
+		const targetSlug = activeProject.slug;
+		const nodeId = selectedNode.id;
 		const speaker = episode.cast.find((c) => c.id === selectedNode.speaker_id);
 		const text = lang === 'vi' ? selectedNode.text_vi : selectedNode.text_en;
 		const voice = lang === 'vi' ? (speaker?.voice_vi ?? 'Thùy Dung') : (speaker?.voice_en ?? 'female');
@@ -587,34 +778,40 @@
 			onNotify('Lời thoại đang trống, hãy nhập nội dung trước khi lồng tiếng.', true);
 			return;
 		}
+		const savedOk = await handleSaveEpisode();
+		if (!savedOk || activeProject?.slug !== targetSlug) return;
 		await onEnqueueGpuForProject(
-			activeProject,
+			targetProject,
 			'tts',
 			{
 				mode: 'tts_synthesize',
-				project_slug: activeProject.slug,
+				project_slug: targetSlug,
 				batch_episode: false,
-				node_id: selectedNode.id,
+				node_id: nodeId,
 				lang,
 				text,
 				voice
 			},
-			`Lồng tiếng ${lang.toUpperCase()} (${lang === 'vi' ? 'VieNeu-TTS' : 'OmniVoice'}) cho ${selectedNode.id}`
+			`Lồng tiếng ${lang.toUpperCase()} (${lang === 'vi' ? 'VieNeu-TTS' : 'OmniVoice'}) cho ${nodeId}`
 		);
 	}
 
 	async function handleSynthesizeAllBatch() {
-		if (!activeProject || !episode) return;
-		await handleSaveEpisode();
+		if (!activeProject || !episode || loadedEpisodeSlug !== activeProject.slug) return;
+		const targetProject = activeProject;
+		const targetSlug = activeProject.slug;
+		const nodeCount = episode.nodes.length;
+		const savedOk = await handleSaveEpisode();
+		if (!savedOk || activeProject?.slug !== targetSlug) return;
 		await onEnqueueGpuForProject(
-			activeProject,
+			targetProject,
 			'tts',
 			{
 				mode: 'tts_synthesize',
-				project_slug: activeProject.slug,
+				project_slug: targetSlug,
 				batch_episode: true
 			},
-			`Lồng tiếng trọn bộ VI + EN (${episode.nodes.length} cảnh)`
+			`Lồng tiếng trọn bộ VI + EN (${nodeCount} cảnh)`
 		);
 	}
 
@@ -696,37 +893,62 @@
 	}
 
 	async function handleUploadVnAsset(
-		files: FileList | null,
+		inputEl: HTMLInputElement,
 		target: 'backdrop' | 'voice' | 'portrait'
 	) {
-		if (!activeProject || !episode || !files || files.length === 0) return;
+		const files = inputEl.files;
+		if (
+			!activeProject ||
+			!episode ||
+			savingEp ||
+			loadedEpisodeSlug !== activeProject.slug ||
+			!files ||
+			files.length === 0
+		) {
+			inputEl.value = '';
+			return;
+		}
 		const file = files[0];
+		inputEl.value = '';
+		if (file.size > MAX_IPC_UPLOAD_BYTES) {
+			onNotify(`Tệp '${file.name}' vượt giới hạn 64 MB nạp trực tiếp qua IPC.`, true);
+			return;
+		}
+		const targetSlug = activeProject.slug;
+		const targetNodeId = selectedNode?.id ?? null;
+		const targetCastIdx = uploadingCastIdx;
+		const targetVoiceLang = uploadingVoiceLang;
 		try {
 			const b64 = await fileToBase64(file);
 			const kind = target === 'voice' ? 'voice' : 'concept';
 			const updated = await api.projectsUploadAssetBytes(
-				activeProject.slug,
+				targetSlug,
 				kind,
 				file.name,
 				b64,
 				false
 			);
+			if (activeProject?.slug !== targetSlug || loadedEpisodeSlug !== targetSlug || !episode) {
+				await onProjectMutated(updated, undefined, targetSlug);
+				return;
+			}
 			const exactSaved = updated.saved_path ?? null;
-			if (target === 'backdrop' && selectedNode) {
+			const targetNode = targetNodeId ? episode.nodes.find((n) => n.id === targetNodeId) : null;
+			if (target === 'backdrop' && targetNode) {
 				const newest =
 					exactSaved ?? updated.manifest.concept_paths[updated.manifest.concept_paths.length - 1];
-				if (newest) selectedNode.backdrop_path = newest;
-			} else if (target === 'voice' && selectedNode) {
+				if (newest) targetNode.backdrop_path = newest;
+			} else if (target === 'voice' && targetNode) {
 				const newestAudio =
 					exactSaved ?? updated.manifest.audio_paths[updated.manifest.audio_paths.length - 1];
 				if (newestAudio) {
-					if (uploadingVoiceLang === 'vi') selectedNode.voice_vi_path = newestAudio;
-					else selectedNode.voice_en_path = newestAudio;
+					if (targetVoiceLang === 'vi') targetNode.voice_vi_path = newestAudio;
+					else targetNode.voice_en_path = newestAudio;
 				}
-			} else if (target === 'portrait' && episode.cast[uploadingCastIdx]) {
+			} else if (target === 'portrait' && episode.cast[targetCastIdx]) {
 				const newest =
 					exactSaved ?? updated.manifest.concept_paths[updated.manifest.concept_paths.length - 1];
-				if (newest) episode.cast[uploadingCastIdx].portrait_path = newest;
+				if (newest) episode.cast[targetCastIdx].portrait_path = newest;
 			}
 			await handleSaveEpisode();
 		} catch (err) {
@@ -735,29 +957,37 @@
 	}
 
 	async function handleCreateNewVnProject() {
-		await onCreateProject({
-			slug: newVnSlug,
-			title: newVnTitleVi,
-			title_en: newVnTitleEn,
-			kind: 'vn_episode',
-			planet: 'akunalia',
-			region_slug: 'zyberon-basin',
-			era: 'Kỷ Nguyên Thứ Tư',
-			era_year: null,
-			lat: null,
-			lng: null,
-			biome: 'temperate',
-			chunk_x: 0,
-			chunk_z: 0,
-			cowriter_entity_id: null,
-			cowriter_key: '',
-			unlock_chapter: 1,
-			description_vi: 'Tập Visual Novel 3D đa nhánh lồng tiếng cục bộ phương ngữ Nam Bộ.',
-			description_en: 'Branching 3D Visual Novel episode with local bilingual voice synthesis.',
-			local_image_path: glbProjects[0]?.manifest.local_image_path ?? null,
-			concept_paths: []
-		});
-		showCreateVn = false;
+		if (savingEp) return;
+		savingEp = true;
+		try {
+			await onCreateProject({
+				slug: newVnSlug,
+				title: newVnTitleVi,
+				title_en: newVnTitleEn,
+				kind: 'vn_episode',
+				planet: 'akunalia',
+				region_slug: 'zyberon-basin',
+				era: 'Kỷ Nguyên Thứ Tư',
+				era_year: null,
+				lat: null,
+				lng: null,
+				biome: 'temperate',
+				chunk_x: 0,
+				chunk_z: 0,
+				cowriter_entity_id: null,
+				cowriter_key: '',
+				unlock_chapter: 1,
+				description_vi: 'Tập Visual Novel 3D đa nhánh lồng tiếng cục bộ phương ngữ Nam Bộ.',
+				description_en: 'Branching 3D Visual Novel episode with local bilingual voice synthesis.',
+				local_image_path: glbProjects[0]?.manifest.local_image_path ?? null,
+				concept_paths: []
+			});
+			showCreateVn = false;
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			savingEp = false;
+		}
 	}
 </script>
 
@@ -768,21 +998,21 @@
 	type="file"
 	accept=".png,.jpg,.jpeg,.webp"
 	style="display:none"
-	onchange={(e) => handleUploadVnAsset((e.currentTarget as HTMLInputElement).files, 'backdrop')}
+	onchange={(e) => handleUploadVnAsset(e.currentTarget as HTMLInputElement, 'backdrop')}
 />
 <input
 	bind:this={voiceUploadEl}
 	type="file"
 	accept=".wav,.mp3,.ogg,.flac"
 	style="display:none"
-	onchange={(e) => handleUploadVnAsset((e.currentTarget as HTMLInputElement).files, 'voice')}
+	onchange={(e) => handleUploadVnAsset(e.currentTarget as HTMLInputElement, 'voice')}
 />
 <input
 	bind:this={portraitUploadEl}
 	type="file"
 	accept=".png,.jpg,.jpeg,.webp"
 	style="display:none"
-	onchange={(e) => handleUploadVnAsset((e.currentTarget as HTMLInputElement).files, 'portrait')}
+	onchange={(e) => handleUploadVnAsset(e.currentTarget as HTMLInputElement, 'portrait')}
 />
 
 <div class="vn-workbench" data-testid="vn-director-workbench">
@@ -836,14 +1066,16 @@
 			<div class="sub-box">
 				<div class="row-between">
 					<span class="section-label">KHIÊN CANON RULE #36 &amp; #34</span>
-					{#if liveClientLintIssues.length === 0 && lintIssues.length === 0}
+					{#if combinedLintIssues.length === 0}
 						<span class="badge badge-ok">Chuẩn Nam Bộ · 0 lỗi</span>
 					{:else}
-						<span class="badge badge-err">{liveClientLintIssues.length + lintIssues.length} cảnh báo</span>
+						<span class="badge badge-err">{combinedLintIssues.length} cảnh báo</span>
 					{/if}
 				</div>
-				{#each liveClientLintIssues.slice(0, 3) as iss (iss.location + iss.rule_code)}
-					<div style="font-size:11px; color:#ffa8a8; margin-top:4px;">• {iss.message}</div>
+				{#each combinedLintIssues.slice(0, 5) as iss (iss.location + iss.rule_code + iss.message)}
+					<div style="font-size:11px; color:{iss.severity === 'blocker' ? '#ffa8a8' : '#ffe066'}; margin-top:4px;">
+						• {iss.message}
+					</div>
 				{/each}
 			</div>
 
@@ -1035,17 +1267,51 @@
 								<button class="btn btn-sm btn-ghost" onclick={() => (showTipsDrawer = false)}>✕</button>
 							</div>
 							{#each episode.tips as tip (tip.id)}
-								<div class="codex-entry">
-									<span class="badge badge-cyan">TIP</span>
-									<strong>{previewLang === 'vi' ? tip.term_vi : tip.term_en}</strong>
-									<p>{previewLang === 'vi' ? tip.body_vi : tip.body_en}</p>
+								{@const tipUnlocked = unlockedTips.includes(tip.id)}
+								<div class="codex-entry" style="opacity:{tipUnlocked ? 1 : 0.55}">
+									<span class="badge badge-cyan">{tipUnlocked ? 'TIP' : '🔒 TIP'}</span>
+									<strong>
+										{tipUnlocked
+											? previewLang === 'vi'
+												? tip.term_vi
+												: tip.term_en
+											: previewLang === 'vi'
+												? 'Thẻ tri thức chưa mở khóa'
+												: 'Locked Codex Entry'}
+									</strong>
+									<p>
+										{tipUnlocked
+											? previewLang === 'vi'
+												? tip.body_vi
+												: tip.body_en
+											: previewLang === 'vi'
+												? 'Hãy khám phá điểm chạm cổ vật hoặc nhánh thoại tương ứng để mở khóa.'
+												: 'Inspect relic hotspots or explore dialogue branches to unlock.'}
+									</p>
 								</div>
 							{/each}
 							{#each episode.memory_shards as sh (sh.id)}
-								<div class="codex-entry">
-									<span class="badge badge-brass">SHARD</span>
-									<strong>{previewLang === 'vi' ? sh.title_vi : sh.title_en}</strong>
-									<p>{previewLang === 'vi' ? sh.echo_vi : sh.echo_en}</p>
+								{@const shardUnlocked = unlockedShards.includes(sh.id)}
+								<div class="codex-entry" style="opacity:{shardUnlocked ? 1 : 0.55}">
+									<span class="badge badge-brass">{shardUnlocked ? 'SHARD' : '🔒 SHARD'}</span>
+									<strong>
+										{shardUnlocked
+											? previewLang === 'vi'
+												? sh.title_vi
+												: sh.title_en
+											: previewLang === 'vi'
+												? 'Mảnh ký ức chưa hé lộ'
+												: 'Locked Memory Shard'}
+									</strong>
+									<p>
+										{shardUnlocked
+											? previewLang === 'vi'
+												? sh.echo_vi
+												: sh.echo_en
+											: previewLang === 'vi'
+												? 'Hoàn thành nhánh lựa chọn phù hợp để thu thập mảnh ký ức này.'
+												: 'Follow the matching story branch to collect this memory shard.'}
+									</p>
 								</div>
 							{/each}
 						</div>

@@ -180,8 +180,10 @@ export interface MangaPlateExportResult {
 
 export interface ChunkPlacementItem {
 	id: string;
-	slug: string;
-	title: string;
+	label?: string;
+	slug_ref?: string;
+	slug?: string;
+	title?: string;
 	glb_path: string;
 	x: number;
 	y: number;
@@ -405,6 +407,8 @@ export interface ProjectManifest {
 		preview_render_path?: string | null;
 		/** P0: bản cơ khí có animation assemble/idle (glb_path vẫn là bản thật). */
 		mechanism_glb_path?: string | null;
+		/** P0: video intro riêng của bản cơ khí (không ghi đè intro_video_path của bản thật). */
+		mechanism_intro_video_path?: string | null;
 	};
 	chunks: {
 		pack_zip_path: string | null;
@@ -432,6 +436,7 @@ export interface ProjectManifest {
 		episode_number: number | null;
 		duration_sec?: number;
 		fps?: number;
+		mood?: string;
 		vfx_preset?: string;
 		vfx_overlay_path?: string | null;
 		comfyui_enabled?: boolean;
@@ -469,6 +474,7 @@ export interface ProjectRecord {
 	updated_at: string;
 	manifest: ProjectManifest;
 	saved_path?: string | null;
+	manifest_error?: string | null;
 }
 
 export interface CreateProjectInput {

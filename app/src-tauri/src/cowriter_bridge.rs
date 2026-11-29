@@ -463,14 +463,26 @@ pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
         .map(|p| (p, false))
         .collect();
 
-    // Quét thêm kho 17 cặp ảnh khóa 3D (`great_houses_locked_3d`) tại thư mục con hoặc `E:\Akunarch\concepts\great_houses_locked_3d`
+    // Quét thêm kho 17 cặp ảnh khóa 3D (`great_houses_locked_3d`) tại thư mục con hoặc `<install_root>\concepts\great_houses_locked_3d`
     let mut locked_dirs = vec![dir.join("great_houses_locked_3d")];
     if dir == Path::new(r"E:\Tools-3D\concepts") {
-        locked_dirs.push(PathBuf::from(r"E:\Akunarch\concepts\great_houses_locked_3d"));
+        let install_locked = crate::db::akunarch_install_root()
+            .join("concepts")
+            .join("great_houses_locked_3d");
+        locked_dirs.push(install_locked);
+        let fixed_locked = PathBuf::from(r"E:\Akunarch\concepts\great_houses_locked_3d");
+        if !locked_dirs.contains(&fixed_locked) {
+            locked_dirs.push(fixed_locked);
+        }
     }
-    let mut seen_names: std::collections::HashSet<String> = files
+    let mut idx_by_name: std::collections::HashMap<String, usize> = files
         .iter()
-        .filter_map(|(p, _)| p.file_name().and_then(|n| n.to_str()).map(|s| s.to_ascii_lowercase()))
+        .enumerate()
+        .filter_map(|(i, (p, _))| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|s| (s.to_ascii_lowercase(), i))
+        })
         .collect();
     for ldir in locked_dirs {
         if let Ok(sub_entries) = std::fs::read_dir(&ldir) {
@@ -496,7 +508,12 @@ pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
                 else {
                     continue;
                 };
-                if seen_names.insert(fname_lower) {
+                if let Some(&existing_idx) = idx_by_name.get(&fname_lower) {
+                    // Tệp đã xuất hiện ở kho gốc nhưng có bản khóa 3D chuẩn -> nâng cờ `from_locked_3d = true`
+                    // và ưu tiên đường dẫn trong `great_houses_locked_3d` để giữ đủ cờ `is_canon_extended`.
+                    files[existing_idx] = (sp, true);
+                } else {
+                    idx_by_name.insert(fname_lower, files.len());
                     files.push((sp, true));
                 }
             }
@@ -581,84 +598,140 @@ pub fn load_concepts_manifest(dir: &Path) -> Vec<ConceptBlueprintItem> {
     out
 }
 
-fn infer_concept_origin(stem: &str) -> (String, String, String) {
-    if stem.contains("nambo") {
+pub(crate) fn infer_concept_origin(stem: &str) -> (String, String, String) {
+    let lower = stem.to_ascii_lowercase();
+    if lower.contains("nambo") || lower.contains("nam_bo") {
         (
             "earth".into(),
             "singularity-nam-bo-forest".into(),
             "Dị Điểm Rừng Dầu Rái Nam Bộ".into(),
         )
-    } else if stem.contains("eryndor") {
+    } else if lower.contains("eryndor_spiral_city") || lower.contains("spiral_city") {
         (
             "earth".into(),
-            "singularity-eryndor-saqqara".into(),
-            "Tĩnh Thất Đá Đen Eryndor & Saqqara".into(),
+            "eryndor-spiral-city".into(),
+            "Đại Đô Thị Xoáy Ốc Eryndor".into(),
         )
-    } else if stem.contains("wootz") || stem.contains("kalyan") || stem.contains("meru") {
+    } else if lower.contains("eryndor") {
+        (
+            "earth".into(),
+            "eryndor-clocktower-concept".into(),
+            "Tháp Đồng Hồ Thiên Văn Eryndor".into(),
+        )
+    } else if lower.contains("meru") {
+        (
+            "earth".into(),
+            "singularity-mount-meru".into(),
+            "Quần Phong Tuyết Sơn Meru & Cung Điện Vệ Đà".into(),
+        )
+    } else if lower.contains("wootz") || lower.contains("kalyan") {
         (
             "earth".into(),
             "singularity-ganges-kalyan".into(),
-            "Xưởng Rèn Sông Hằng & Đỉnh Meru".into(),
+            "Xưởng Rèn Thép Wootz Kalyan – Dona".into(),
         )
-    } else if stem.contains("kyoto") {
+    } else if lower.contains("kyoto") {
         (
             "earth".into(),
             "singularity-kyoto-sanctuary".into(),
             "Tịnh Am Kiếm Đạo Kyoto".into(),
         )
-    } else if stem.contains("olympus") || stem.contains("samos") {
+    } else if lower.contains("olympus") || lower.contains("samos") {
         (
             "earth".into(),
             "singularity-samos-olympus".into(),
             "Học Viện Đảo Samos & Olympus".into(),
         )
-    } else if stem.contains("dun_scaith") {
+    } else if lower.contains("dun_scaith") {
         (
             "earth".into(),
             "singularity-dun-scaith".into(),
             "Pháo Đài Bóng Tối Dún Scáith".into(),
         )
-    } else if stem.contains("stonehenge") || stem.contains("avalon") {
+    } else if lower.contains("stonehenge") || lower.contains("avalon") {
         (
             "earth".into(),
             "singularity-stonehenge-avalon".into(),
             "Stonehenge & Thánh Địa Avalon".into(),
         )
-    } else if stem.contains("khu9") || stem.contains("fff") || stem.contains("ash_buffer") {
+    } else if lower.contains("khu9_underground") || lower.contains("underground_lab") {
+        (
+            "earth".into(),
+            "khu9-underground-lab".into(),
+            "Tổ Hợp Phòng Thí Nghiệm Ngầm Khu 9".into(),
+        )
+    } else if lower.contains("khu9_futuristic") || lower.contains("laser_lab") {
+        (
+            "earth".into(),
+            "khu9-futuristic-laser-lab".into(),
+            "Buồng Lõi Laser Cận Cảnh Khu 9".into(),
+        )
+    } else if lower.contains("khu9") || lower.contains("fff") || lower.contains("ash_buffer") || lower.contains("post_apoc") {
         (
             "earth".into(),
             "singularity-grey-ash-buffer".into(),
             "Phòng Thí Nghiệm Khu 9 & Tầng Đệm Tro Xám".into(),
         )
-    } else if stem.contains("crescent") || stem.contains("abyssal") {
+    } else if lower.contains("crescent") || lower.contains("abyssal") {
         (
             "akunalia".into(),
             "crescent-ward-altar".into(),
             "Đài Phong Ấn Hồ Bán Nguyệt".into(),
         )
-    } else if stem.contains("ferryman") || stem.contains("mist_pavilion") || stem.contains("river_stone") {
+    } else if lower.contains("behadona")
+        || lower.contains("nilanda")
+        || lower.contains("ferryman")
+        || lower.contains("mist_pavilion")
+        || lower.contains("river_stone")
+    {
         (
             "akunalia".into(),
             "behadona-nilanda".into(),
             "Bến Đò Sương Mù Đại Giang Behadona".into(),
         )
-    } else if stem.contains("eldarin") {
+    } else if lower.contains("eldarin") {
         (
             "akunalia".into(),
-            "eldarin-hollow".into(),
-            "Thung Lũng Thánh Địa Eldarin".into(),
+            "eldarin-sanctuary-village".into(),
+            "Cao Nguyên Ánh Sáng & Thánh Thôn Eldarin".into(),
         )
-    } else if stem.contains("sky_") {
+    } else if lower.contains("sky_") || lower.contains("sky_archipelago") {
         (
             "akunalia".into(),
             "sky-sanctum-spire".into(),
             "Đảo Bay Tinh Thể & Tháp Phong Lôi".into(),
         )
-    } else {
+    } else if lower.contains("zyberon")
+        || lower.contains("tabaoki")
+        || lower.contains("sealing_stone")
+        || lower.contains("golden_dome")
+        || lower.contains("guardian_pillar")
+        || lower.contains("ritual_brazier")
+    {
         (
             "akunalia".into(),
             "temple-of-zyberon".into(),
             "Đại Đền Ngũ Giác Zyberon".into(),
+        )
+    } else {
+        let fallback_slug: String = lower
+            .trim_start_matches("concept_")
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect::<String>()
+            .split('-')
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("-");
+        let clean_slug = if fallback_slug.len() >= 2 {
+            fallback_slug
+        } else {
+            "custom-concept-monument".to_string()
+        };
+        (
+            "akunalia".into(),
+            clean_slug.clone(),
+            format!("Bản Vẽ Thiết Kế ({clean_slug})"),
         )
     }
 }
@@ -1037,6 +1110,39 @@ mod tests {
             "readonly connection must reject writes"
         );
         drop(ro);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn vertical_audit_locked_3d_dedup_preserves_extended_canon_and_infers_origins() {
+        let dir = std::env::temp_dir().join(format!("akun_concepts_audit_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let locked = dir.join("great_houses_locked_3d");
+        std::fs::create_dir_all(&locked).unwrap();
+
+        let hero_name = "concept_house_e2_meru_sanctuary_real_hero.jpg";
+        std::fs::write(dir.join(hero_name), b"root_copy").unwrap();
+        std::fs::write(locked.join(hero_name), b"locked_3d_copy").unwrap();
+        std::fs::write(dir.join("custom_desert_obelisk.png"), b"custom").unwrap();
+
+        let items = load_concepts_manifest(&dir);
+        assert_eq!(items.len(), 2);
+
+        let meru = items.iter().find(|i| i.filename == hero_name).expect("meru item");
+        assert!(meru.is_canon_extended, "duplicate in great_houses_locked_3d must retain is_canon_extended");
+        assert_eq!(meru.location_slug, "singularity-mount-meru");
+        assert_eq!(meru.planet, "earth");
+
+        let custom = items
+            .iter()
+            .find(|i| i.filename == "custom_desert_obelisk.png")
+            .expect("custom item");
+        assert_ne!(
+            custom.location_slug, "temple-of-zyberon",
+            "unrelated custom concepts must not be misclassified into temple-of-zyberon"
+        );
+        assert_eq!(custom.location_slug, "custom-desert-obelisk");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

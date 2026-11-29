@@ -43,6 +43,12 @@ jobs:
         working-directory: app/ui
         run: npm ci
 
+      - name: Verify Frontend Types and Runtime Gates
+        working-directory: app/ui
+        run: |
+          npm run check
+          node --test tests/updater-security.test.mjs tests/webgl-static.test.mjs tests/ktx2-runtime.test.mjs
+
       - name: Sync version from git tag
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
@@ -64,7 +70,12 @@ jobs:
 
       - name: Write signing key to file
         shell: bash
-        run: printf '%s' '${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}' > app/src-tauri/signing.key
+        run: |
+          if [ -z "${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}" ]; then
+            echo "Thiếu secret TAURI_SIGNING_PRIVATE_KEY để ký bản cài đặt." >&2
+            exit 1
+          fi
+          printf '%s' '${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}' > app/src-tauri/signing.key
 
       - name: Build signed NSIS installer
         working-directory: app
@@ -75,7 +86,11 @@ jobs:
           rm -rf src-tauri/target/release/build/akunarch-*
           export TAURI_SIGNING_PRIVATE_KEY=$(cat src-tauri/signing.key)
           node ui/node_modules/@tauri-apps/cli/tauri.js build
-          rm -f src-tauri/signing.key
+
+      - name: Scrub temporary signing key
+        if: always()
+        shell: bash
+        run: rm -f app/src-tauri/signing.key
 
       - name: Generate latest.json
         if: startsWith(github.ref, 'refs/tags/')

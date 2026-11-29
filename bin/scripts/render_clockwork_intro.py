@@ -11,6 +11,7 @@ Usage:
 """
 
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -20,7 +21,20 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-FFMPEG_DEFAULT = Path(r"C:\Users\Admin\.local\bin\ffmpeg.exe")
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+
+
+def _resolve_ffmpeg(explicit: str = "") -> Path:
+    for cand in (
+        explicit.strip(),
+        os.environ.get("AKUNARCH_FFMPEG_BIN", "").strip(),
+        str(Path.home() / ".local" / "bin" / "ffmpeg.exe"),
+        r"C:\Users\Admin\.local\bin\ffmpeg.exe",
+        shutil.which("ffmpeg") or "",
+    ):
+        if cand and Path(cand).is_file():
+            return Path(cand)
+    raise SystemExit("FFmpeg binary not found in AKUNARCH_FFMPEG_BIN, ~/.local/bin, or PATH.")
 
 
 def parse_args() -> dict[str, str]:
@@ -48,15 +62,10 @@ def main() -> None:
     width -= width % 2
     height -= height % 2
     fps = max(12, int(opts.get("fps", "24")))
-    ffmpeg_bin = Path(opts.get("ffmpeg", str(FFMPEG_DEFAULT)))
+    ffmpeg_bin = _resolve_ffmpeg(opts.get("ffmpeg", ""))
 
     if not glb_path.is_file():
         raise SystemExit(f"Input GLB not found: {glb_path}")
-    if not ffmpeg_bin.is_file():
-        found = shutil.which("ffmpeg")
-        if not found:
-            raise SystemExit(f"FFmpeg binary not found at {ffmpeg_bin}")
-        ffmpeg_bin = Path(found)
 
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     tmp_frames_dir = Path(tempfile.mkdtemp(prefix="akunarch_intro_frames_"))
@@ -145,14 +154,23 @@ def main() -> None:
             )
             cam_obj.keyframe_insert(data_path="location", frame=f)
 
-        # Render with Cycles OptiX GPU (low noise, fast 16 samples + denoiser fallback)
+        # Render with Cycles OptiX / CUDA / CPU fallback
         scene.render.engine = "CYCLES"
         cprefs = bpy.context.preferences.addons["cycles"].preferences
-        cprefs.compute_device_type = "OPTIX"
-        cprefs.get_devices()
-        for dev in cprefs.devices:
-            dev.use = dev.type == "OPTIX" and "RTX" in dev.name
-        scene.cycles.device = "GPU"
+        gpu_enabled = False
+        for dev_type in ("OPTIX", "CUDA"):
+            try:
+                cprefs.compute_device_type = dev_type
+                cprefs.get_devices()
+                matched = [d for d in cprefs.devices if d.type == dev_type]
+                if matched:
+                    for dev in cprefs.devices:
+                        dev.use = dev.type == dev_type
+                    gpu_enabled = True
+                    break
+            except Exception:
+                continue
+        scene.cycles.device = "GPU" if gpu_enabled else "CPU"
         scene.cycles.samples = 16
         scene.cycles.use_denoising = False
 
@@ -162,7 +180,7 @@ def main() -> None:
         scene.render.fps = fps
         scene.render.image_settings.file_format = "PNG"
         scene.render.filepath = str(tmp_frames_dir / "frame_")
-        scene.view_settings.view_transform = "AgX" if "AgX" in ["Standard", "AgX"] else "Filmic"
+        scene.view_settings.view_transform = "AgX"
 
         bpy.ops.render.render(animation=True)
 
@@ -183,7 +201,7 @@ def main() -> None:
             "+faststart",
             str(out_mp4),
         ]
-        enc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        enc = subprocess.run(cmd, capture_output=True, text=True, check=False, creationflags=CREATE_NO_WINDOW)
         if enc.returncode != 0:
             raise RuntimeError(f"FFmpeg encode failed: {enc.stderr}")
 

@@ -331,6 +331,7 @@ pub struct VramReleaseResult {
 
 /// Trả `true` nếu đã báo được cho UI.
 pub type JobStartNotifier = Box<dyn Fn(Value) -> bool + Send + Sync>;
+pub type JobFinishNotifier = Box<dyn Fn(Value) -> bool + Send + Sync>;
 
 /// Đỉnh VRAM trong lúc job chạy: toàn máy (`nvidia-smi`) và nhóm worker của app (PDH).
 pub struct VramPeak {
@@ -373,6 +374,8 @@ pub struct GpuJobQueue {
     /// B2: báo UI (lib.rs gắn `emit("akunarch://gpu-job-starting")`) nhường VRAM WebGL trước job GPU nặng.
     /// Callback thuần thay vì `tauri::AppHandle` để exe test không kéo DLL giao diện của tauri.
     job_start_notifier: Arc<std::sync::OnceLock<JobStartNotifier>>,
+    /// Báo UI ngay khi job kết thúc (`completed` / `failed` / `cancelled`) để cập nhật tức thời không cần chờ vòng quét 3.5s.
+    job_finish_notifier: Arc<std::sync::OnceLock<JobFinishNotifier>>,
     /// ComfyUI riêng của anh đang bật ở địa chỉ này thì hàng đợi giữ job lại (anh chốt 2026-11-14).
     personal_comfyui_url: Arc<String>,
     /// Lockfile do `comfyui_rieng.ps1` ghi trong suốt thời gian khởi động & chạy ComfyUI riêng cổng 8189.
@@ -410,12 +413,27 @@ impl GpuJobQueue {
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(akunarch_data_dir);
+        let stale_tmp = lock_dir.join("tmp");
+        if stale_tmp.is_dir() {
+            if let Ok(entries) = std::fs::read_dir(&stale_tmp) {
+                for entry in entries.flatten() {
+                    let p = entry.path();
+                    if p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.starts_with("cmd_"))
+                    {
+                        let _ = std::fs::remove_dir_all(&p);
+                    }
+                }
+            }
+        }
         let queue = Self {
             db_path,
             gpu_mutex: Arc::new(Mutex::new(None)),
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new(PERSONAL_COMFYUI_URL.to_string()),
             personal_lock_path: Some(lock_dir.join("personal_comfyui_8189.lock")),
             filmforge_comfyui_url: Arc::new(FILMFORGE_COMFYUI_URL.to_string()),
@@ -451,6 +469,10 @@ impl GpuJobQueue {
 
     pub fn set_job_start_notifier(&self, notify: JobStartNotifier) {
         let _ = self.job_start_notifier.set(notify);
+    }
+
+    pub fn set_job_finish_notifier(&self, notify: JobFinishNotifier) {
+        let _ = self.job_finish_notifier.set(notify);
     }
 
     pub fn active_concurrent_count(&self) -> usize {
@@ -531,6 +553,10 @@ impl GpuJobQueue {
             )
             .map_err(|e| format!("Lỗi hủy tác vụ #{job_id}: {e}"))?;
         if changed > 0 {
+            self.vram_hold_started
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&job_id);
             return get_gpu_job_by_id(&conn, job_id);
         }
 
@@ -552,6 +578,10 @@ impl GpuJobQueue {
             }
         };
         if signaled_running {
+            self.vram_hold_started
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&job_id);
             let _ = conn.execute(
                 "UPDATE gpu_jobs
                  SET status = 'cancelled',
@@ -587,9 +617,14 @@ impl GpuJobQueue {
         }
     }
 
-    /// `Some(lý do)` nếu VRAM trống vẫn thiếu SAU khi app tự xả phần của mình (/free :8187 + nhường sân khấu WebGL).
-    async fn heavy_job_vram_gate(&self, kind: &str, job_id: i64) -> Option<String> {
-        low_vram_hold_reason(MIN_FREE_VRAM_MB_FOR_HEAVY_JOB, &self.free_vram_reader).await?;
+    /// `(Some(lý do), notified_ui)` nếu VRAM trống vẫn thiếu SAU khi app tự xả phần của mình (/free :8187 + nhường sân khấu WebGL).
+    async fn heavy_job_vram_gate(&self, kind: &str, job_id: i64) -> (Option<String>, bool) {
+        if low_vram_hold_reason(MIN_FREE_VRAM_MB_FOR_HEAVY_JOB, &self.free_vram_reader)
+            .await
+            .is_none()
+        {
+            return (None, false);
+        }
         let first_hold = self.vram_hold_started.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
         let _ = release_comfyui_vram_guarded(
             &self.internal_comfyui_url,
@@ -598,14 +633,19 @@ impl GpuJobQueue {
             &self.filmforge_comfyui_url,
         )
         .await;
+        let mut notified_ui = false;
         if first_hold {
             if let Some(notify) = self.job_start_notifier.get() {
                 if notify(json!({ "kind": kind, "job_id": job_id })) {
+                    notified_ui = true;
                     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
                 }
             }
         }
-        low_vram_hold_reason(MIN_FREE_VRAM_MB_FOR_HEAVY_JOB, &self.free_vram_reader).await
+        (
+            low_vram_hold_reason(MIN_FREE_VRAM_MB_FOR_HEAVY_JOB, &self.free_vram_reader).await,
+            notified_ui,
+        )
     }
 
     /// Acquires the single GPU supervisor mutex, guarantees exclusive execution,
@@ -642,7 +682,19 @@ impl GpuJobQueue {
             }
         };
         if candidates.is_empty() {
+            self.vram_hold_started
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clear();
             return false;
+        }
+        {
+            let cand_ids: std::collections::HashSet<i64> =
+                candidates.iter().map(|c| c.0).collect();
+            self.vram_hold_started
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .retain(|id, _| cand_ids.contains(id));
         }
 
         // Anh đang dùng ComfyUI riêng (:8189) hoặc FilmForge (:8188) có job trong /queue → giữ MỌI job ở 'queued', 5s sau thử lại.
@@ -661,6 +713,7 @@ impl GpuJobQueue {
         // Card còn quá ít VRAM trống (model nằm lại trong VRAM của app khác khi /queue rỗng) chỉ giữ job NẶNG;
         // job nhẹ phía sau vẫn được chọn để không bị chặn đầu hàng.
         let mut vram_gate: Option<Option<String>> = None;
+        let mut already_notified_ui = false;
         let mut picked = None;
         for cand in candidates {
             if !is_heavy_gpu_worker(&cand.2) {
@@ -668,7 +721,9 @@ impl GpuJobQueue {
                 break;
             }
             if vram_gate.is_none() {
-                vram_gate = Some(self.heavy_job_vram_gate(&cand.2, cand.0).await);
+                let (reason_opt, notified) = self.heavy_job_vram_gate(&cand.2, cand.0).await;
+                vram_gate = Some(reason_opt);
+                already_notified_ui = notified;
             }
             match vram_gate.as_ref().and_then(|g| g.as_deref()) {
                 None => {
@@ -782,11 +837,16 @@ impl GpuJobQueue {
 
         // Automatic VRAM flush before switching between heavy GPU models
         let is_heavy_gpu = is_heavy_gpu_worker(&worker_kind);
+        let mode_str = payload
+            .get("mode")
+            .and_then(Value::as_str)
+            .unwrap_or("probe")
+            .to_string();
         if is_heavy_gpu {
             if let Some(prev) = last_worker_guard.as_deref() {
                 if prev != worker_kind {
                     let _ = release_comfyui_vram_guarded(
-                        INTERNAL_COMFYUI_URL,
+                        &self.internal_comfyui_url,
                         &self.personal_comfyui_url,
                         self.personal_lock_path.as_deref(),
                         &self.filmforge_comfyui_url,
@@ -795,10 +855,14 @@ impl GpuJobQueue {
                 }
             }
             *last_worker_guard = Some(worker_kind.clone());
-            // B2: báo UI tháo sân khấu WebGL (nhường VRAM) rồi chờ một nhịp trước khi nạp model nặng
-            if let Some(notify) = self.job_start_notifier.get() {
-                if notify(json!({ "kind": worker_kind, "job_id": job_id })) {
-                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            // B2: báo UI tháo sân khấu WebGL (nhường VRAM) rồi chờ một nhịp trước khi nạp model nặng.
+            // Ngoại lệ: `render_preview_card` nền khi VRAM trống dư dả (>= 4GB, chưa kích hoạt heavy_job_vram_gate)
+            // không gỡ 3D đang mở của người dùng; nếu thiếu VRAM thì heavy_job_vram_gate đã phát sự kiện rồi.
+            if !already_notified_ui && mode_str != "render_preview_card" {
+                if let Some(notify) = self.job_start_notifier.get() {
+                    if notify(json!({ "kind": worker_kind, "job_id": job_id, "mode": mode_str })) {
+                        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                    }
                 }
             }
         }
@@ -833,7 +897,10 @@ impl GpuJobQueue {
             obj.insert("worker_vram_peak_mb".to_string(), json!(peak.worker_mb()));
         }
 
-        // Release VRAM after heavy step if requested or on completion of ComfyUI step
+        // Release VRAM after heavy step if requested or on completion/cancellation of ComfyUI step
+        if worker_kind == "comfyui" && (was_cancelled || exec_result.is_err()) {
+            interrupt_internal_comfyui(&self.internal_comfyui_url).await;
+        }
         if worker_kind == "comfyui"
             || payload
                 .get("release_vram_after")
@@ -841,7 +908,7 @@ impl GpuJobQueue {
                 .unwrap_or(false)
         {
             let _ = release_comfyui_vram_guarded(
-                INTERNAL_COMFYUI_URL,
+                &self.internal_comfyui_url,
                 &self.personal_comfyui_url,
                 self.personal_lock_path.as_deref(),
                 &self.filmforge_comfyui_url,
@@ -851,11 +918,15 @@ impl GpuJobQueue {
 
         self.active_jobs_counter.fetch_sub(1, Ordering::SeqCst);
 
+        let slug_for_notify = payload
+            .get("project_slug")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+
         if !was_cancelled {
             if let Ok(output_path) = &exec_result {
-                let mode = payload.get("mode").and_then(Value::as_str).unwrap_or("");
-                let slug = payload.get("project_slug").and_then(Value::as_str).unwrap_or("");
-                for (kind, next_payload) in follow_up_jobs(mode, output_path, slug) {
+                for (kind, next_payload) in follow_up_jobs(&mode_str, output_path, &slug_for_notify) {
                     let _ = self.enqueue(EnqueueGpuJobInput {
                         project_id,
                         worker_kind: kind,
@@ -864,6 +935,14 @@ impl GpuJobQueue {
                 }
             }
         }
+
+        let final_status = if was_cancelled {
+            "cancelled"
+        } else if exec_result.is_ok() {
+            "completed"
+        } else {
+            "failed"
+        };
 
         if let Ok(conn) = open_db_with_retry(&self.db_path) {
             let now = Utc::now().to_rfc3339();
@@ -907,6 +986,16 @@ impl GpuJobQueue {
             }
         }
 
+        if let Some(notify_done) = self.job_finish_notifier.get() {
+            let _ = notify_done(json!({
+                "job_id": job_id,
+                "kind": worker_kind,
+                "mode": mode_str,
+                "status": final_status,
+                "project_slug": slug_for_notify,
+            }));
+        }
+
         true
     }
 
@@ -937,23 +1026,33 @@ impl GpuJobQueue {
                 })
                 .unwrap_or((0, 0));
 
+            let py_cuda = resolve_python_cuda_bin();
+            let blender_exe = resolve_blender_bin();
+            let ffmpeg_exe = resolve_ffmpeg_bin();
+            let vieneu_py = resolve_repo_venv_python("VieNeu-TTS");
+            let omnivoice_py = resolve_repo_venv_python("OmniVoice");
+            let mc_bin = resolve_bin_tool("materialcraft-cli.exe");
+            let ec_bin = resolve_bin_tool("effectcraft-cli.exe");
+            let fc_bin = resolve_bin_tool("filmcraft-cli.exe");
+            let au_bin = resolve_bin_tool("akunarch-audio-cli.exe");
+
             let tool_list = vec![
                 probe_file_tool(
                     "python_cuda",
                     "Python 3.11 + PyTorch CUDA (.venv)",
-                    r"E:\Tools-3D\.venv\Scripts\python.exe",
+                    &py_cuda,
                     "Sẵn sàng cho Hunyuan3D-2 fp16 & WorldGen",
                 ),
                 probe_file_tool(
                     "blender_52",
                     "Blender 5.2 Headless Cycles OptiX",
-                    r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe",
+                    &blender_exe,
                     "Sẵn sàng lắp ráp & nướng AO .glb Draco",
                 ),
                 probe_file_tool(
                     "ffmpeg",
                     "FFmpeg Render Pipeline",
-                    r"C:\Users\Admin\.local\bin\ffmpeg.exe",
+                    &ffmpeg_exe,
                     "Sẵn sàng mã hóa Video Intro & Phim .mp4",
                 ),
                 probe_file_tool(
@@ -967,37 +1066,37 @@ impl GpuJobQueue {
                 probe_file_tool(
                     "tts_vieneu",
                     "VieNeu-TTS v3 Turbo (.venv + D:\\hf-cache)",
-                    r"E:\Akunarch\repos\VieNeu-TTS\.venv\Scripts\python.exe",
+                    &vieneu_py,
                     "Sẵn sàng lồng tiếng Việt phương ngữ Nam Bộ offline",
                 ),
                 probe_file_tool(
                     "tts_omnivoice",
                     "OmniVoice Multilingual fp16 (.venv + D:\\hf-cache)",
-                    r"E:\Akunarch\repos\OmniVoice\.venv\Scripts\python.exe",
+                    &omnivoice_py,
                     "Sẵn sàng lồng tiếng Anh & đa ngôn ngữ 24kHz offline",
                 ),
                 probe_file_tool(
                     "sidecar_materialcraft",
                     "Sidecar: materialcraft-cli.exe (Zero-OOM)",
-                    r"E:\Akunarch\bin\materialcraft-cli.exe",
+                    &mc_bin,
                     "Sẵn sàng (CPU SIMD PBR 16-bit · materialcraft-cli)",
                 ),
                 probe_file_tool(
                     "sidecar_effectcraft",
                     "Sidecar: effectcraft-cli.exe (Zero-OOM)",
-                    r"E:\Akunarch\bin\effectcraft-cli.exe",
+                    &ec_bin,
                     "Sẵn sàng (Cổ ngữ SVG / VFX RGBA · effectcraft-cli 0.23)",
                 ),
                 probe_file_tool(
                     "sidecar_filmcraft",
                     "Sidecar: filmcraft-cli.exe (Zero-OOM)",
-                    r"E:\Akunarch\bin\filmcraft-cli.exe",
+                    &fc_bin,
                     "Sẵn sàng (Timeline đa lớp & Probe .mp4 · filmcraft-cli 0.17)",
                 ),
                 probe_file_tool(
                     "sidecar_audio",
                     "Sidecar: akunarch-audio-cli.exe (ToneForge DSP)",
-                    r"E:\Akunarch\bin\akunarch-audio-cli.exe",
+                    &au_bin,
                     "Sẵn sàng (ToneForge DSP EQ + Limiter -14.0 LUFS)",
                 ),
             ];
@@ -1026,6 +1125,193 @@ fn probe_file_tool(id: &str, label: &str, path: &str, note: &str) -> ToolProbeIt
     }
 }
 
+fn find_exe_on_path(exe_name: &str) -> Option<PathBuf> {
+    let path_var = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path_var) {
+        let cand = dir.join(exe_name);
+        if cand.is_file() {
+            return Some(cand);
+        }
+    }
+    None
+}
+
+pub fn resolve_bin_tool(name: &str) -> String {
+    if let Ok(env_dir) = std::env::var("AKUNARCH_BIN_DIR") {
+        let p = PathBuf::from(env_dir.trim()).join(name);
+        if p.is_file() {
+            return p.to_string_lossy().to_string();
+        }
+    }
+    let install_cand = crate::db::akunarch_install_root().join("bin").join(name);
+    if install_cand.is_file() {
+        return install_cand.to_string_lossy().to_string();
+    }
+    let dev_cand = Path::new(r"E:\Akunarch\bin").join(name);
+    if dev_cand.is_file() {
+        return dev_cand.to_string_lossy().to_string();
+    }
+    install_cand.to_string_lossy().to_string()
+}
+
+pub fn resolve_script_path(rel: &str) -> String {
+    let install_cand = crate::db::akunarch_install_root()
+        .join("bin")
+        .join("scripts")
+        .join(rel);
+    if install_cand.is_file() {
+        return install_cand.to_string_lossy().to_string();
+    }
+    Path::new(r"E:\Akunarch\bin\scripts")
+        .join(rel)
+        .to_string_lossy()
+        .to_string()
+}
+
+pub fn resolve_ffmpeg_bin() -> String {
+    if let Ok(v) = std::env::var("AKUNARCH_FFMPEG_BIN") {
+        let t = v.trim();
+        if !t.is_empty() && Path::new(t).is_file() {
+            return t.to_string();
+        }
+    }
+    let mut candidates = Vec::new();
+    if let Some(up) = std::env::var_os("USERPROFILE") {
+        candidates.push(PathBuf::from(up).join(".local").join("bin").join("ffmpeg.exe"));
+    }
+    candidates.push(crate::db::akunarch_install_root().join("bin").join("ffmpeg.exe"));
+    candidates.push(PathBuf::from(r"C:\Users\Admin\.local\bin\ffmpeg.exe"));
+    for c in &candidates {
+        if c.is_file() {
+            return c.to_string_lossy().to_string();
+        }
+    }
+    if let Some(found) = find_exe_on_path("ffmpeg.exe") {
+        return found.to_string_lossy().to_string();
+    }
+    candidates
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| PathBuf::from("ffmpeg.exe"))
+        .to_string_lossy()
+        .to_string()
+}
+
+pub fn resolve_blender_bin() -> String {
+    if let Ok(v) = std::env::var("AKUNARCH_BLENDER_BIN") {
+        let t = v.trim();
+        if !t.is_empty() && Path::new(t).is_file() {
+            return t.to_string();
+        }
+    }
+    let default_52 = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe";
+    if Path::new(default_52).is_file() {
+        return default_52.to_string();
+    }
+    if let Some(found) = find_exe_on_path("blender.exe") {
+        return found.to_string_lossy().to_string();
+    }
+    default_52.to_string()
+}
+
+pub fn resolve_python_cuda_bin() -> String {
+    if let Ok(v) = std::env::var("AKUNARCH_PYTHON_BIN") {
+        let t = v.trim();
+        if !t.is_empty() && Path::new(t).is_file() {
+            return t.to_string();
+        }
+    }
+    let tools_py = r"E:\Tools-3D\.venv\Scripts\python.exe";
+    if Path::new(tools_py).is_file() {
+        return tools_py.to_string();
+    }
+    let install_py = crate::db::akunarch_install_root()
+        .join("repos")
+        .join("Hunyuan3D-2")
+        .join(".venv")
+        .join("Scripts")
+        .join("python.exe");
+    if install_py.is_file() {
+        return install_py.to_string_lossy().to_string();
+    }
+    tools_py.to_string()
+}
+
+pub fn resolve_repo_venv_python(repo_name: &str) -> String {
+    let install_cand = crate::db::akunarch_install_root()
+        .join("repos")
+        .join(repo_name)
+        .join(".venv")
+        .join("Scripts")
+        .join("python.exe");
+    if install_cand.is_file() {
+        return install_cand.to_string_lossy().to_string();
+    }
+    Path::new(r"E:\Akunarch\repos")
+        .join(repo_name)
+        .join(".venv")
+        .join("Scripts")
+        .join("python.exe")
+        .to_string_lossy()
+        .to_string()
+}
+
+pub fn resolve_tts_python() -> String {
+    for cand in [
+        resolve_python_cuda_bin(),
+        resolve_repo_venv_python("VieNeu-TTS"),
+        resolve_repo_venv_python("OmniVoice"),
+    ] {
+        if Path::new(&cand).is_file() {
+            return cand;
+        }
+    }
+    if let Some(found) = find_exe_on_path("python.exe") {
+        return found.to_string_lossy().to_string();
+    }
+    resolve_python_cuda_bin()
+}
+
+pub fn resolve_comfy_python() -> String {
+    let cand = resolve_repo_venv_python("ComfyUI");
+    if Path::new(&cand).is_file() {
+        return cand;
+    }
+    COMFY_PYTHON.to_string()
+}
+
+struct ScopedCmdTempDir(PathBuf);
+
+impl Drop for ScopedCmdTempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn create_scoped_cmd_temp_dir() -> Option<ScopedCmdTempDir> {
+    static CMD_SEQ: AtomicUsize = AtomicUsize::new(1);
+    let seq = CMD_SEQ.fetch_add(1, Ordering::Relaxed);
+    let dir = akunarch_data_dir()
+        .join("tmp")
+        .join(format!("cmd_{}_{seq}", std::process::id()));
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(ScopedCmdTempDir(dir))
+}
+
+fn parse_last_json_object(stdout: &str) -> Value {
+    for line in stdout.lines().rev() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('{') && trimmed.ends_with('}') {
+            if let Ok(val) = serde_json::from_str::<Value>(trimmed) {
+                if val.is_object() {
+                    return val;
+                }
+            }
+        }
+    }
+    serde_json::from_str::<Value>(stdout.trim()).unwrap_or_else(|_| json!({}))
+}
+
 async fn run_hidden_command(
     bin: &str,
     args: &[String],
@@ -1040,8 +1326,15 @@ async fn run_hidden_command(
         return Err(format!("Không tìm thấy công cụ thực thi '{label}' tại '{bin}'."));
     }
     use tokio::io::AsyncReadExt;
+    let scoped_tmp = create_scoped_cmd_temp_dir();
     let mut cmd = tokio::process::Command::new(bin);
     cmd.args(args);
+    cmd.env("PYTHONUTF8", "1");
+    cmd.env("PYTHONIOENCODING", "utf-8");
+    if let Some(ref tmp) = scoped_tmp {
+        cmd.env("TMP", &tmp.0);
+        cmd.env("TEMP", &tmp.0);
+    }
     cmd.kill_on_drop(true);
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
@@ -1079,6 +1372,7 @@ async fn run_hidden_command(
         let _ = child.kill().await;
         rd_out.abort();
         rd_err.abort();
+        drop(scoped_tmp);
         return Err(CANCELLED_SENTINEL.to_string());
     }
     let status = tokio::select! {
@@ -1091,6 +1385,7 @@ async fn run_hidden_command(
             let _ = child.kill().await;
             rd_out.abort();
             rd_err.abort();
+            drop(scoped_tmp);
             return Err(CANCELLED_SENTINEL.to_string());
         }
         _ = tokio::time::sleep(std::time::Duration::from_secs(timeout_secs)) => {
@@ -1102,10 +1397,12 @@ async fn run_hidden_command(
             let _ = child.kill().await;
             rd_out.abort();
             rd_err.abort();
+            drop(scoped_tmp);
             return Err(format!("Quá thời gian {timeout_secs}s khi chạy {label}"));
         }
     };
     drop(scoped_job);
+    drop(scoped_tmp);
     if cancel.is_cancelled() {
         return Err(CANCELLED_SENTINEL.to_string());
     }
@@ -1148,7 +1445,6 @@ fn kill_process_tree(pid: u32) {
 pub const POWERSHELL_EXE: &str = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
 
 pub const COMFY_PYTHON: &str = r"E:\Akunarch\repos\ComfyUI\.venv\Scripts\python.exe";
-const COMFY_RUNNER: &str = r"E:\Akunarch\bin\scripts\comfy_run_workflow.py";
 
 /// Tham số cho `comfy_run_workflow.py` từ payload job `comfy_workflow`
 /// (`workflow` bắt buộc; `image`, `image_node`, `set[]`, `prefix`, `timeout_sec`, `out_dir` tuỳ chọn).
@@ -1157,7 +1453,7 @@ pub fn comfy_workflow_args(payload: &Value, default_out_dir: &Path) -> Result<Ve
     let workflow = s("workflow").ok_or("Job comfy_workflow thiếu 'workflow' (file .api.json).")?;
     let out_dir = s("out_dir").map(PathBuf::from).unwrap_or_else(|| default_out_dir.to_path_buf());
     let mut args = vec![
-        COMFY_RUNNER.to_string(),
+        resolve_script_path("comfy_run_workflow.py"),
         "--workflow".to_string(),
         workflow.to_string(),
         "--out-dir".to_string(),
@@ -1185,11 +1481,11 @@ pub fn intro_render_plan(variant: Option<&str>, project_folder: &Path, slug: &st
     let cinema = project_folder.join("cinema");
     match variant.map(str::trim) {
         Some("mechanism") => (
-            r"E:\Akunarch\bin\scripts\clockwork\render_mechanism_intro.py".to_string(),
+            resolve_script_path(r"clockwork\render_mechanism_intro.py"),
             cinema.join(format!("{slug}_mechanism_intro.mp4")),
         ),
         _ => (
-            r"E:\Akunarch\bin\scripts\render_clockwork_intro.py".to_string(),
+            resolve_script_path("render_clockwork_intro.py"),
             cinema.join(format!("{slug}_intro.mp4")),
         ),
     }
@@ -1408,6 +1704,16 @@ async fn execute_worker_step(
     match mode {
         "probe" | "vram_check" => {
             let vram = probe_nvidia_vram_async().await;
+            let require_gpu = payload
+                .get("require_gpu")
+                .and_then(Value::as_bool)
+                .unwrap_or(cfg!(not(test)));
+            if require_gpu && !vram.gpu_available {
+                return Err(
+                    "Không phát hiện GPU NVIDIA khả dụng (nvidia-smi offline hoặc máy chưa có GPU rời)."
+                        .to_string(),
+                );
+            }
             if !vram.within_16gb_budget {
                 return Err(format!(
                     "Cảnh báo VRAM đang vượt ngưỡng an toàn: {} / {} MB",
@@ -1422,26 +1728,29 @@ async fn execute_worker_step(
         }
         "sidecar_version" => {
             let bin = match worker_kind {
-                "materialcraft" => r"E:\Akunarch\bin\materialcraft-cli.exe",
-                "effectcraft" => r"E:\Akunarch\bin\effectcraft-cli.exe",
-                "filmcraft" => r"E:\Akunarch\bin\filmcraft-cli.exe",
-                "toneforge" => r"E:\Akunarch\bin\akunarch-audio-cli.exe",
-                "blender" => r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe",
-                _ => "",
+                "materialcraft" => resolve_bin_tool("materialcraft-cli.exe"),
+                "effectcraft" => resolve_bin_tool("effectcraft-cli.exe"),
+                "filmcraft" => resolve_bin_tool("filmcraft-cli.exe"),
+                "toneforge" => resolve_bin_tool("akunarch-audio-cli.exe"),
+                "blender" => resolve_blender_bin(),
+                "comfyui" => resolve_comfy_python(),
+                "hunyuan3d" | "worldgen" => resolve_python_cuda_bin(),
+                "tts" => resolve_tts_python(),
+                _ => String::new(),
             };
-            if bin.is_empty() || !Path::new(bin).is_file() {
+            if bin.is_empty() || !Path::new(&bin).is_file() {
                 return Err(format!(
                     "Binary cho worker '{worker_kind}' chưa có mặt tại '{bin}'."
                 ));
             }
             let (stdout, _) =
-                run_hidden_command(bin, &["--version".to_string()], 10, worker_kind, cancel).await?;
+                run_hidden_command(&bin, &["--version".to_string()], 10, worker_kind, cancel).await?;
             let first_line = stdout.lines().next().unwrap_or("ok").trim().to_string();
             Ok(first_line)
         }
         "sculpt_concept" => {
-            let py_bin = r"E:\Tools-3D\.venv\Scripts\python.exe";
-            let script = r"E:\Akunarch\bin\scripts\sculpt_concept_to_glb.py";
+            let py_bin = resolve_python_cuda_bin();
+            let script = resolve_script_path("sculpt_concept_to_glb.py");
             let project_slug = payload
                 .get("project_slug")
                 .and_then(Value::as_str)
@@ -1500,13 +1809,13 @@ async fn execute_worker_step(
             let steps = payload
                 .get("steps")
                 .and_then(Value::as_u64)
-                .unwrap_or(35)
+                .unwrap_or(12)
                 .to_string();
 
             let args = vec![
-                script.to_string(),
+                script,
                 "--concept".to_string(),
-                concept_path,
+                concept_path.clone(),
                 "--out".to_string(),
                 out_glb_path.clone(),
                 "--octree-res".to_string(),
@@ -1514,7 +1823,10 @@ async fn execute_worker_step(
                 "--steps".to_string(),
                 steps,
             ];
-            run_hidden_command(py_bin, &args, 900, "Hunyuan3D-2 Sculpt", cancel).await?;
+            run_hidden_command(&py_bin, &args, 900, "Hunyuan3D-2 Sculpt", cancel).await?;
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
             let _ = archive_stale_master_glb(Path::new(&out_glb_path));
 
             if !project_slug.is_empty() {
@@ -1524,20 +1836,20 @@ async fn execute_worker_step(
                     .unwrap_or(false);
                 if auto_assemble {
                     wait_if_personal_comfyui_busy(cancel).await?;
-                    let blender_bin = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe";
-                    let asm_script = r"E:\Akunarch\bin\scripts\assemble_clockwork_glb.py";
+                    let blender_bin = resolve_blender_bin();
+                    let asm_script = resolve_script_path("assemble_clockwork_glb.py");
                     let final_glb = Path::new(&out_glb_path)
                         .parent()
                         .unwrap_or_else(|| Path::new("."))
                         .join(format!("{project_slug}.glb"))
                         .to_string_lossy()
                         .to_string();
-                    let asm_args = vec![
+                    let mut asm_args = vec![
                         "--background".to_string(),
                         "--python-exit-code".to_string(),
                         "1".to_string(),
                         "--python".to_string(),
-                        asm_script.to_string(),
+                        asm_script,
                         "--".to_string(),
                         "--slug".to_string(),
                         project_slug.to_string(),
@@ -1546,22 +1858,37 @@ async fn execute_worker_step(
                         "--out".to_string(),
                         final_glb.clone(),
                     ];
-                    if run_hidden_command(blender_bin, &asm_args, 900, "Blender Auto-Assemble", cancel)
-                        .await
-                        .is_ok()
-                    {
-                        let _ = archive_stale_master_glb(Path::new(&final_glb));
-                        let db_clone = db_path.to_path_buf();
-                        let slug_owned = project_slug.to_string();
-                        let out_buf = PathBuf::from(&final_glb);
-                        let _ = tokio::task::spawn_blocking(move || {
-                            bind_output_to_project(&db_clone, &slug_owned, "glb", &out_buf);
-                        })
-                        .await;
-                        return Ok(final_glb);
+                    if !concept_path.is_empty() {
+                        asm_args.push("--concept".to_string());
+                        asm_args.push(concept_path.clone());
+                    }
+                    match run_hidden_command(&blender_bin, &asm_args, 900, "Blender Auto-Assemble", cancel).await {
+                        Ok(_) => {
+                            if cancel.is_cancelled() {
+                                return Err(CANCELLED_SENTINEL.to_string());
+                            }
+                            let _ = archive_stale_master_glb(Path::new(&final_glb));
+                            let db_clone = db_path.to_path_buf();
+                            let slug_owned = project_slug.to_string();
+                            let out_buf = PathBuf::from(&final_glb);
+                            let _ = tokio::task::spawn_blocking(move || {
+                                bind_output_to_project(&db_clone, &slug_owned, "glb", &out_buf);
+                            })
+                            .await;
+                            return Ok(final_glb);
+                        }
+                        Err(e) if e == CANCELLED_SENTINEL => return Err(e),
+                        Err(e) => {
+                            cancel.warn(format!(
+                                "Blender Auto-Assemble thất bại, giữ bản điêu khắc thô ({out_glb_path}): {e}"
+                            ));
+                        }
                     }
                 }
 
+                if cancel.is_cancelled() {
+                    return Err(CANCELLED_SENTINEL.to_string());
+                }
                 let db_clone = db_path.to_path_buf();
                 let slug_owned = project_slug.to_string();
                 let out_buf = PathBuf::from(&out_glb_path);
@@ -1573,7 +1900,7 @@ async fn execute_worker_step(
             Ok(out_glb_path)
         }
         "sculpt_hero_parts" => {
-            let py_bin = r"E:\Tools-3D\.venv\Scripts\python.exe";
+            let py_bin = resolve_python_cuda_bin();
             let hero_script = r"E:\Tools-3D\scripts\sculpt_hero_parts_gpu.py";
             if !Path::new(hero_script).is_file() {
                 return Err(format!("Không tìm thấy {hero_script}"));
@@ -1587,12 +1914,12 @@ async fn execute_worker_step(
             {
                 args.push(filter.to_string());
             }
-            run_hidden_command(py_bin, &args, 1800, "Hunyuan3D-2 sculpt_hero_parts_gpu.py", cancel).await?;
+            run_hidden_command(&py_bin, &args, 1800, "Hunyuan3D-2 sculpt_hero_parts_gpu.py", cancel).await?;
             Ok(r"E:\Tools-3D\ai_meshes".to_string())
         }
         "assemble_glb" => {
-            let blender_bin = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe";
-            let script = r"E:\Akunarch\bin\scripts\assemble_clockwork_glb.py";
+            let blender_bin = resolve_blender_bin();
+            let script = resolve_script_path("assemble_clockwork_glb.py");
             let project_slug = payload
                 .get("project_slug")
                 .and_then(Value::as_str)
@@ -1621,6 +1948,13 @@ async fn execute_worker_step(
                 .unwrap_or("")
                 .to_string();
 
+            let monument_rel = format!(
+                r"monuments\build_{}.py",
+                project_slug.replace('-', "_")
+            );
+            let has_monument_builder = Path::new(&resolve_script_path(&monument_rel)).is_file()
+                || project_slug == "temple-of-zyberon";
+
             if let Ok(conn) = open_akunarch_db_at(db_path) {
                 if let Ok(Some(proj)) = crate::projects::get_project_by_slug(&conn, project_slug) {
                     if concept_path.is_empty() {
@@ -1638,9 +1972,17 @@ async fn execute_worker_step(
                             .to_string_lossy()
                             .to_string();
                     }
-                    if hero_glb.is_empty() {
+                    if hero_glb.is_empty() && !has_monument_builder {
                         let existing = proj.manifest.clockwork.glb_path.unwrap_or_default();
-                        if !existing.is_empty() && !existing.eq_ignore_ascii_case(&out_glb) {
+                        let norm = |s: &str| s.replace('/', "\\").trim().to_ascii_lowercase();
+                        let existing_stem = Path::new(&existing)
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or("");
+                        if !existing.is_empty()
+                            && norm(&existing) != norm(&out_glb)
+                            && !existing_stem.eq_ignore_ascii_case(&proj.slug)
+                        {
                             hero_glb = blender_source_glb(&existing);
                         }
                     }
@@ -1655,7 +1997,7 @@ async fn execute_worker_step(
                 "--python-exit-code".to_string(),
                 "1".to_string(),
                 "--python".to_string(),
-                script.to_string(),
+                script,
                 "--".to_string(),
                 "--slug".to_string(),
                 project_slug.to_string(),
@@ -1671,7 +2013,10 @@ async fn execute_worker_step(
                 args.push(concept_path);
             }
 
-            run_hidden_command(blender_bin, &args, 900, "Blender 5.2 Cycles OptiX Assemble", cancel).await?;
+            run_hidden_command(&blender_bin, &args, 900, "Blender 5.2 Cycles OptiX Assemble", cancel).await?;
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
             let _ = archive_stale_master_glb(Path::new(&out_glb));
 
             let db_clone = db_path.to_path_buf();
@@ -1686,8 +2031,8 @@ async fn execute_worker_step(
         }
         "assemble_mechanism_glb" => {
             // P0: bản CƠ KHÍ — Blender đọc `<slug>.mechanism.json`, dựng bánh răng/khớp và gắn clip assemble/idle.
-            let blender_bin = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe";
-            let script = r"E:\Akunarch\bin\scripts\clockwork\assemble_mechanism_glb.py";
+            let blender_bin = resolve_blender_bin();
+            let script = resolve_script_path(r"clockwork\assemble_mechanism_glb.py");
             let project_slug = payload
                 .get("project_slug")
                 .and_then(Value::as_str)
@@ -1717,7 +2062,7 @@ async fn execute_worker_step(
                 "--python-exit-code".to_string(),
                 "1".to_string(),
                 "--python".to_string(),
-                script.to_string(),
+                script,
                 "--".to_string(),
                 "--slug".to_string(),
                 proj.slug.clone(),
@@ -1726,7 +2071,10 @@ async fn execute_worker_step(
                 "--out".to_string(),
                 out_glb.to_string_lossy().to_string(),
             ];
-            run_hidden_command(blender_bin, &args, 1200, "Blender 5.2 Clockwork Mechanism", cancel).await?;
+            run_hidden_command(&blender_bin, &args, 1200, "Blender 5.2 Clockwork Mechanism", cancel).await?;
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
             let _ = archive_stale_master_glb(&out_glb);
             let db_clone = db_path.to_path_buf();
             let slug_owned = proj.slug.clone();
@@ -1740,7 +2088,7 @@ async fn execute_worker_step(
         "comfy_workflow" => {
             // Workflow ComfyUI dạng API (FLUX, TRELLIS.2, H3…): runner tự bật máy chủ, chạy, chép đầu ra, xả VRAM rồi tắt.
             let project_slug = payload.get("project_slug").and_then(Value::as_str).map(str::trim).unwrap_or("");
-            let mut default_out = PathBuf::from(r"E:\Akunarch\_archive\comfy");
+            let mut default_out = akunarch_data_dir().join("comfy_out");
             if !project_slug.is_empty() {
                 let conn = open_akunarch_db_at(db_path)?;
                 if let Some(proj) = crate::projects::get_project_by_slug(&conn, project_slug)? {
@@ -1749,7 +2097,8 @@ async fn execute_worker_step(
             }
             let args = comfy_workflow_args(payload, &default_out)?;
             let timeout = payload.get("timeout_sec").and_then(Value::as_u64).unwrap_or(1800) + 300;
-            let (stdout, _) = run_hidden_command(COMFY_PYTHON, &args, timeout, "ComfyUI workflow", cancel).await?;
+            let comfy_py = resolve_comfy_python();
+            let (stdout, _) = run_hidden_command(&comfy_py, &args, timeout, "ComfyUI workflow", cancel).await?;
             stdout
                 .lines()
                 .rev()
@@ -1757,7 +2106,7 @@ async fn execute_worker_step(
                 .ok_or_else(|| format!("ComfyUI chạy xong nhưng không báo file đầu ra:\n{stdout}"))
         }
         "render_intro_mp4" => {
-            let blender_bin = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe";
+            let blender_bin = resolve_blender_bin();
             let variant = payload.get("variant").and_then(Value::as_str);
             let is_mechanism = variant.map(str::trim) == Some("mechanism");
             let mut script = intro_render_plan(variant, Path::new("."), "x").0;
@@ -1814,17 +2163,19 @@ async fn execute_worker_step(
             let frames = payload
                 .get("frames")
                 .and_then(Value::as_u64)
-                .unwrap_or(36)
+                .unwrap_or(if is_mechanism { 240 } else { 36 })
                 .to_string();
+            let default_w = if is_mechanism { 1920 } else { 1280 };
+            let default_h = if is_mechanism { 1080 } else { 720 };
             let raw_w = payload
                 .get("width")
                 .and_then(Value::as_u64)
-                .unwrap_or(1280)
+                .unwrap_or(default_w)
                 .max(320);
             let raw_h = payload
                 .get("height")
                 .and_then(Value::as_u64)
-                .unwrap_or(720)
+                .unwrap_or(default_h)
                 .max(180);
             let width = (raw_w - (raw_w % 2)).to_string();
             let height = (raw_h - (raw_h % 2)).to_string();
@@ -1834,7 +2185,7 @@ async fn execute_worker_step(
                 "--python-exit-code".to_string(),
                 "1".to_string(),
                 "--python".to_string(),
-                script.to_string(),
+                script,
                 "--".to_string(),
                 "--glb".to_string(),
                 blender_source_glb(&glb_path),
@@ -1847,19 +2198,27 @@ async fn execute_worker_step(
                 "--height".to_string(),
                 height,
             ];
+            if is_mechanism && !project_slug.is_empty() {
+                args.push("--slug".to_string());
+                args.push(project_slug.to_string());
+            }
             if is_mechanism && Path::new(&bgm_path).is_file() {
                 args.push("--audio".to_string());
                 args.push(bgm_path.clone());
             }
             let timeout = if is_mechanism { 3600 } else { 900 };
-            run_hidden_command(blender_bin, &args, timeout, "Blender + FFmpeg Intro Render", cancel).await?;
+            run_hidden_command(&blender_bin, &args, timeout, "Blender + FFmpeg Intro Render", cancel).await?;
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
 
             if !project_slug.is_empty() {
                 let db_clone = db_path.to_path_buf();
                 let slug_owned = project_slug.to_string();
                 let out_buf = PathBuf::from(&out_mp4);
+                let bind_kind = if is_mechanism { "mechanism_intro" } else { "video" };
                 let _ = tokio::task::spawn_blocking(move || {
-                    bind_output_to_project(&db_clone, &slug_owned, "video", &out_buf);
+                    bind_output_to_project(&db_clone, &slug_owned, bind_kind, &out_buf);
                 })
                 .await;
             }
@@ -1867,13 +2226,13 @@ async fn execute_worker_step(
         }
         "optimize_glb_runtime" => {
             let glb_path = resolve_project_glb(db_path, payload)?;
-            let script = r"E:\Akunarch\bin\scripts\optimize_glb_runtime.ps1";
+            let script = resolve_script_path("optimize_glb_runtime.ps1");
             let args = vec![
                 "-NoProfile".to_string(),
                 "-ExecutionPolicy".to_string(),
                 "Bypass".to_string(),
                 "-File".to_string(),
-                script.to_string(),
+                script,
                 "-Glb".to_string(),
                 glb_path.clone(),
             ];
@@ -1890,21 +2249,24 @@ async fn execute_worker_step(
                 .unwrap_or("")
                 .to_string();
             let out_png = preview_card_path(&glb_path);
-            let blender_bin = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe";
-            let script = r"E:\Akunarch\bin\scripts\render_glb_preview_card.py";
+            let blender_bin = resolve_blender_bin();
+            let script = resolve_script_path("render_glb_preview_card.py");
             let args = vec![
                 "--background".to_string(),
                 "--python-exit-code".to_string(),
                 "1".to_string(),
                 "--python".to_string(),
-                script.to_string(),
+                script,
                 "--".to_string(),
                 "--glb".to_string(),
                 blender_source_glb(&glb_path),
                 "--out".to_string(),
                 out_png.to_string_lossy().to_string(),
             ];
-            run_hidden_command(blender_bin, &args, 600, "Blender 5.2 Preview Card 1080p", cancel).await?;
+            run_hidden_command(&blender_bin, &args, 600, "Blender 5.2 Preview Card 1080p", cancel).await?;
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
             if !out_png.is_file() {
                 return Err(format!("Blender không xuất được ảnh xem trước {}", out_png.display()));
             }
@@ -1925,7 +2287,7 @@ async fn execute_worker_step(
             Ok(out_png.to_string_lossy().to_string())
         }
         "pbr_pack" => {
-            let bin = r"E:\Akunarch\bin\materialcraft-cli.exe";
+            let bin = resolve_bin_tool("materialcraft-cli.exe");
             let project_slug = payload
                 .get("project_slug")
                 .and_then(Value::as_str)
@@ -1980,12 +2342,12 @@ async fn execute_worker_step(
                 "--size".to_string(),
                 size,
             ];
-            run_hidden_command(bin, &args, 180, "materialcraft-cli export", cancel).await?;
+            run_hidden_command(&bin, &args, 180, "materialcraft-cli export", cancel).await?;
             Ok(out_dir_str)
         }
         "image_to_splat" => {
-            let py_bin = r"E:\Tools-3D\.venv\Scripts\python.exe";
-            let script = r"E:\Akunarch\bin\scripts\convert_image_to_splat_ply.py";
+            let py_bin = resolve_python_cuda_bin();
+            let script = resolve_script_path("convert_image_to_splat_ply.py");
             let project_slug = payload
                 .get("project_slug")
                 .and_then(Value::as_str)
@@ -2060,7 +2422,7 @@ async fn execute_worker_step(
                 .to_string();
 
             let mut args = vec![
-                script.to_string(),
+                script,
                 "--input".to_string(),
                 input_img,
                 "--output".to_string(),
@@ -2077,7 +2439,10 @@ async fn execute_worker_step(
                 args.push(depth_png);
             }
 
-            run_hidden_command(py_bin, &args, 300, "GPU Image-to-Gaussian-Splat (.ply)", cancel).await?;
+            run_hidden_command(&py_bin, &args, 300, "GPU Image-to-Gaussian-Splat (.ply)", cancel).await?;
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
 
             if !project_slug.is_empty() {
                 let db_clone = db_path.to_path_buf();
@@ -2100,8 +2465,8 @@ async fn execute_worker_step(
             Ok(out_ply)
         }
         "tts_synthesize" => {
-            let py_bin = r"E:\Tools-3D\.venv\Scripts\python.exe";
-            let script = r"E:\Akunarch\bin\scripts\synthesize_local_tts.py";
+            let py_bin = resolve_tts_python();
+            let script = resolve_script_path("synthesize_local_tts.py");
             let project_slug = payload
                 .get("project_slug")
                 .and_then(Value::as_str)
@@ -2172,6 +2537,9 @@ async fn execute_worker_step(
                     return Err("Kịch bản VN chưa có lời thoại nào để lồng tiếng.".to_string());
                 }
 
+                let started_at = std::time::SystemTime::now()
+                    .checked_sub(std::time::Duration::from_secs(2))
+                    .unwrap_or(std::time::UNIX_EPOCH);
                 let tmp_batch = voices_dir.join("_tts_batch_job.json");
                 let tmp_report = voices_dir.join("_tts_batch_report.json");
                 std::fs::write(
@@ -2181,23 +2549,59 @@ async fn execute_worker_step(
                 .map_err(|e| e.to_string())?;
 
                 let args = vec![
-                    script.to_string(),
+                    script,
                     "--batch-json".to_string(),
                     tmp_batch.to_string_lossy().to_string(),
                     "--report-json".to_string(),
                     tmp_report.to_string_lossy().to_string(),
                 ];
                 let res = run_hidden_command(
-                    py_bin,
+                    &py_bin,
                     &args,
                     900,
                     "VieNeu-TTS + OmniVoice Batch Synthesis",
                     cancel,
                 )
                 .await;
+                let report_json: Option<Value> = std::fs::read_to_string(&tmp_report)
+                    .ok()
+                    .and_then(|raw| serde_json::from_str(&raw).ok());
                 let _ = std::fs::remove_file(&tmp_batch);
                 let _ = std::fs::remove_file(&tmp_report);
-                res?;
+
+                if let Err(ref e) = res {
+                    if e == CANCELLED_SENTINEL || cancel.is_cancelled() {
+                        return Err(CANCELLED_SENTINEL.to_string());
+                    }
+                }
+
+                let mut fresh_wavs = 0usize;
+                for node in &episode.nodes {
+                    for suffix in ["vi", "en"] {
+                        let p = voices_dir.join(format!("{}_{suffix}.wav", node.id));
+                        if let Ok(meta) = std::fs::metadata(&p) {
+                            if meta.len() > 44
+                                && meta.modified().map(|m| m >= started_at).unwrap_or(true)
+                            {
+                                fresh_wavs += 1;
+                            }
+                        }
+                    }
+                }
+                if let Some(ref rep) = report_json {
+                    if let Some(ok_cnt) = rep.get("succeeded_count").and_then(Value::as_u64) {
+                        fresh_wavs = fresh_wavs.max(ok_cnt as usize);
+                    }
+                }
+
+                if let Err(err_msg) = res {
+                    if fresh_wavs == 0 {
+                        return Err(err_msg);
+                    }
+                    cancel.warn(format!(
+                        "Lồng tiếng VN hoàn tất một phần ({fresh_wavs} tệp .wav mới; đã giữ lại kết quả): {err_msg}"
+                    ));
+                }
 
                 let db_save = db_path.to_path_buf();
                 let slug_save = project_slug.to_string();
@@ -2225,6 +2629,9 @@ async fn execute_worker_step(
 
                 Ok(voices_dir.to_string_lossy().to_string())
             } else {
+                if single_text.is_empty() {
+                    return Err("Thiếu nội dung lời thoại ('text') để lồng tiếng.".to_string());
+                }
                 let lang = payload
                     .get("lang")
                     .and_then(Value::as_str)
@@ -2277,7 +2684,7 @@ async fn execute_worker_step(
                 }
 
                 let mut args = vec![
-                    script.to_string(),
+                    script,
                     "--lang".to_string(),
                     lang.to_string(),
                     "--text".to_string(),
@@ -2294,7 +2701,10 @@ async fn execute_worker_step(
                     args.push(ref_audio.to_string());
                 }
 
-                run_hidden_command(py_bin, &args, 300, "Local TTS Single Line", cancel).await?;
+                run_hidden_command(&py_bin, &args, 300, "Local TTS Single Line", cancel).await?;
+                if cancel.is_cancelled() {
+                    return Err(CANCELLED_SENTINEL.to_string());
+                }
 
                 if !project_slug.is_empty() {
                     let db_save = db_path.to_path_buf();
@@ -2327,7 +2737,7 @@ async fn execute_worker_step(
             }
         }
         "effectcraft_overlay" => {
-            let bin = r"E:\Akunarch\bin\effectcraft-cli.exe";
+            let bin = resolve_bin_tool("effectcraft-cli.exe");
             let project_slug = payload
                 .get("project_slug")
                 .and_then(Value::as_str)
@@ -2366,7 +2776,10 @@ async fn execute_worker_step(
                 out_png_str.clone(),
                 "--json".to_string(),
             ];
-            run_hidden_command(bin, &args, 120, "effectcraft-cli render-frame", cancel).await?;
+            run_hidden_command(&bin, &args, 120, "effectcraft-cli render-frame", cancel).await?;
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
 
             if !project_slug.is_empty() {
                 let db_save = db_path.to_path_buf();
@@ -2389,7 +2802,7 @@ async fn execute_worker_step(
             Ok(out_png_str)
         }
         "toneforge_master" => {
-            let bin = r"E:\Akunarch\bin\akunarch-audio-cli.exe";
+            let bin = resolve_bin_tool("akunarch-audio-cli.exe");
             let project_slug = payload
                 .get("project_slug")
                 .and_then(Value::as_str)
@@ -2465,10 +2878,20 @@ async fn execute_worker_step(
                 }
             }
 
+            let mut standalone_seed_cleanup: Option<PathBuf> = None;
             if in_audio.is_empty() || !Path::new(&in_audio).is_file() {
-                return Err(format!(
-                    "Không tìm thấy tệp âm thanh đầu vào cho ToneForge Mastering: '{in_audio}'."
-                ));
+                if project_slug.is_empty() && payload.get("in_path").is_none() {
+                    let seed_dir = akunarch_data_dir().join("tmp");
+                    let _ = std::fs::create_dir_all(&seed_dir);
+                    let seed_wav = seed_dir.join(format!("_standalone_pad_{}.wav", std::process::id()));
+                    synthesize_warm_ambient_pad_wav(&seed_wav, duration_opt.unwrap_or(6.0).max(2.5))?;
+                    in_audio = seed_wav.to_string_lossy().to_string();
+                    standalone_seed_cleanup = Some(seed_wav);
+                } else {
+                    return Err(format!(
+                        "Không tìm thấy tệp âm thanh đầu vào cho ToneForge Mastering: '{in_audio}'."
+                    ));
+                }
             }
             if out_wav.is_empty() {
                 out_wav = std::env::temp_dir()
@@ -2498,10 +2921,16 @@ async fn execute_worker_step(
                 args.push(format!("{d:.2}"));
             }
 
-            let (stdout, _) =
-                run_hidden_command(bin, &args, 180, "akunarch-audio-cli -14 LUFS Master", cancel).await?;
-            let parsed_json: Value =
-                serde_json::from_str(stdout.trim()).unwrap_or_else(|_| json!({}));
+            let run_res =
+                run_hidden_command(&bin, &args, 180, "akunarch-audio-cli -14 LUFS Master", cancel).await;
+            if let Some(seed_file) = standalone_seed_cleanup {
+                let _ = std::fs::remove_file(seed_file);
+            }
+            let (stdout, _) = run_res?;
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
+            let parsed_json = parse_last_json_object(&stdout);
             let lufs = parsed_json
                 .get("output_integrated_lufs")
                 .and_then(Value::as_f64)
@@ -2534,12 +2963,12 @@ async fn execute_worker_step(
             Ok(out_wav)
         }
         "cinema_render_pipeline" => {
-            let blender_bin = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe";
-            let seq_script = r"E:\Akunarch\bin\scripts\render_cinema_sequence.py";
-            let effect_bin = r"E:\Akunarch\bin\effectcraft-cli.exe";
-            let audio_bin = r"E:\Akunarch\bin\akunarch-audio-cli.exe";
-            let film_bin = r"E:\Akunarch\bin\filmcraft-cli.exe";
-            let ffmpeg_bin = r"C:\Users\Admin\.local\bin\ffmpeg.exe";
+            let blender_bin = resolve_blender_bin();
+            let seq_script = resolve_script_path("render_cinema_sequence.py");
+            let effect_bin = resolve_bin_tool("effectcraft-cli.exe");
+            let audio_bin = resolve_bin_tool("akunarch-audio-cli.exe");
+            let film_bin = resolve_bin_tool("filmcraft-cli.exe");
+            let ffmpeg_bin = resolve_ffmpeg_bin();
 
             let project_slug = payload
                 .get("project_slug")
@@ -2580,7 +3009,14 @@ async fn execute_worker_step(
             let mood = payload
                 .get("mood")
                 .and_then(Value::as_str)
-                .unwrap_or("golden_hour");
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .or_else(|| {
+                    let m = proj.manifest.cinema.mood.trim();
+                    (!m.is_empty()).then_some(m)
+                })
+                .unwrap_or("golden_hour")
+                .to_string();
 
             let glb_source = payload
                 .get("glb_path")
@@ -2618,7 +3054,7 @@ async fn execute_worker_step(
                 "--python-exit-code".to_string(),
                 "1".to_string(),
                 "--python".to_string(),
-                seq_script.to_string(),
+                seq_script,
                 "--".to_string(),
                 "--out-raw-mp4".to_string(),
                 raw_mp4.to_string_lossy().to_string(),
@@ -2637,7 +3073,7 @@ async fn execute_worker_step(
                 "--height".to_string(),
                 height.to_string(),
                 "--mood".to_string(),
-                mood.to_string(),
+                mood.clone(),
             ];
             if !glb_source.is_empty() && Path::new(&glb_source).is_file() {
                 b_args.push("--glb".to_string());
@@ -2651,16 +3087,23 @@ async fn execute_worker_step(
                         .to_string(),
                 );
             }
-            run_hidden_command(
-                blender_bin,
+            if let Err(e) = run_hidden_command(
+                &blender_bin,
                 &b_args,
                 900,
                 "Cinema Step 1: Blender Cycles OptiX Beauty+Depth",
                 cancel,
             )
-            .await?;
+            .await
+            {
+                let _ = std::fs::remove_file(&raw_mp4);
+                return Err(e);
+            }
 
-            wait_if_personal_comfyui_busy(cancel).await?;
+            if let Err(e) = wait_if_personal_comfyui_busy(cancel).await {
+                let _ = std::fs::remove_file(&raw_mp4);
+                return Err(e);
+            }
 
             // Step 2: Optional ComfyUI pass (chỉ chạy khi có workflow .api.json hợp lệ đã cấu hình) + mandatory POST /free VRAM release
             let mut visual_input = raw_mp4.clone();
@@ -2692,6 +3135,7 @@ async fn execute_worker_step(
                         &cancel.filmforge_comfyui_url,
                     )
                     .await;
+                    let _ = std::fs::remove_file(&raw_mp4);
                     return Err(
                         "Đã bật tùy chọn ComfyUI trong Điện ảnh nhưng chưa cấu hình cinema.comfyui_workflow_path trỏ tới tệp .api.json hợp lệ trên ổ đĩa. Hãy gắn file workflow đã kiểm thử hoặc tắt tùy chọn ComfyUI."
                             .to_string(),
@@ -2708,18 +3152,43 @@ async fn execute_worker_step(
                 if let Some(node_id) = payload.get("comfyui_image_node").and_then(Value::as_str) {
                     wf_payload["image_node"] = Value::String(node_id.to_string());
                 }
-                if let Some(sets) = payload.get("comfyui_set").and_then(Value::as_array) {
-                    wf_payload["set"] = Value::Array(sets.clone());
+                let mut set_overrides: Vec<Value> = payload
+                    .get("comfyui_set")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let prompt_txt = payload
+                    .get("comfyui_prompt")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| proj.manifest.cinema.comfyui_prompt.trim());
+                if !prompt_txt.is_empty() {
+                    if let Some(pnode) = payload
+                        .get("comfyui_prompt_node")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
+                        set_overrides.push(Value::String(format!("{pnode}.text={prompt_txt}")));
+                    }
+                }
+                if !set_overrides.is_empty() {
+                    wf_payload["set"] = Value::Array(set_overrides);
                 }
                 let c_args = comfy_workflow_args(&wf_payload, &cinema_dir)?;
+                let comfy_py = resolve_comfy_python();
                 let comfy_res = run_hidden_command(
-                    COMFY_PYTHON,
+                    &comfy_py,
                     &c_args,
                     1800,
                     "Cinema Step 2: ComfyUI Workflow",
                     cancel,
                 )
                 .await;
+                if comfy_res.is_err() || cancel.is_cancelled() {
+                    interrupt_internal_comfyui(INTERNAL_COMFYUI_URL).await;
+                }
                 let _ = release_comfyui_vram_guarded(
                     INTERNAL_COMFYUI_URL,
                     &cancel.personal_comfyui_url,
@@ -2727,9 +3196,7 @@ async fn execute_worker_step(
                     &cancel.filmforge_comfyui_url,
                 )
                 .await;
-                // Lỗi/hủy ComfyUI vẫn giữ raw_mp4 (render Blender tốn 15 phút); chỉ thiếu OUTPUT hợp lệ mới lùi về raw_mp4.
                 let (comfy_stdout, _) = comfy_res?;
-                // `comfyui_output: "image"` khai workflow ảnh; mặc định là workflow video.
                 let allow_image = payload
                     .get("comfyui_output")
                     .and_then(Value::as_str)
@@ -2754,7 +3221,7 @@ async fn execute_worker_step(
                 .vfx_preset
                 .trim()
                 .eq_ignore_ascii_case("none");
-            if use_vfx && Path::new(effect_bin).is_file() {
+            if use_vfx && Path::new(&effect_bin).is_file() {
                 let e_args = vec![
                     "--demo".to_string(),
                     "render-frame".to_string(),
@@ -2765,9 +3232,16 @@ async fn execute_worker_step(
                     vfx_overlay.to_string_lossy().to_string(),
                     "--json".to_string(),
                 ];
-                let _ =
-                    run_hidden_command(effect_bin, &e_args, 120, "Cinema Step 3: effectcraft-cli", cancel)
-                        .await;
+                match run_hidden_command(&effect_bin, &e_args, 120, "Cinema Step 3: effectcraft-cli", cancel).await {
+                    Ok(_) => {}
+                    Err(e) if e == CANCELLED_SENTINEL || cancel.is_cancelled() => {
+                        let _ = std::fs::remove_file(&raw_mp4);
+                        return Err(CANCELLED_SENTINEL.to_string());
+                    }
+                    Err(e) => {
+                        cancel.warn(format!("Lớp phủ VFX (effectcraft-cli) lỗi, bỏ qua lớp phủ: {e}"));
+                    }
+                }
             }
 
             // Step 4: ToneForge / akunarch-audio-cli -14.0 LUFS Mastering
@@ -2826,16 +3300,22 @@ async fn execute_worker_step(
                 a_args.push("--bgm".to_string());
                 a_args.push(secondary_bgm);
             }
-            let (audio_stdout, _) = run_hidden_command(
-                audio_bin,
+            let (audio_stdout, _) = match run_hidden_command(
+                &audio_bin,
                 &a_args,
                 180,
                 "Cinema Step 4: ToneForge -14 LUFS Master",
                 cancel,
             )
-            .await?;
-            let audio_meta: Value =
-                serde_json::from_str(audio_stdout.trim()).unwrap_or_else(|_| json!({}));
+            .await
+            {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = std::fs::remove_file(&raw_mp4);
+                    return Err(e);
+                }
+            };
+            let audio_meta = parse_last_json_object(&audio_stdout);
             let mastered_lufs = audio_meta
                 .get("output_integrated_lufs")
                 .and_then(Value::as_f64)
@@ -2847,11 +3327,12 @@ async fn execute_worker_step(
 
             // Step 5: Write Bilingual Subtitles (.vi.vtt, .en.vtt, .srt) + FFmpeg Composite + filmcraft probe
             write_cinema_subtitle_files(&cinema_dir, &proj.slug, &proj.manifest.cinema.subtitles)?;
+            let srt_file = cinema_dir.join(format!("{}.srt", proj.slug));
 
             let final_mp4 = cinema_dir.join(format!("{}.mp4", proj.slug));
             let final_mp4_str = final_mp4.to_string_lossy().to_string();
 
-            let mux_args = build_cinema_mux_args(
+            let mux_args = build_cinema_mux_args_ext(
                 &visual_input,
                 visual_from_comfy,
                 (use_vfx && vfx_overlay.is_file()).then_some(vfx_overlay.as_path()),
@@ -2860,27 +3341,45 @@ async fn execute_worker_step(
                 width,
                 height,
                 fps,
+                Some(duration_sec),
+                Some(srt_file.as_path()),
             );
-            run_hidden_command(ffmpeg_bin, &mux_args, 300, "Cinema Step 5: FFmpeg H.264+AAC Mux", cancel)
-                .await?;
+            let mux_res =
+                run_hidden_command(&ffmpeg_bin, &mux_args, 300, "Cinema Step 5: FFmpeg H.264+AAC Mux", cancel)
+                    .await;
             let _ = std::fs::remove_file(&raw_mp4);
+            mux_res?;
 
-            if Path::new(film_bin).is_file() {
-                let _ = run_hidden_command(
-                    film_bin,
+            if Path::new(&film_bin).is_file() {
+                match run_hidden_command(
+                    &film_bin,
                     &["probe".to_string(), final_mp4_str.clone()],
                     30,
                     "filmcraft-cli probe",
                     cancel,
                 )
-                .await;
+                .await
+                {
+                    Ok(_) => {}
+                    Err(e) if e == CANCELLED_SENTINEL || cancel.is_cancelled() => {
+                        return Err(CANCELLED_SENTINEL.to_string());
+                    }
+                    Err(e) => {
+                        cancel.warn(format!("filmcraft-cli probe cảnh báo trên video đầu ra: {e}"));
+                    }
+                }
+            }
+
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
             }
 
             let db_save = db_path.to_path_buf();
             let slug_save = project_slug.to_string();
             let mp4_save = final_mp4_str.clone();
             let thumb_save = thumb_jpg.to_string_lossy().to_string();
-            let vfx_save = vfx_overlay.is_file().then(|| vfx_overlay.to_string_lossy().to_string());
+            let vfx_save = (use_vfx && vfx_overlay.is_file())
+                .then(|| vfx_overlay.to_string_lossy().to_string());
             let wav_save = master_wav.to_string_lossy().to_string();
 
             let _ = tokio::task::spawn_blocking(move || {
@@ -2893,14 +3392,13 @@ async fn execute_worker_step(
                                 manifest.local_image_path = Some(thumb_save);
                             }
                         }
-                        if let Some(vp) = vfx_save {
-                            manifest.cinema.vfx_overlay_path = Some(vp);
-                        }
+                        manifest.cinema.vfx_overlay_path = vfx_save;
                         manifest.cinema.mastered_audio_path = Some(wav_save);
                         manifest.cinema.mastered_lufs = Some(mastered_lufs as f32);
                         manifest.cinema.mastered_true_peak_dbtp = Some(mastered_dbtp as f32);
                         manifest.cinema.duration_sec = duration_sec;
                         manifest.cinema.fps = fps as u32;
+                        manifest.cinema.mood = mood;
                         Ok(())
                     });
                 }
@@ -2957,6 +3455,32 @@ pub fn build_cinema_mux_args(
     height: u64,
     fps: u64,
 ) -> Vec<String> {
+    build_cinema_mux_args_ext(
+        visual_input,
+        visual_from_comfy,
+        vfx_overlay,
+        master_wav,
+        final_mp4,
+        width,
+        height,
+        fps,
+        None,
+        None,
+    )
+}
+
+pub fn build_cinema_mux_args_ext(
+    visual_input: &Path,
+    visual_from_comfy: bool,
+    vfx_overlay: Option<&Path>,
+    master_wav: &Path,
+    final_mp4: &Path,
+    width: u64,
+    height: u64,
+    fps: u64,
+    duration_sec: Option<f64>,
+    srt_path: Option<&Path>,
+) -> Vec<String> {
     let visual_str = visual_input.to_string_lossy().to_string();
     let wav_str = master_wav.to_string_lossy().to_string();
     let final_str = final_mp4.to_string_lossy().to_string();
@@ -2969,6 +3493,11 @@ pub fn build_cinema_mux_args(
                 "png" | "jpg" | "jpeg" | "webp" | "bmp"
             )
         });
+    let valid_srt = srt_path.filter(|p| {
+        std::fs::metadata(p)
+            .map(|m| m.is_file() && m.len() > 0)
+            .unwrap_or(false)
+    });
 
     let mut args = vec!["-y".to_string()];
     if is_still_image {
@@ -2981,6 +3510,7 @@ pub fn build_cinema_mux_args(
     }
     args.extend(["-i".to_string(), visual_str]);
 
+    let sub_input_idx: usize;
     if let Some(vfx) = vfx_overlay {
         args.extend([
             "-loop".to_string(),
@@ -2989,6 +3519,12 @@ pub fn build_cinema_mux_args(
             vfx.to_string_lossy().to_string(),
             "-i".to_string(),
             wav_str,
+        ]);
+        if let Some(srt) = valid_srt {
+            args.extend(["-i".to_string(), srt.to_string_lossy().to_string()]);
+        }
+        sub_input_idx = 3;
+        args.extend([
             "-filter_complex".to_string(),
             format!(
                 "[0:v]scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1[base];[1:v]scale={width}:{height},format=rgba,colorchannelmixer=aa=0.34[vfx];[base][vfx]overlay=0:0:shortest=1[vout]"
@@ -3005,9 +3541,12 @@ pub fn build_cinema_mux_args(
             "18".to_string(),
         ]);
     } else if is_still_image || visual_from_comfy {
+        args.extend(["-i".to_string(), wav_str]);
+        if let Some(srt) = valid_srt {
+            args.extend(["-i".to_string(), srt.to_string_lossy().to_string()]);
+        }
+        sub_input_idx = 2;
         args.extend([
-            "-i".to_string(),
-            wav_str,
             "-vf".to_string(),
             format!(
                 "scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1"
@@ -3024,9 +3563,12 @@ pub fn build_cinema_mux_args(
             "18".to_string(),
         ]);
     } else {
+        args.extend(["-i".to_string(), wav_str]);
+        if let Some(srt) = valid_srt {
+            args.extend(["-i".to_string(), srt.to_string_lossy().to_string()]);
+        }
+        sub_input_idx = 2;
         args.extend([
-            "-i".to_string(),
-            wav_str,
             "-map".to_string(),
             "0:v:0".to_string(),
             "-map".to_string(),
@@ -3036,12 +3578,26 @@ pub fn build_cinema_mux_args(
         ]);
     }
 
+    if valid_srt.is_some() {
+        args.extend([
+            "-map".to_string(),
+            format!("{sub_input_idx}:s:0"),
+            "-c:s".to_string(),
+            "mov_text".to_string(),
+        ]);
+    }
+
     args.extend([
         "-c:a".to_string(),
         "aac".to_string(),
         "-b:a".to_string(),
         "192k".to_string(),
         "-shortest".to_string(),
+    ]);
+    if let Some(dur) = duration_sec.filter(|d| *d >= 0.5) {
+        args.extend(["-t".to_string(), format!("{dur:.2}")]);
+    }
+    args.extend([
         "-movflags".to_string(),
         "+faststart".to_string(),
         final_str,
@@ -3180,9 +3736,9 @@ fn offline_vram_telemetry() -> VramTelemetry {
     VramTelemetry {
         gpu_available: false,
         gpu_name: "GPU Offline / Không đọc được nvidia-smi".to_string(),
-        total_mb: 16384,
+        total_mb: 0,
         used_mb: 0,
-        free_mb: 16384,
+        free_mb: 0,
         utilization_pct: 0,
         temperature_c: 0,
         vram_budget_mb: 16384,
@@ -3196,34 +3752,36 @@ fn offline_vram_telemetry() -> VramTelemetry {
 }
 
 fn parse_nvidia_smi_csv(text: &str) -> Option<VramTelemetry> {
-    let line = text.lines().next()?;
-    let parts: Vec<&str> = line.split(',').map(str::trim).collect();
-    if parts.len() < 6 {
-        return None;
-    }
-    let gpu_name = parts[0].to_string();
-    let total_mb = parts[1].parse::<i64>().unwrap_or(16384);
-    let used_mb = parts[2].parse::<i64>().unwrap_or(0);
-    let free_mb = parts[3].parse::<i64>().unwrap_or(total_mb - used_mb);
-    let utilization_pct = parts[4].parse::<i64>().unwrap_or(0);
-    let temperature_c = parts[5].parse::<i64>().unwrap_or(0);
-    let budget = 16384i64.min(total_mb);
-    Some(VramTelemetry {
-        gpu_available: true,
-        gpu_name,
-        total_mb,
-        used_mb,
-        free_mb,
-        utilization_pct,
-        temperature_c,
-        vram_budget_mb: budget,
-        within_16gb_budget: used_mb <= (budget - 512),
-        app_used_mb: 0,
-        webview_used_mb: 0,
-        worker_used_mb: 0,
-        other_system_mb: used_mb,
-        app_vram_available: false,
-    })
+    text.lines()
+        .filter_map(|line| {
+            let parts: Vec<&str> = line.split(',').map(str::trim).collect();
+            if parts.len() < 6 {
+                return None;
+            }
+            let total_mb = parts[1].parse::<i64>().ok()?;
+            let used_mb = parts[2].parse::<i64>().unwrap_or(0);
+            let free_mb = parts[3].parse::<i64>().unwrap_or((total_mb - used_mb).max(0));
+            let utilization_pct = parts[4].parse::<i64>().unwrap_or(0);
+            let temperature_c = parts[5].parse::<i64>().unwrap_or(0);
+            let budget = 16384i64.min(total_mb.max(512));
+            Some(VramTelemetry {
+                gpu_available: true,
+                gpu_name: parts[0].to_string(),
+                total_mb,
+                used_mb,
+                free_mb,
+                utilization_pct,
+                temperature_c,
+                vram_budget_mb: budget,
+                within_16gb_budget: used_mb <= (budget - 512),
+                app_used_mb: 0,
+                webview_used_mb: 0,
+                worker_used_mb: 0,
+                other_system_mb: used_mb,
+                app_vram_available: false,
+            })
+        })
+        .max_by_key(|t| (t.total_mb, t.free_mb))
 }
 
 /// Asynchronous bounded VRAM probe (`2000ms` timeout + `kill_on_drop`) so a hung GPU display driver
@@ -3405,6 +3963,18 @@ async fn release_comfyui_vram_inner(base_url: &str) -> VramReleaseResult {
     }
 }
 
+async fn interrupt_internal_comfyui(base_url: &str) {
+    if base_url.trim().is_empty() || is_external_comfyui_port(base_url) {
+        return;
+    }
+    let endpoint = format!("{}/interrupt", base_url.trim_end_matches('/'));
+    let _ = http_probe_client()
+        .post(&endpoint)
+        .timeout(std::time::Duration::from_millis(1200))
+        .send()
+        .await;
+}
+
 pub fn get_gpu_job_by_id(conn: &Connection, job_id: i64) -> Result<GpuJobRow, String> {
     conn.query_row(
         "SELECT id, project_id, worker_kind, payload_json, status, progress_pct,
@@ -3423,7 +3993,7 @@ pub fn list_gpu_jobs(conn: &Connection, limit: usize) -> Result<Vec<GpuJobRow>, 
             "SELECT id, project_id, worker_kind, payload_json, status, progress_pct,
                     vram_peak_mb, output_path, error_log, created_at, updated_at
              FROM gpu_jobs
-             ORDER BY id DESC
+             ORDER BY CASE status WHEN 'running' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END, id DESC
              LIMIT ?1",
         )
         .map_err(|e| format!("Lỗi đọc danh sách gpu_jobs: {e}"))?;
@@ -3653,6 +4223,7 @@ mod tests {
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
@@ -3723,6 +4294,7 @@ Connection: close
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new(format!("http://127.0.0.1:{port}")),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
@@ -3868,6 +4440,7 @@ Connection: close
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: Some(lock_file.clone()),
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
@@ -4135,6 +4708,7 @@ OUTPUT={}
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
@@ -4187,6 +4761,7 @@ OUTPUT={}
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
@@ -4350,6 +4925,7 @@ OUTPUT={}
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new(ff_url.clone()),
@@ -4381,5 +4957,55 @@ OUTPUT={}
         ff_thread.join().unwrap();
         int_thread.join().unwrap();
         let _ = std::fs::remove_file(&tmp_db);
+    }
+
+    #[test]
+    fn vertical_audit_multi_gpu_vram_and_cinema_srt_mux_and_list_priority() {
+        // 1. Dual-GPU laptop/desktop CSV (iGPU line 1 + RTX 4080 line 2) must pick discrete GPU
+        let dual_csv = "Intel(R) UHD Graphics, 512, 120, 392, 5, 42\nNVIDIA GeForce RTX 4080, 16376, 1920, 14456, 18, 54\n";
+        let tel = parse_nvidia_smi_csv(dual_csv).expect("parse dual GPU CSV");
+        assert!(tel.gpu_name.contains("RTX 4080"));
+        assert_eq!((tel.total_mb, tel.used_mb, tel.free_mb), (16376, 1920, 14456));
+
+        // 2. Cinema mux command includes -t duration_sec and mov_text .srt subtitle stream when .srt exists
+        let tmp_srt = std::env::temp_dir().join(format!("akun_mux_test_{}.srt", std::process::id()));
+        std::fs::write(&tmp_srt, "1\n00:00:00,200 --> 00:00:03,000\nThử phụ đề\n\n").unwrap();
+        let mux = build_cinema_mux_args_ext(
+            Path::new("raw.mp4"),
+            false,
+            Some(Path::new("vfx.png")),
+            Path::new("master.wav"),
+            Path::new("final.mp4"),
+            1280,
+            720,
+            24,
+            Some(6.5),
+            Some(&tmp_srt),
+        );
+        let _ = std::fs::remove_file(&tmp_srt);
+        assert!(mux.windows(2).any(|w| w == ["-t", "6.50"]), "missing -t cap: {mux:?}");
+        assert!(mux.windows(2).any(|w| w == ["-c:s", "mov_text"]), "missing mov_text codec: {mux:?}");
+        assert!(mux.windows(2).any(|w| w == ["-map", "3:s:0"] || w == ["-map", "3:0"]), "missing subtitle stream map: {mux:?}");
+
+        // 3. list_gpu_jobs keeps active 'running' / 'queued' jobs visible even after >limit completed jobs
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::db::init_schema(&conn).unwrap();
+        conn.execute(
+            "INSERT INTO gpu_jobs (worker_kind, payload_json, status, created_at, updated_at)
+             VALUES ('blender', '{\"mode\":\"assemble_glb\"}', 'running', '2026-01-01', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+        for _ in 0..15 {
+            conn.execute(
+                "INSERT INTO gpu_jobs (worker_kind, payload_json, status, created_at, updated_at)
+                 VALUES ('blender', '{\"mode\":\"probe\"}', 'completed', '2026-01-02', '2026-01-02')",
+                [],
+            )
+            .unwrap();
+        }
+        let top5 = list_gpu_jobs(&conn, 5).unwrap();
+        assert_eq!(top5.len(), 5);
+        assert_eq!(top5[0].status, "running", "running job #1 must stay pinned at top of list_gpu_jobs");
     }
 }

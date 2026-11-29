@@ -84,6 +84,7 @@ def run_cmd(cmd: list[str], label: str, timeout: int = 600) -> str:
         encoding="utf-8",
         errors="replace",
         timeout=timeout,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0,
     )
     if proc.returncode != 0:
         raise RuntimeError(
@@ -295,21 +296,24 @@ def render_2k_plate_from_glb(
 
 def assert_strict_prose_rules(texts_vi: list[str], texts_en: list[str], context_label: str) -> None:
     forbidden_subtext = [
+        "trang tử", "trang chu", "zhuangzi", "khổng tử", "confucius", "lão tử", "laozi",
+        "nietzsche", "dostoevsky", "kant", "kantian", "john rawls", "rawls", "rawlsian",
+        "schopenhauer", "heidegger", "kierkegaard", "evagrius", "ponticus", "steins;gate",
         "lượng tử", "quantum", "entropy", "relativity", "thuyết tương đối",
-        "thermodynamics", "spacetime", "không-thời gian", "photon", "nanometer",
-        "wavefunction", "nietzsche", "dostoevsky", "kant", "rawls", "steins;gate",
+        "thermodynamics", "spacetime", "không-thời gian", "photon", "nanometer", "wavefunction",
     ]
+    matchers = [(term, re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE)) for term in forbidden_subtext]
     for idx, vi in enumerate(texts_vi):
         if "—" in vi:
             raise ValueError(f"[{context_label}#{idx}] Rule #36 violation: em-dash found in VI text: {vi}")
         if re.search(r"(?<!\w)ạ(?!\w)", vi.lower()):
             raise ValueError(f"[{context_label}#{idx}] Rule #36 violation: particle 'ạ' found in VI text: {vi}")
-        for bad in forbidden_subtext:
-            if bad in vi.lower():
+        for bad, rx in matchers:
+            if rx.search(vi):
                 raise ValueError(f"[{context_label}#{idx}] Rule #34 violation '{bad}' in VI: {vi}")
     for idx, en in enumerate(texts_en):
-        for bad in forbidden_subtext:
-            if bad in en.lower():
+        for bad, rx in matchers:
+            if rx.search(en):
                 raise ValueError(f"[{context_label}#{idx}] Rule #34 violation '{bad}' in EN: {en}")
 
 

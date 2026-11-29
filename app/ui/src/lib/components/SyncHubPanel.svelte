@@ -12,6 +12,7 @@
 		initialSlug: string | null;
 		selorsonConfig: SelorsonConnectionConfig | null;
 		syncLogs: SyncLogRow[];
+		onSelectSlug?: (slug: string) => void;
 		onConfigUpdated: (cfg: SelorsonConnectionConfig) => void;
 		onSyncedRefresh: () => Promise<void>;
 		onNotify: (msg: string, isError?: boolean) => void;
@@ -22,6 +23,7 @@
 		initialSlug,
 		selorsonConfig,
 		syncLogs,
+		onSelectSlug,
 		onConfigUpdated,
 		onSyncedRefresh,
 		onNotify
@@ -37,12 +39,15 @@
 	let lastInitializedSlug = '';
 	let forceDraft = $state(true);
 	let qaReport = $state<QaAuditReport | null>(null);
+	let auditing = $state(false);
 
 	let overviewLoading = $state(false);
 	let overviewData = $state<Record<string, unknown> | null>(null);
 	let overviewError = $state('');
 
 	let pushing = $state(false);
+	let loggingIn = $state(false);
+	let exportingBundle = $state(false);
 
 	$effect(() => {
 		if (selorsonConfig?.base_url) {
@@ -63,7 +68,7 @@
 			const matched = projects.find((p) => p.slug === selectedSlug);
 			if (matched) {
 				lastInitializedSlug = selectedSlug;
-				forceDraft = matched.manifest.sync_policy?.force_draft ?? true;
+				forceDraft = true;
 			}
 		}
 	});
@@ -75,16 +80,25 @@
 		void projVersion;
 		if (!slug) {
 			qaReport = null;
+			auditing = false;
 			return;
 		}
 		let cancelled = false;
+		qaReport = null;
+		auditing = true;
 		api
 			.syncAuditProject(slug, draft)
 			.then((rep) => {
-				if (!cancelled) qaReport = rep;
+				if (!cancelled) {
+					qaReport = rep;
+					auditing = false;
+				}
 			})
 			.catch(() => {
-				if (!cancelled) qaReport = null;
+				if (!cancelled) {
+					qaReport = null;
+					auditing = false;
+				}
 			});
 		return () => {
 			cancelled = true;
@@ -111,6 +125,7 @@
 			onConfigUpdated(updatedCfg);
 			onNotify('Đã kết nối 2 chiều và tải tổng quan /admin/world/overview từ Selorson Beta!');
 		} catch (err) {
+			overviewData = null;
 			overviewError = err instanceof Error ? err.message : String(err);
 		} finally {
 			overviewLoading = false;
@@ -119,7 +134,8 @@
 
 	async function handleSaveToken() {
 		try {
-			const cfg = await api.syncSaveConfig(baseUrl, manualToken || undefined);
+			const trimmedTok = manualToken.trim();
+			const cfg = await api.syncSaveConfig(baseUrl, trimmedTok ? trimmedTok : undefined);
 			onConfigUpdated(cfg);
 			manualToken = '';
 			onNotify('Đã lưu cấu hình cổng Selorson.');
@@ -128,11 +144,23 @@
 		}
 	}
 
+	async function handleClearToken() {
+		try {
+			const cfg = await api.syncSaveConfig(baseUrl, '');
+			onConfigUpdated(cfg);
+			manualToken = '';
+			onNotify('Đã xóa Bearer Token thủ công (sẽ tự cấp JWT nội bộ khi nối Beta cùng máy).');
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
+		}
+	}
+
 	async function handleLogin(e: SubmitEvent) {
 		e.preventDefault();
+		if (loggingIn) return;
+		loggingIn = true;
 		try {
-			await api.syncLogin(baseUrl, loginEmail, loginPassword);
-			const cfg = await api.syncGetConfig();
+			const cfg = await api.syncLogin(baseUrl, loginEmail, loginPassword);
 			onConfigUpdated(cfg);
 			loginPassword = '';
 			showAuthBox = false;
@@ -140,6 +168,8 @@
 			await handleFetchOverview();
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			loggingIn = false;
 		}
 	}
 
@@ -186,12 +216,15 @@
 	}
 
 	async function handleExportBundle() {
-		if (!selectedSlug) return;
+		if (!selectedSlug || exportingBundle) return;
+		exportingBundle = true;
 		try {
 			const outPath = await api.projectsExportBundle(selectedSlug);
 			onNotify(`Đã đóng gói .akunbundle.zip tại: ${outPath}`);
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			exportingBundle = false;
 		}
 	}
 </script>
@@ -234,7 +267,9 @@
 						placeholder="Mật khẩu Admin"
 						bind:value={loginPassword}
 					/>
-					<button type="submit" class="btn btn-sm btn-brass">Đăng nhập</button>
+					<button type="submit" class="btn btn-sm btn-brass" disabled={loggingIn}>
+						{loggingIn ? '⏳...' : 'Đăng nhập'}
+					</button>
 				</form>
 				<div style="display: flex; gap: 6px; margin-top: 7px;">
 					<input
@@ -243,6 +278,11 @@
 						bind:value={manualToken}
 					/>
 					<button type="button" class="btn btn-sm" onclick={handleSaveToken}>Lưu Token</button>
+					{#if selorsonConfig?.has_token}
+						<button type="button" class="btn btn-sm btn-ghost" onclick={handleClearToken}>
+							Xóa Token
+						</button>
+					{/if}
 				</div>
 			</div>
 		{/if}
@@ -312,7 +352,16 @@
 		<div class="card" style="flex: 1.25; display: flex; flex-direction: column; min-height: 0;">
 			<div class="section-label">KIỂM ĐỊNH QA CANON &amp; ĐẨY SANG SELORSON (DRAFT-FIRST)</div>
 			<div style="display: flex; gap: 8px; align-items: center; margin-top: 8px;">
-				<select class="select" style="flex: 1;" bind:value={selectedSlug}>
+				<select
+					class="select"
+					style="flex: 1;"
+					value={selectedSlug}
+					onchange={(e) => {
+						const next = (e.currentTarget as HTMLSelectElement).value;
+						selectedSlug = next;
+						onSelectSlug?.(next);
+					}}
+				>
 					{#if projects.length === 0}
 						<option value="">— Chưa có dự án nào —</option>
 					{:else}
@@ -321,13 +370,14 @@
 						{/each}
 					{/if}
 				</select>
-				<label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap;">
-					<input type="checkbox" bind:checked={forceDraft} />
-					<span>Bắt buộc Nháp (<code>force_draft = true</code>)</span>
-				</label>
+				<span class="badge badge-ok" title="Kỷ luật Draft-First (Rule #6): luôn đẩy ở trạng thái Nháp chờ duyệt">
+					🔒 Draft-First (<code>force_draft = true</code>)
+				</span>
 			</div>
 
-			{#if qaReport}
+			{#if auditing}
+				<div class="empty-center">⏳ Đang chạy bộ kiểm định QA Canon cho '{selectedSlug}'...</div>
+			{:else if qaReport}
 				<div class="qa-findings">
 					{#each qaReport.findings as f, idx (idx)}
 						<div class="qa-row {f.severity}">
@@ -355,14 +405,19 @@
 						class="btn btn-brass"
 						style="flex: 1.4;"
 						onclick={handlePushToSelorson}
-						disabled={pushing || !qaReport.passed}
+						disabled={pushing || auditing || !qaReport.passed}
 					>
 						{pushing
 							? '⏳ Đang đẩy sang Selorson...'
 							: '🚀 Đẩy Gói Nháp sang Selorson Beta'}
 					</button>
-					<button class="btn" style="flex: 1;" onclick={handleExportBundle}>
-						📦 Xuất .akunbundle.zip
+					<button
+						class="btn"
+						style="flex: 1;"
+						onclick={handleExportBundle}
+						disabled={exportingBundle}
+					>
+						{exportingBundle ? '⏳ Đang đóng gói...' : '📦 Xuất .akunbundle.zip'}
 					</button>
 				</div>
 			{:else}

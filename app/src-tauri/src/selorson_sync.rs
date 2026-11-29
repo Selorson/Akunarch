@@ -94,6 +94,8 @@ pub struct StudioChunkSyncPayload {
     pub description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub local_image_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub local_preview_paths: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub local_chunk_pack_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -276,6 +278,14 @@ pub fn build_sync_payload_for_project(
     manifest: &ProjectManifest,
     force_draft: bool,
 ) -> WorldStudioSyncPayload {
+    build_sync_payload_for_project_in_folder(manifest, None, force_draft)
+}
+
+pub fn build_sync_payload_for_project_in_folder(
+    manifest: &ProjectManifest,
+    project_folder: Option<&Path>,
+    force_draft: bool,
+) -> WorldStudioSyncPayload {
     let en_entity = if !manifest.title_en.trim().is_empty() {
         Some(StudioEntityTranslationPayload {
             name: manifest.title_en.trim().to_string(),
@@ -302,6 +312,44 @@ pub fn build_sync_payload_for_project(
                 .local_image_path
                 .clone()
                 .or_else(|| manifest.concept_paths.first().cloned());
+            let projects_root_dir = project_folder
+                .and_then(|f| f.parent())
+                .map(std::path::Path::to_path_buf)
+                .unwrap_or_else(crate::db::akunarch_projects_root);
+            let resolved_triggers: Vec<Value> = manifest
+                .chunks
+                .vn_triggers
+                .iter()
+                .cloned()
+                .map(|mut tr| {
+                    if let Some(obj) = tr.as_object_mut() {
+                        let has_local = obj
+                            .get("local_episode_path")
+                            .and_then(Value::as_str)
+                            .map(str::trim)
+                            .is_some_and(|p| !p.is_empty());
+                        let ep_slug = obj
+                            .get("episode_slug")
+                            .and_then(Value::as_str)
+                            .map(str::trim)
+                            .unwrap_or("")
+                            .to_string();
+                        if !has_local && !ep_slug.is_empty() {
+                            let cand = projects_root_dir
+                                .join(&ep_slug)
+                                .join("stage_vn")
+                                .join(format!("vn_episode_{ep_slug}.zip"));
+                            if cand.is_file() {
+                                obj.insert(
+                                    "local_episode_path".to_string(),
+                                    Value::String(cand.to_string_lossy().to_string()),
+                                );
+                            }
+                        }
+                    }
+                    tr
+                })
+                .collect();
             chunks.push(StudioChunkSyncPayload {
                 source_key: Some(source_key),
                 slug: Some(manifest.slug.clone()),
@@ -317,6 +365,7 @@ pub fn build_sync_payload_for_project(
                 description: (!manifest.description_vi.trim().is_empty())
                     .then(|| manifest.description_vi.clone()),
                 local_image_path: local_img,
+                local_preview_paths: manifest.concept_paths.clone(),
                 local_chunk_pack_path: manifest.chunks.pack_zip_path.clone(),
                 chunk_pack_version: Some(manifest.chunks.pack_version.clone()),
                 local_splat_path: manifest.chunks.splat_path.clone(),
@@ -346,8 +395,8 @@ pub fn build_sync_payload_for_project(
                     .then(|| json!(manifest.chunks.audio_zones)),
                 spawn_points: (!manifest.chunks.spawn_points.is_empty())
                     .then(|| json!(manifest.chunks.spawn_points)),
-                vn_triggers: (!manifest.chunks.vn_triggers.is_empty())
-                    .then(|| json!(manifest.chunks.vn_triggers)),
+                vn_triggers: (!resolved_triggers.is_empty())
+                    .then(|| json!(resolved_triggers)),
                 en: en_entity,
             });
         }
@@ -381,7 +430,15 @@ pub fn build_sync_payload_for_project(
             let local_img = manifest
                 .local_image_path
                 .clone()
-                .or_else(|| manifest.concept_paths.first().cloned());
+                .filter(|p| !p.trim().is_empty())
+                .or_else(|| manifest.concept_paths.first().cloned())
+                .or_else(|| {
+                    manifest
+                        .clockwork
+                        .preview_render_path
+                        .clone()
+                        .filter(|p| !p.trim().is_empty())
+                });
             // B3: gửi bản .glb gốc chuẩn glTF (clockwork\_master) — bản runtime KTX2 BC7 chỉ dành cho Akunarch desktop
             let pack_path = manifest
                 .clockwork
@@ -400,7 +457,7 @@ pub fn build_sync_payload_for_project(
                 source_key: Some(source_key),
                 slug: Some(manifest.slug.clone()),
                 name: manifest.title.clone(),
-                kind: Some("poi".to_string()),
+                kind: None,
                 planet: Some(manifest.planet.clone()),
                 region: (!manifest.region_slug.trim().is_empty())
                     .then(|| manifest.region_slug.clone()),
@@ -723,7 +780,7 @@ pub fn audit_project_for_sync_in_folder(
 ) -> QaAuditReport {
     let mut findings = Vec::new();
 
-    // 1. Rule #5 Draft-First
+    // 1. Rule #5 / Rule #6 Draft-First (Mandatory blocker if turned off)
     if force_draft {
         findings.push(QaFinding {
             severity: "pass".into(),
@@ -732,9 +789,9 @@ pub fn audit_project_for_sync_in_folder(
         });
     } else {
         findings.push(QaFinding {
-            severity: "warning".into(),
+            severity: "blocker".into(),
             rule_code: "RULE_5_DRAFT_FIRST".into(),
-            message: "force_draft đang tắt (chỉ dùng khi tác giả chủ động cập nhật địa danh đã duyệt).".into(),
+            message: "Vi phạm kỷ luật Draft-First (Rule #6): bắt buộc bật force_draft = true để giữ trạng thái Nháp (is_active = false) khi đồng bộ từ Akunarch sang Selorson.".into(),
         });
     }
 
@@ -766,14 +823,24 @@ pub fn audit_project_for_sync_in_folder(
     let text_lower = text_corpus.to_lowercase();
     for forbidden_name in [
         "trang tử",
+        "trang chu",
+        "zhuangzi",
         "khổng tử",
+        "confucius",
+        "lão tử",
+        "laozi",
         "nietzsche",
         "dostoevsky",
         "kant",
         "kantian",
+        "john rawls",
         "rawls",
         "rawlsian",
-        "evagrius ponticus",
+        "schopenhauer",
+        "heidegger",
+        "kierkegaard",
+        "evagrius",
+        "ponticus",
         "steins;gate",
     ] {
         if contains_phrase_boundary(&text_lower, forbidden_name) {
@@ -836,8 +903,16 @@ pub fn audit_project_for_sync_in_folder(
             manifest.clockwork.mechanism_glb_path.as_deref(),
         ),
         (
+            "clockwork.preview_render_path",
+            manifest.clockwork.preview_render_path.as_deref(),
+        ),
+        (
             "clockwork.intro_video_path",
             manifest.clockwork.intro_video_path.as_deref(),
+        ),
+        (
+            "clockwork.mechanism_intro_video_path",
+            manifest.clockwork.mechanism_intro_video_path.as_deref(),
         ),
         (
             "chunks.pack_zip_path",
@@ -902,6 +977,24 @@ pub fn audit_project_for_sync_in_folder(
             });
         }
     }
+    for (idx, tr) in manifest.chunks.vn_triggers.iter().enumerate() {
+        if let Some(raw_ep) = tr
+            .get("local_episode_path")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            if !Path::new(raw_ep).is_file() {
+                findings.push(QaFinding {
+                    severity: "blocker".into(),
+                    rule_code: "MISSING_LOCAL_FILE".into(),
+                    message: format!(
+                        "Tệp kịch bản VN tại chunks.vn_triggers[{idx}].local_episode_path không tồn tại trên ổ đĩa: {raw_ep}"
+                    ),
+                });
+            }
+        }
+    }
 
     // 5a. Deep binary validation of sync-bound .glb packs (blocks corrupt/truncated files & Desktop-only BC7 KTX2)
     for (field_label, opt_glb) in [
@@ -942,6 +1035,62 @@ pub fn audit_project_for_sync_in_folder(
                                     message: format!("[VN {}] {}", issue.location, issue.message),
                                 });
                             }
+                            let ep_base_dir = ep_json_path.parent().unwrap_or_else(|| Path::new("."));
+                            let check_vn_media = |label: String, opt_p: Option<&str>, findings: &mut Vec<QaFinding>| {
+                                let Some(raw_m) = opt_p.map(str::trim).filter(|s| !s.is_empty()) else {
+                                    return;
+                                };
+                                let direct = Path::new(raw_m);
+                                let exists = direct.is_file() || ep_base_dir.join(raw_m).is_file();
+                                if !exists {
+                                    findings.push(QaFinding {
+                                        severity: "blocker".into(),
+                                        rule_code: "MISSING_LOCAL_FILE".into(),
+                                        message: format!(
+                                            "Tệp tài nguyên kịch bản VN tại {label} không tồn tại trên ổ đĩa: {raw_m}"
+                                        ),
+                                    });
+                                }
+                            };
+                            check_vn_media(
+                                "episode.bgm_path".into(),
+                                ep_doc.bgm_path.as_deref(),
+                                &mut findings,
+                            );
+                            check_vn_media(
+                                "episode.default_backdrop_path".into(),
+                                ep_doc.default_backdrop_path.as_deref(),
+                                &mut findings,
+                            );
+                            for c in &ep_doc.cast {
+                                check_vn_media(
+                                    format!("episode.cast[{}].portrait_path", c.id),
+                                    c.portrait_path.as_deref(),
+                                    &mut findings,
+                                );
+                            }
+                            for n in &ep_doc.nodes {
+                                check_vn_media(
+                                    format!("episode.nodes[{}].backdrop_path", n.id),
+                                    n.backdrop_path.as_deref(),
+                                    &mut findings,
+                                );
+                                check_vn_media(
+                                    format!("episode.nodes[{}].bgm_override_path", n.id),
+                                    n.bgm_override_path.as_deref(),
+                                    &mut findings,
+                                );
+                                check_vn_media(
+                                    format!("episode.nodes[{}].voice_vi_path", n.id),
+                                    n.voice_vi_path.as_deref(),
+                                    &mut findings,
+                                );
+                                check_vn_media(
+                                    format!("episode.nodes[{}].voice_en_path", n.id),
+                                    n.voice_en_path.as_deref(),
+                                    &mut findings,
+                                );
+                            }
                         }
                         Err(e) => {
                             findings.push(QaFinding {
@@ -979,9 +1128,9 @@ pub fn audit_project_for_sync_in_folder(
             .is_empty()
     {
         findings.push(QaFinding {
-            severity: "warning".into(),
+            severity: "blocker".into(),
             rule_code: "VN_EPISODE_ZIP_PENDING".into(),
-            message: "Dự án loại 'vn_episode' chưa đóng gói stage_vn.episode_zip_path (.zip); Selorson cần gói .zip khi phát hành tập Visual Novel.".into(),
+            message: "Dự án loại 'vn_episode' chưa đóng gói stage_vn.episode_zip_path (.zip); hãy bấm Đóng gói .zip trước khi đẩy sang Selorson.".into(),
         });
     }
 
@@ -1019,9 +1168,9 @@ pub fn audit_project_for_sync_in_folder(
             .is_empty()
     {
         findings.push(QaFinding {
-            severity: "warning".into(),
+            severity: "blocker".into(),
             rule_code: "CINEMA_VIDEO_PENDING".into(),
-            message: "Dự án loại 'cinema' chưa gắn cinema.video_path (.mp4); Selorson sẽ bỏ qua mục video trống.".into(),
+            message: "Dự án loại 'cinema' chưa gắn cinema.video_path (.mp4); hãy kết xuất hoặc nhập video .mp4 trước khi đồng bộ sang Selorson.".into(),
         });
     }
 
@@ -1034,7 +1183,7 @@ pub fn audit_project_for_sync_in_folder(
         });
     }
 
-    let payload_preview = build_sync_payload_for_project(manifest, force_draft);
+    let payload_preview = build_sync_payload_for_project_in_folder(manifest, project_folder, force_draft);
 
     QaAuditReport {
         slug: manifest.slug.clone(),
@@ -1045,13 +1194,14 @@ pub fn audit_project_for_sync_in_folder(
     }
 }
 
-/// Logs in via `POST /api/v1/auth/login` on Selorson and saves the returned JWT token.
+/// Logs in via `POST /api/v1/auth/login` on Selorson and saves the returned JWT token
+/// without exposing the raw JWT back across the Tauri IPC boundary.
 pub async fn login_to_selorson(
     conn_db_path: &Path,
     base_url: &str,
     email: &str,
     password: &str,
-) -> Result<Value, String> {
+) -> Result<SelorsonConnectionConfig, String> {
     let clean_url = normalize_base_url(base_url)?;
     let endpoint = format!("{clean_url}/api/v1/auth/login");
     let client = reqwest::Client::builder()
@@ -1091,9 +1241,7 @@ pub async fn login_to_selorson(
         .ok_or_else(|| "Đăng nhập thành công nhưng không nhận được access token (có thể tài khoản bật 2FA — hãy dán Bearer Token trực tiếp).".to_string())?;
 
     let conn = crate::db::open_akunarch_db_at(conn_db_path)?;
-    save_selorson_config(&conn, &clean_url, Some(token))?;
-
-    Ok(body)
+    save_selorson_config(&conn, &clean_url, Some(token))
 }
 
 fn read_jwt_secret_from_env_file(env_path: &Path) -> Option<String> {
@@ -1143,7 +1291,7 @@ pub fn mint_local_selorson_beta_candidates() -> Vec<String> {
     let mut out = Vec::new();
     for secret in base_secrets {
         for candidate_secret in [format!("{secret}::desktop-local"), secret] {
-            for auth_ver in 0..=5i64 {
+            for auth_ver in 0..=15i64 {
                 let claims = LocalBetaClaims {
                     sub: 1,
                     role: "admin".to_string(),
@@ -1221,10 +1369,18 @@ async fn try_mint_loopback_token(
         for candidate in mint_local_selorson_beta_candidates() {
             match client.get(&overview_url).bearer_auth(&candidate).send().await {
                 Ok(resp) if resp.status().is_success() => {
-                    if let Ok(conn) = crate::db::open_akunarch_db_at(conn_db_path) {
-                        let _ = set_setting(&conn, "selorson_token", &candidate);
+                    let is_real_admin_json = resp
+                        .json::<Value>()
+                        .await
+                        .ok()
+                        .and_then(|b| b.get("success").and_then(Value::as_bool))
+                        .unwrap_or(false);
+                    if is_real_admin_json {
+                        if let Ok(conn) = crate::db::open_akunarch_db_at(conn_db_path) {
+                            let _ = set_setting(&conn, "selorson_token", &candidate);
+                        }
+                        return Ok(candidate);
                     }
-                    return Ok(candidate);
                 }
                 Err(e) => {
                     return Err(format!(
@@ -1247,12 +1403,11 @@ pub async fn fetch_selorson_world_overview(
     conn_db_path: &Path,
     override_base_url: Option<&str>,
 ) -> Result<Value, String> {
+    let has_override = override_base_url.is_some_and(|s| !s.trim().is_empty());
     let configured_url = {
         let conn = crate::db::open_akunarch_db_at(conn_db_path)?;
         if let Some(u) = override_base_url.filter(|s| !s.trim().is_empty()) {
-            let clean = normalize_base_url(u)?;
-            set_setting(&conn, "selorson_base_url", &clean)?;
-            clean
+            normalize_base_url(u)?
         } else {
             get_selorson_config(&conn).base_url
         }
@@ -1299,6 +1454,12 @@ pub async fn fetch_selorson_world_overview(
         return Err(format!("Selorson trả lỗi (HTTP {status}): {msg}"));
     }
 
+    if has_override {
+        if let Ok(conn) = crate::db::open_akunarch_db_at(conn_db_path) {
+            let _ = set_setting(&conn, "selorson_base_url", &configured_url);
+        }
+    }
+
     Ok(body)
 }
 
@@ -1310,14 +1471,13 @@ pub async fn push_project_to_selorson(
     override_base_url: Option<&str>,
 ) -> Result<Value, String> {
     let draft_flag = force_draft.unwrap_or(true);
+    let has_override = override_base_url.is_some_and(|s| !s.trim().is_empty());
     let (project_id, folder_path, manifest, base_url) = {
         let conn = crate::db::open_akunarch_db_at(conn_db_path)?;
         let proj = get_project_by_slug(&conn, slug)?
             .ok_or_else(|| format!("Không tìm thấy dự án '{slug}' trong Akunarch."))?;
         let url = if let Some(u) = override_base_url.filter(|s| !s.trim().is_empty()) {
-            let clean = normalize_base_url(u)?;
-            set_setting(&conn, "selorson_base_url", &clean)?;
-            clean
+            normalize_base_url(u)?
         } else {
             get_selorson_config(&conn).base_url
         };
@@ -1339,7 +1499,7 @@ pub async fn push_project_to_selorson(
     }
 
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
+        .timeout(std::time::Duration::from_secs(300))
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -1356,13 +1516,34 @@ pub async fn push_project_to_selorson(
         "videos_count": payload.videos.len(),
     });
 
-    let mut resp = client
+    let send_res = client
         .post(&endpoint)
         .bearer_auth(&token)
         .json(&payload)
         .send()
-        .await
-        .map_err(|e| format!("Lỗi gửi POST tới {endpoint}: {e}"))?;
+        .await;
+
+    let mut resp = match send_res {
+        Ok(r) => r,
+        Err(e) => {
+            if let Ok(conn) = crate::db::open_akunarch_db_at(conn_db_path) {
+                let now = Utc::now().to_rfc3339();
+                let err_json = json!({ "success": false, "network_error": e.to_string() });
+                let _ = conn.execute(
+                    "INSERT INTO sync_logs (project_id, target_url, payload_summary_json, response_json, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![
+                        project_id,
+                        endpoint,
+                        serde_json::to_string(&payload_summary).unwrap_or_default(),
+                        serde_json::to_string(&err_json).unwrap_or_default(),
+                        now
+                    ],
+                );
+            }
+            return Err(format!("Lỗi gửi POST tới {endpoint}: {e}"));
+        }
+    };
 
     if resp.status() == reqwest::StatusCode::UNAUTHORIZED && is_loopback_url(&base_url) {
         if let Ok(fresh) = try_mint_loopback_token(conn_db_path, &base_url, &client).await {
@@ -1383,6 +1564,8 @@ pub async fn push_project_to_selorson(
         .await
         .unwrap_or_else(|e| json!({ "success": false, "http_status": status.as_u16(), "parse_error": e.to_string() }));
 
+    let verdict = judge_sync_response(status.is_success(), &status.to_string(), &resp_json);
+
     // Record in sync_logs regardless of outcome for full auditability
     {
         let conn = crate::db::open_akunarch_db_at(conn_db_path)?;
@@ -1399,20 +1582,20 @@ pub async fn push_project_to_selorson(
             ],
         );
 
+        if has_override && status.is_success() {
+            let _ = set_setting(&conn, "selorson_base_url", &base_url);
+        }
+
         // Kết quả một phần (có data.errors) giữ nguyên trạng thái cũ của dự án, không coi là đã đồng bộ xong.
-        if matches!(
-            judge_sync_response(status.is_success(), &status.to_string(), &resp_json),
-            SyncVerdict::Complete { .. }
-        ) {
-            let new_status = if draft_flag { "synced_draft" } else { "synced" };
+        if matches!(verdict, SyncVerdict::Complete { .. }) {
             let _ = conn.execute(
-                "UPDATE projects SET status = ?2, last_synced_at = ?3, updated_at = ?3 WHERE id = ?1",
-                params![project_id, new_status, now],
+                "UPDATE projects SET status = 'synced_draft', last_synced_at = ?2, updated_at = ?2 WHERE id = ?1",
+                params![project_id, now],
             );
         }
     }
 
-    if let SyncVerdict::Failed(msg) = judge_sync_response(status.is_success(), &status.to_string(), &resp_json) {
+    if let SyncVerdict::Failed(msg) = verdict {
         return Err(msg);
     }
 
@@ -1465,6 +1648,36 @@ pub fn judge_sync_response(http_ok: bool, http_status: &str, resp: &Value) -> Sy
         let msg = resp.get("message").and_then(Value::as_str).unwrap_or("Đồng bộ thất bại");
         let detail = if errors.is_empty() { String::new() } else { format!(" ({})", errors.join("; ")) };
         return SyncVerdict::Failed(format!("Selorson trả lỗi (HTTP {http_status}): {msg}{detail}"));
+    }
+    if let Some(data_obj) = resp.get("data").and_then(Value::as_object) {
+        const COUNT_KEYS: [&str; 9] = [
+            "created_locations",
+            "updated_locations",
+            "created_chunks",
+            "updated_chunks",
+            "synced_videos",
+            "locations_upserted",
+            "chunks_upserted",
+            "vn_episodes_ingested",
+            "videos_ingested",
+        ];
+        let has_any_counter = COUNT_KEYS.iter().any(|k| data_obj.contains_key(*k));
+        if has_any_counter {
+            let total_synced: u64 = COUNT_KEYS
+                .iter()
+                .filter_map(|k| data_obj.get(*k).and_then(Value::as_u64))
+                .sum();
+            if total_synced == 0 {
+                let detail = if errors.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", errors.join("; "))
+                };
+                return SyncVerdict::Failed(format!(
+                    "Selorson phản hồi HTTP {http_status} nhưng không có mục nào được đồng bộ (tổng địa danh/chunk/video = 0){detail}."
+                ));
+            }
+        }
     }
     if errors.is_empty() {
         SyncVerdict::Complete { warnings }
@@ -2195,5 +2408,75 @@ mod tests {
             payload_with.locations[0].local_bgm_audio_path.as_deref(),
             Some(r"E:\Akunarch\projects\eryndor-clocktower-concept\audio\theme.wav")
         );
+    }
+
+    #[test]
+    fn vertical_audit_draft_first_blocker_zero_counter_verdict_and_live_manifests() {
+        let mut manifest: crate::projects::ProjectManifest = serde_json::from_value(json!({
+            "slug": "eryndor-clocktower-concept",
+            "title": "Tháp Eryndor",
+            "kind": "clockwork",
+            "planet": "akunalia"
+        }))
+        .unwrap();
+        manifest.clockwork.preview_render_path = Some("E:/tmp/preview_1080p.png".into());
+
+        // 1. force_draft = false MUST fail audit as a hard blocker (Law #6)
+        let non_draft = audit_project_for_sync(&manifest, false);
+        assert!(!non_draft.passed, "force_draft=false must fail audit");
+        assert!(
+            non_draft
+                .findings
+                .iter()
+                .any(|f| f.severity == "blocker" && f.rule_code == "RULE_5_DRAFT_FIRST")
+        );
+
+        // 2. Location payload preserves Selorson kind (None) and falls back local_image_path to preview_render_path
+        let payload = build_sync_payload_for_project(&manifest, true);
+        assert!(payload.locations[0].kind.is_none(), "must not overwrite Selorson location kind");
+        assert_eq!(
+            payload.locations[0].local_image_path.as_deref(),
+            Some("E:/tmp/preview_1080p.png")
+        );
+
+        // 3. judge_sync_response rejects HTTP 200 when all ingested counters are 0
+        let zero_body = json!({
+            "success": true,
+            "data": {
+                "created_locations": 0,
+                "updated_locations": 0,
+                "created_chunks": 0,
+                "updated_chunks": 0,
+                "synced_videos": 0
+            }
+        });
+        assert!(
+            matches!(
+                judge_sync_response(true, "200 OK", &zero_body),
+                SyncVerdict::Failed(_)
+            ),
+            "0-item sync response must be rejected"
+        );
+
+        // 4. Read-only audit of all git-tracked live manifests in E:\Akunarch\projects
+        let live_root = Path::new(r"E:\Akunarch\projects");
+        if live_root.is_dir() {
+            for entry in std::fs::read_dir(live_root).unwrap().flatten() {
+                let dir = entry.path();
+                let manifest_file = dir.join("project.akun.json");
+                if !manifest_file.is_file() {
+                    continue;
+                }
+                let live_manifest = crate::projects::read_manifest_strict(&dir)
+                    .unwrap_or_else(|e| panic!("Live manifest broken at {}: {e}", manifest_file.display()));
+                let rep = audit_project_for_sync_in_folder(&live_manifest, Some(&dir), true);
+                let blockers: Vec<_> = rep.findings.iter().filter(|f| f.severity == "blocker").collect();
+                assert!(
+                    blockers.is_empty(),
+                    "Live project '{}' failed sync audit with blockers: {blockers:?}",
+                    live_manifest.slug
+                );
+            }
+        }
     }
 }

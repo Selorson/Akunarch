@@ -170,6 +170,20 @@ class MechanismTest(unittest.TestCase):
         es = validate(m)
         self.assertTrue(any("khong_ton_tai" in e for e in es))
 
+    def test_zero_axis_and_invalid_teeth_or_pitch_rejected_without_crash(self):
+        d = raw()
+        d["shafts"][0]["axis"] = [0, 0, 0]
+        d["gears"][0]["teeth"] = 0
+        d["lead_screws"][0]["pitch_mm"] = 0
+        m = mechanism_from_dict(d)
+        es = validate(m)
+        self.assertTrue(any("vector trục" in e for e in es), es)
+        self.assertTrue(any("số răng" in e for e in es), es)
+        self.assertTrue(any("pitch_mm" in e for e in es), es)
+        # solve_kinematics and idle_seam_errors must also not raise ZeroDivisionError
+        _ = solve_kinematics(m, 4.0)
+        _ = idle_seam_errors(m)
+
 
 if __name__ == "__main__":
     unittest.main()

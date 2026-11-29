@@ -3,11 +3,14 @@ import { spawn, execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import http from 'node:http';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Cdp } from './cdp.mjs';
+import { toReadOnlySqliteUri } from './cowriter.mjs';
 
-export const EXE = 'C:\\Users\\Admin\\AppData\\Local\\Akunarch\\akunarch.exe';
+const LOCAL_APP_DATA = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
+export const EXE = process.env.AKUNARCH_EXE || join(LOCAL_APP_DATA, 'Akunarch', 'akunarch.exe');
 export const CDP_PORT = 9241;
 // Giữ đúng cờ GPU của tauri.conf.json (app.windows[0].additionalBrowserArgs)
 const GPU_FLAGS = '--ignore-gpu-blocklist --enable-webgl --enable-gpu-rasterization';
@@ -36,17 +39,19 @@ export function buildInvokeExpression(cmd, args) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export const AKUNARCH_DB = join(process.env.LOCALAPPDATA ?? 'C:\\Users\\Admin\\AppData\\Local', 'Akunarch', 'akunarch.db');
+export const AKUNARCH_DB = join(LOCAL_APP_DATA, 'Akunarch', 'akunarch.db');
 
-/** Job GPU đang chạy/chờ trong hàng đợi của app (đọc DB chỉ-đọc, an toàn kể cả khi DB chưa tạo hoặc đang bận WAL). */
+/** Job GPU đang chạy/chờ trong hàng đợi của app (đọc DB chỉ-đọc qua URI ?mode=ro, an toàn kể cả khi DB chưa tạo hoặc đang bận WAL). */
 export function busyJobsFromDb(path = AKUNARCH_DB) {
 	if (!existsSync(path)) return [];
-	const db = new DatabaseSync(path, { readOnly: true, timeout: 3000 });
+	const db = new DatabaseSync(toReadOnlySqliteUri(path), { readOnly: true, timeout: 3000 });
 	try {
 		db.exec('PRAGMA query_only = ON');
 		return db
 			.prepare(`SELECT id, status, json_extract(payload_json, '$.mode') AS mode FROM gpu_jobs WHERE status IN ('running', 'queued') ORDER BY id`)
 			.all();
+	} catch {
+		return [];
 	} finally {
 		db.close();
 	}
@@ -73,7 +78,14 @@ function fetchJson(url, timeoutMs = 2000) {
 export async function findTarget(port = CDP_PORT) {
 	try {
 		const list = await fetchJson(`http://127.0.0.1:${port}/json/list`);
-		return list.find((x) => x.type === 'page' && String(x.url).includes('localhost') && x.webSocketDebuggerUrl) ?? null;
+		return (
+			list.find(
+				(x) =>
+					x.type === 'page' &&
+					(String(x.url).includes('localhost') || String(x.url).startsWith('tauri://')) &&
+					x.webSocketDebuggerUrl
+			) ?? null
+		);
 	} catch {
 		return null;
 	}

@@ -99,33 +99,37 @@ $engAllSamples = @()
 $paths = @('\GPU Process Memory(*)\Local Usage', '\GPU Engine(*)\Utilization Percentage')
 $sets = $null
 try {
-    $sets = Get-Counter -Counter $paths -SampleInterval 1 -MaxSamples ([math]::Max(2, $Seconds)) -ErrorAction SilentlyContinue
-} catch { }
-foreach ($set in @($sets)) {
-    if (-not $set) { continue }
-    $g = @{ webview = 0.0; worker = 0.0; host = 0.0 }
-    $e3d = 0.0; $eAll = 0.0
-    foreach ($s in $set.CounterSamples) {
-        if ($s.Status -ne 0) { continue }
-        if ($s.InstanceName -notmatch '^pid_(\d+)_(luid_0x[0-9a-f]+_0x[0-9a-f]+)_phys_0') { continue }
-        $procId = [int]$Matches[1]
-        if ($Matches[2] -ne $luid -or -not $tree.ContainsKey($procId)) { continue }
-        if ($s.Path -like '*gpu process memory*') {
-            $g[(Get-Group $procId)] += $s.CookedValue / 1MB
-        } elseif ($s.Path -like '*gpu engine*') {
-            $eAll += $s.CookedValue
-            if ($s.InstanceName -like '*engtype_3D*') { $e3d += $s.CookedValue }
+    try {
+        $sets = Get-Counter -Counter $paths -SampleInterval 1 -MaxSamples ([math]::Max(2, $Seconds)) -ErrorAction SilentlyContinue
+    } catch { }
+    foreach ($set in @($sets)) {
+        if (-not $set) { continue }
+        $g = @{ webview = 0.0; worker = 0.0; host = 0.0 }
+        $e3d = 0.0; $eAll = 0.0
+        foreach ($s in $set.CounterSamples) {
+            if ($s.Status -ne 0) { continue }
+            if ($s.InstanceName -notmatch '^pid_(\d+)_(luid_0x[0-9a-f]+_0x[0-9a-f]+)_phys_0') { continue }
+            $procId = [int]$Matches[1]
+            if ($Matches[2] -ne $luid -or -not $tree.ContainsKey($procId)) { continue }
+            if ($s.Path -like '*gpu process memory*') {
+                $g[(Get-Group $procId)] += $s.CookedValue / 1MB
+            } elseif ($s.Path -like '*gpu engine*') {
+                $eAll += $s.CookedValue
+                if ($s.InstanceName -like '*engtype_3D*') { $e3d += $s.CookedValue }
+            }
         }
+        $memSamples.webview += $g.webview
+        $memSamples.worker += $g.worker
+        $memSamples.host += $g.host
+        $memSamples.app += ($g.webview + $g.worker + $g.host)
+        $eng3dSamples += $e3d
+        $engAllSamples += $eAll
     }
-    $memSamples.webview += $g.webview
-    $memSamples.worker += $g.worker
-    $memSamples.host += $g.host
-    $memSamples.app += ($g.webview + $g.worker + $g.host)
-    $eng3dSamples += $e3d
-    $engAllSamples += $eAll
+} finally {
+    if ($smi -and -not $smi.HasExited) {
+        try { Stop-Process -Id $smi.Id -Force -ErrorAction SilentlyContinue } catch { }
+    }
 }
-
-try { Stop-Process -Id $smi.Id -Force -ErrorAction SilentlyContinue } catch { }
 Start-Sleep -Milliseconds 200
 
 # ---------- 5. Đọc nvidia-smi ----------

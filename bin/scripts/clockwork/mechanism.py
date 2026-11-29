@@ -125,6 +125,8 @@ def _dot(a, b):
 
 def _norm(a):
     n = math.sqrt(_dot(a, a))
+    if n < 1e-9:
+        return (0.0, 0.0, 1.0)
     return (a[0] / n, a[1] / n, a[2] / n)
 
 
@@ -185,6 +187,8 @@ def _propagate(m: Mechanism):
             if b in info:
                 continue
             ga, gb = m.gears[a], m.gears[b]
+            if gb.teeth <= 0:
+                continue
             if how == "shaft":
                 rb = ra
             elif "bevel" in (ga.kind, gb.kind):
@@ -210,7 +214,8 @@ def _cam_lift(pins: list[float], beat: float) -> float:
 
 def solve_kinematics(m: Mechanism, beat: float) -> dict[str, float]:
     """Góc (độ) của mọi bánh răng, giá trị của mọi phần tử (mm hoặc độ), và góc lắc con lắc tại nhịp `beat`."""
-    adv = escape_advance_deg(m.gears[m.escape_gear].teeth) if m.escape_gear in m.gears else 0.0
+    esc = m.gears.get(m.escape_gear)
+    adv = escape_advance_deg(esc.teeth) if esc and esc.teeth > 0 else 0.0
     info = _propagate(m)[0]
     out: dict[str, float] = {}
     for gid, (ratio, (w0, w1)) in info.items():
@@ -256,6 +261,9 @@ def idle_seam_errors(m: Mechanism, idle_beats: int = 8, spokes: int = 5) -> list
                 errs.append(f"{key}: lệch {d:.3f} sau {idle_beats} nhịp idle.")
             continue
         # góc nhỏ nhất bánh trông y hệt: bước răng, hoặc bội chung của bước răng và bước nan hoa
+        if g.teeth <= 0:
+            errs.append(f"Bánh răng {key}: số răng không hợp lệ ({g.teeth}).")
+            continue
         pitch = 360.0 / (math.gcd(g.teeth, spokes) if g.style == "spoked" else g.teeth)
         r = abs(d) % pitch
         if min(r, pitch - r) > 1e-6:
@@ -265,11 +273,23 @@ def idle_seam_errors(m: Mechanism, idle_beats: int = 8, spokes: int = 5) -> list
 
 def validate(m: Mechanism) -> list[str]:
     errs: list[str] = []
+    for sh in m.shafts.values():
+        if math.sqrt(_dot(sh.axis, sh.axis)) < 1e-6:
+            errs.append(f"Trục {sh.id}: vector trục có độ dài bằng 0.")
     for g in m.gears.values():
+        if g.teeth < 3:
+            errs.append(f"Bánh răng {g.id}: số răng {g.teeth} < 3 không hợp lệ.")
+        if g.module <= 0:
+            errs.append(f"Bánh răng {g.id}: module {g.module} phải > 0.")
         if g.shaft not in m.shafts:
             errs.append(f"Bánh răng {g.id}: trục '{g.shaft}' không có.")
+    for e in m.elements.values():
+        if e.kind == "lead_screw" and e.pitch_mm <= 0:
+            errs.append(f"Vít me {e.id}: bước ren pitch_mm ({e.pitch_mm}) phải > 0.")
     if m.escape_gear not in m.gears:
         errs.append(f"Con lắc: bánh thoát '{m.escape_gear}' không có.")
+        return errs
+    if any(g.teeth < 3 or g.module <= 0 for g in m.gears.values()):
         return errs
 
     for a, b in m.meshes:

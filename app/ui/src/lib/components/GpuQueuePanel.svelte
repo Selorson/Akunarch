@@ -59,9 +59,28 @@
 					label: 'assemble_glb (Lắp Đế + Nướng Cycles OptiX AO + Draco .glb)'
 				},
 				{
+					value: 'assemble_mechanism_glb',
+					label: 'assemble_mechanism_glb (Dựng Bản Cơ Khí + Animation .glb)'
+				},
+				{
+					value: 'render_preview_card',
+					label: 'render_preview_card (Render Ảnh Xem Trước 1920×1080 .png)'
+				},
+				{
 					value: 'render_intro_mp4',
 					label: 'render_intro_mp4 (Render Phim Intro Xoay Sa Bàn .mp4)'
+				},
+				{
+					value: 'sidecar_version',
+					label: 'sidecar_version (Gọi blender.exe --version)'
 				}
+			];
+		}
+		if (selectedWorker === 'comfyui') {
+			return [
+				{ value: 'probe', label: 'probe (Kiểm định khóa GPU & cổng nội bộ :8187)' },
+				{ value: 'sidecar_version', label: 'sidecar_version (Kiểm tra ComfyUI Python .venv)' },
+				{ value: 'comfy_workflow', label: 'comfy_workflow (Chạy workflow .api.json + tự xả /free)' }
 			];
 		}
 		if (selectedWorker === 'materialcraft') {

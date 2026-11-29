@@ -94,7 +94,7 @@
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\clockwork\\singularity-samos-olympus.glb",
-    "intro_video_path": "E:\\Akunarch\\projects\\cinema-olympus-pantheon-chronicle\\cinema\\cinema-olympus-pantheon-chronicle.mp4",
+    "intro_video_path": null,
     "pack_version": "2.1.0",
     "preview_render_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\clockwork\\singularity-samos-olympus_preview_1080p.png",
     "mechanism_glb_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\clockwork\\singularity-samos-olympus_mechanism.glb"
@@ -119,22 +119,22 @@
     "episode_json_path": null
   },
   "cinema": {
-    "video_path": "E:\\Akunarch\\projects\\cinema-olympus-pantheon-chronicle\\cinema\\cinema-olympus-pantheon-chronicle.mp4",
-    "thumbnail_path": "E:\\Akunarch\\projects\\cinema-olympus-pantheon-chronicle\\cinema\\thumbnail.jpg",
+    "video_path": null,
+    "thumbnail_path": null,
     "video_type": "intro",
     "episode_number": 1,
     "duration_sec": 5.0,
     "fps": 24,
-    "vfx_preset": "golden_embers",
-    "vfx_overlay_path": "E:\\Akunarch\\projects\\cinema-olympus-pantheon-chronicle\\cinema\\cinema-olympus-pantheon-chronicle_vfx_overlay.png",
+    "vfx_preset": "rune_sparks",
+    "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
     "source_glb_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\clockwork\\singularity-samos-olympus.glb",
-    "voice_track_path": "E:\\Akunarch\\projects\\cinema-olympus-pantheon-chronicle\\cinema\\narration_vi.wav",
-    "bgm_track_path": "E:\\Akunarch\\projects\\cinema-olympus-pantheon-chronicle\\audio\\olympus_cinema_score.wav",
-    "mastered_audio_path": "E:\\Akunarch\\projects\\cinema-olympus-pantheon-chronicle\\cinema\\cinema-olympus-pantheon-chronicle_master_14lufs.wav",
-    "mastered_lufs": -13.99,
-    "mastered_true_peak_dbtp": -1.44,
+    "voice_track_path": null,
+    "bgm_track_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\audio\\olympus_dorian_lyre.wav",
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
     "keyframes": [
       {
         "id": "kf_01",

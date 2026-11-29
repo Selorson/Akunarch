@@ -23,6 +23,11 @@ export async function projectGet(s, slug) {
 
 export async function projectPatch(s, slug, patch) {
 	const rec = await projectGet(s, slug);
+	if (rec.manifest_error) {
+		throw new Error(
+			`Manifest của dự án '${slug}' trên đĩa đang lỗi JSON (${rec.manifest_error}) — từ chối ghi đè bằng bản mặc định.`
+		);
+	}
 	const manifest = mergeManifest(rec.manifest, patch);
 	return s.invoke('projects_update', { manifest, originalSlug: slug });
 }
@@ -37,8 +42,10 @@ export const ASSET_KINDS = [
 	'glb',
 	'model',
 	'clockwork',
+	'chunk_prop',
 	'mechanism',
 	'mechanism_glb',
+	'mechanism_intro',
 	'splat',
 	'chunk_splat',
 	'audio',

@@ -41,12 +41,12 @@ def load_camera_sidecar(glb_path) -> dict | None:
     return {
         "cam_loc": [float(c) for c in raw["cam_loc"]],
         "target": [float(c) for c in raw["target"]],
-        "lens": float(raw["lens"]),
-        "width": int(raw.get("width", 1024)),
-        "height": int(raw.get("height", 1024)),
+        "lens": max(10.0, min(250.0, float(raw["lens"]))),
+        "width": max(180, min(8192, int(raw.get("width", 1024)))),
+        "height": max(180, min(8192, int(raw.get("height", 1024)))),
         "background": _rgb(raw.get("background", [1.0, 1.0, 1.0])),
         "hdri": hdri or None,
-        "hdri_strength": float(raw.get("hdri_strength", 1.0)),
+        "hdri_strength": max(0.0, min(20.0, float(raw.get("hdri_strength", 1.0)))),
         "sun": raw.get("sun"),
         "samples": raw.get("samples"),
     }

@@ -46,3 +46,11 @@ test('Co-Writer mở chỉ-đọc qua SQLite URI ?mode=ro: ghi phải bị từ 
 test('buildPushArgs luôn forceDraft = true', () => {
 	assert.deepEqual(buildPushArgs('a', { forceDraft: false, baseUrl: 'http://x' }), { slug: 'a', forceDraft: true, baseUrl: null });
 });
+
+test('cowriterSearch & cowriterEntity tìm kiếm tiếng Việt có dấu không phân biệt hoa/thường', () => {
+	const db = openCowriterRO(path);
+	const hits = cowriterSearch(db, { kind: 'place', query: 'tháp đồng hồ' });
+	assert.deepEqual(hits.map((e) => e.id), [499]);
+	assert.equal(cowriterEntity(db, 'tháp đồng hồ thiên văn eryndor')?.id, 499);
+	db.close();
+});

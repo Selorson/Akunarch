@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 import struct
 import subprocess
@@ -30,7 +31,20 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-FFMPEG_DEFAULT = Path(r"C:\Users\Admin\.local\bin\ffmpeg.exe")
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+
+
+def _resolve_ffmpeg(explicit: str = "") -> Path:
+    for cand in (
+        explicit.strip(),
+        os.environ.get("AKUNARCH_FFMPEG_BIN", "").strip(),
+        str(Path.home() / ".local" / "bin" / "ffmpeg.exe"),
+        r"C:\Users\Admin\.local\bin\ffmpeg.exe",
+        shutil.which("ffmpeg") or "",
+    ):
+        if cand and Path(cand).is_file():
+            return Path(cand)
+    raise SystemExit("FFmpeg not found in AKUNARCH_FFMPEG_BIN, ~/.local/bin, or PATH.")
 
 
 def parse_args() -> dict[str, str]:
@@ -214,13 +228,7 @@ def main() -> None:
     samples = max(8, min(256, int(opts.get("samples", "20"))))
     still_only = opts.get("still-only", "0").strip() in ("1", "true", "yes")
     mood = opts.get("mood", "golden_hour")
-    ffmpeg_bin = Path(opts.get("ffmpeg", str(FFMPEG_DEFAULT)))
-
-    if not ffmpeg_bin.is_file():
-        found = shutil.which("ffmpeg")
-        if not found:
-            raise SystemExit(f"FFmpeg not found at {ffmpeg_bin}")
-        ffmpeg_bin = Path(found)
+    ffmpeg_bin = _resolve_ffmpeg(opts.get("ffmpeg", ""))
 
     total_frames = 1 if still_only else max(24, int(round(duration_sec * fps)))
     out_raw_mp4.parent.mkdir(parents=True, exist_ok=True)
@@ -268,6 +276,8 @@ def main() -> None:
         scene.collection.objects.link(target_emp)
 
         cam_data = bpy.data.cameras.new("CinemaCam")
+        cam_data.sensor_fit = "VERTICAL"
+        cam_data.sensor_height = 24.0
         cam_data.clip_start = 0.05
         cam_data.clip_end = max(800.0, radius * 50.0)
         cam_obj = bpy.data.objects.new("CinemaCam", cam_data)
@@ -288,12 +298,35 @@ def main() -> None:
             except Exception:
                 keyframes = []
 
+        # Discover optional <slug>.parts.json so keyframes with explode_pct animate coaxial parts
+        part_bindings: list[tuple[bpy.types.Object, Vector, tuple[float, float, float]]] = []
+        if has_glb:
+            glb_p = Path(glb_raw).resolve()
+            parts_candidates = [glb_p.with_suffix(".parts.json")]
+            if glb_p.parent.name.lower() == "_master":
+                parts_candidates.append(glb_p.parent.parent / f"{glb_p.stem}.parts.json")
+            parts_file = next((c for c in parts_candidates if c.is_file()), None)
+            if parts_file is not None:
+                try:
+                    parts_meta = json.loads(parts_file.read_text(encoding="utf-8"))
+                    if isinstance(parts_meta, list):
+                        by_name = {o.name: o for o in scene.objects}
+                        for pm in parts_meta:
+                            pid = str(pm.get("id", "")).strip()
+                            dvec = pm.get("dir", [0.0, 0.0, 0.0])
+                            if pid and pid in by_name and isinstance(dvec, list) and len(dvec) == 3:
+                                pob = by_name[pid]
+                                part_bindings.append(
+                                    (pob, pob.location.copy(), (float(dvec[0]), float(dvec[1]), float(dvec[2])))
+                                )
+                except Exception:
+                    part_bindings = []
+
         scene.frame_start = 1
         scene.frame_end = total_frames
 
         if has_glb and len(keyframes) >= 1:
-            # Convert WebGL Y-up [x, y, z] coordinates (scaled auto-adaptively if normalized vs metric)
-            # into Blender Z-up coordinates around monument center: (cx + x, cy - z, base_z + y)
+            # Convert WebGL Y-up [x, y, z] coordinates into Blender Z-up coordinates around monument center: (cx + x, cy - z, base_z + y)
             max_coord = max(
                 max(abs(float(c)) for c in kf.get("pos", [0, 5, 16])) for kf in keyframes
             )
@@ -305,17 +338,26 @@ def main() -> None:
                 pos = kf.get("pos", [0.0, 5.5, 16.0])
                 tgt = kf.get("target", [0.0, 3.0, 0.0])
                 fov_deg = max(18.0, min(85.0, float(kf.get("fov_deg", 38.0))))
+                explode_factor = max(0.0, min(1.0, float(kf.get("explode_pct", 0.0)) / 100.0))
 
                 px, py, pz = float(pos[0]) * scale_factor, float(pos[1]) * scale_factor, float(pos[2]) * scale_factor
                 tx, ty, tz = float(tgt[0]) * scale_factor, float(tgt[1]) * scale_factor, float(tgt[2]) * scale_factor
 
                 cam_obj.location = (center.x + px, center.y - pz, base_z + py)
                 target_emp.location = (center.x + tx, center.y - tz, base_z + ty)
-                cam_data.lens = (0.5 * cam_data.sensor_width) / math.tan(0.5 * math.radians(fov_deg))
+                cam_data.lens = (0.5 * cam_data.sensor_height) / math.tan(0.5 * math.radians(fov_deg))
 
                 cam_obj.keyframe_insert(data_path="location", frame=frame_idx)
                 target_emp.keyframe_insert(data_path="location", frame=frame_idx)
                 cam_data.keyframe_insert(data_path="lens", frame=frame_idx)
+
+                for pob, base_loc, (dx, dy, dz) in part_bindings:
+                    pob.location = (
+                        base_loc.x + dx * explode_factor,
+                        base_loc.y - dz * explode_factor,
+                        base_loc.z + dy * explode_factor,
+                    )
+                    pob.keyframe_insert(data_path="location", frame=frame_idx)
         elif has_glb:
             # Hero architectural sweeping crane + arc shot
             cam_dist_start = radius * 2.45
@@ -333,7 +375,7 @@ def main() -> None:
                 )
                 target_emp.location = (center.x, center.y, center.z + span.z * (0.02 + 0.08 * smooth_u))
                 fov_f = 39.0 - 4.0 * smooth_u
-                cam_data.lens = (0.5 * cam_data.sensor_width) / math.tan(0.5 * math.radians(fov_f))
+                cam_data.lens = (0.5 * cam_data.sensor_height) / math.tan(0.5 * math.radians(fov_f))
                 cam_obj.keyframe_insert(data_path="location", frame=f)
                 target_emp.keyframe_insert(data_path="location", frame=f)
                 cam_data.keyframe_insert(data_path="lens", frame=f)
@@ -345,19 +387,28 @@ def main() -> None:
                 cam_obj.location = (-1.1 + 2.2 * smooth_u, -13.5 + 2.6 * smooth_u, 4.2 + 0.6 * smooth_u)
                 target_emp.location = (0.0, 0.0, 4.5 + 0.15 * smooth_u)
                 fov_f = 40.0 - 3.5 * smooth_u
-                cam_data.lens = (0.5 * cam_data.sensor_width) / math.tan(0.5 * math.radians(fov_f))
+                cam_data.lens = (0.5 * cam_data.sensor_height) / math.tan(0.5 * math.radians(fov_f))
                 cam_obj.keyframe_insert(data_path="location", frame=f)
                 target_emp.keyframe_insert(data_path="location", frame=f)
                 cam_data.keyframe_insert(data_path="lens", frame=f)
 
-        # Configure Cycles OptiX GPU
+        # Configure Cycles OptiX / CUDA / CPU fallback
         scene.render.engine = "CYCLES"
         cprefs = bpy.context.preferences.addons["cycles"].preferences
-        cprefs.compute_device_type = "OPTIX"
-        cprefs.get_devices()
-        for dev in cprefs.devices:
-            dev.use = dev.type == "OPTIX" and "RTX" in dev.name
-        scene.cycles.device = "GPU"
+        gpu_enabled = False
+        for dev_type in ("OPTIX", "CUDA"):
+            try:
+                cprefs.compute_device_type = dev_type
+                cprefs.get_devices()
+                matched = [d for d in cprefs.devices if d.type == dev_type]
+                if matched:
+                    for dev in cprefs.devices:
+                        dev.use = dev.type == dev_type
+                    gpu_enabled = True
+                    break
+            except Exception:
+                continue
+        scene.cycles.device = "GPU" if gpu_enabled else "CPU"
         scene.cycles.samples = samples
         scene.cycles.use_denoising = False
 
@@ -396,6 +447,7 @@ def main() -> None:
                     [str(ffmpeg_bin), "-y", "-i", str(mid_png), "-q:v", "2", str(out_thumb)],
                     capture_output=True,
                     check=False,
+                    creationflags=CREATE_NO_WINDOW,
                 )
             else:
                 shutil.copy2(mid_png, out_thumb)
@@ -418,7 +470,7 @@ def main() -> None:
                 "+faststart",
                 str(out_raw_mp4),
             ]
-            enc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            enc = subprocess.run(cmd, capture_output=True, text=True, check=False, creationflags=CREATE_NO_WINDOW)
             if enc.returncode != 0:
                 raise RuntimeError(f"FFmpeg raw encode failed: {enc.stderr}")
 

@@ -49,6 +49,7 @@
 		previewRenderPath?: string | null;
 		/** P0: bản cơ khí (clip `assemble` + `idle`) — có thì hiện công tắc Bản thật / Bản cơ khí. */
 		mechanismGlbPath?: string | null;
+		cacheKey?: string | null;
 		gpuJobs?: GpuJobRow[];
 		onSculptFromConcept: (conceptPath: string | null) => void;
 		onRequestImportGlb: () => void;
@@ -82,6 +83,7 @@
 		mangaPlates = [],
 		previewRenderPath = null,
 		mechanismGlbPath = null,
+		cacheKey = null,
 		gpuJobs = [],
 		onSculptFromConcept,
 		onRequestImportGlb,
@@ -136,12 +138,22 @@
 	let activeConceptPath = $derived(allConceptList[activeConceptIdx] ?? allConceptList[0] ?? null);
 
 	$effect(() => {
-		// Reset concept index & transient modals when switching projects
+		// Reset concept index, variant, explode, telemetry & audio when switching projects
 		const _s = slug;
 		untrack(() => {
 			activeConceptIdx = 0;
 			showIntroModal = false;
 			latestPreview = null;
+			standbyShowConcept = false;
+			stageVariant = 'real';
+			explodePct = 0;
+			loadError = '';
+			runtimeParts = [];
+			selectedPartId = null;
+			minYGapMeters = 0;
+			minYGap100Meters = 0;
+			totalPolys = 0;
+			audioEl?.pause();
 			audioPlaying = false;
 		});
 	});
@@ -215,6 +227,7 @@
 
 	async function handleExportManga2K() {
 		if (!stageApi || exportingPlates) return;
+		const capturedSlug = slug;
 		exportingPlates = true;
 		try {
 			const [w, h] = mangaPreset === 'landscape_2k' ? [2048, 1152] : [1440, 2048];
@@ -222,11 +235,13 @@
 			if (!captured) return;
 			const label = `${title} · Explode ${explodePct}% (${w}×${h})`;
 			await onExportMangaPlates(w, h, captured.beauty, captured.depth, label);
-			latestPreview = {
-				beauty: captured.beauty,
-				depth: captured.depth,
-				res: `${w}×${h}`
-			};
+			if (slug === capturedSlug) {
+				latestPreview = {
+					beauty: captured.beauty,
+					depth: captured.depth,
+					res: `${w}×${h}`
+				};
+			}
 		} finally {
 			exportingPlates = false;
 		}
@@ -331,6 +346,7 @@
 		if (!host || !activeGlb || !active3d) {
 			webglReady = false;
 			loadingGlb = false;
+			if (!active3d) loadError = '';
 			stageApi = null;
 			return;
 		}
@@ -360,7 +376,10 @@
 				);
 				const { OutputPass } = await import('three/examples/jsm/postprocessing/OutputPass.js');
 
-				if (disposed || !host) return;
+				if (disposed || !host) {
+					if (!disposed) loadingGlb = false;
+					return;
+				}
 
 				const initW = Math.max(host.clientWidth, 480);
 				const initH = Math.max(host.clientHeight, 340);
@@ -397,6 +416,7 @@
 				const ktx2Loader = await getSharedKtx2Loader(renderer);
 				if (disposed || earlyEvicted || !lease.active) {
 					cleanupFn();
+					if (!disposed) loadingGlb = false;
 					return;
 				}
 
@@ -507,12 +527,13 @@
 
 				// P0: bộ trộn animation của bản cơ khí (null với .glb tĩnh)
 				let mixer: InstanceType<typeof THREE.AnimationMixer> | null = null;
+				let mixerPaused = false;
 				let animHook: StageAnimHook | null = null;
 				const animClock = new THREE.Clock();
 
 				// Vòng render theo nhu cầu: đứng yên → 0 rAF. Tạo trước khi nạp để cleanup luôn dọn được.
 				const loop: OnDemandLoop = createOnDemandLoop(() => {
-					if (mixer) mixer.update(Math.min(animClock.getDelta(), 0.1));
+					if (mixer && !mixerPaused) mixer.update(Math.min(animClock.getDelta(), 0.1));
 					const moving = controls.update();
 					composer.render();
 					return moving;
@@ -550,11 +571,12 @@
 					lease.release();
 				};
 
-				const gltfUrl = mediaUrl(activeGlb);
+				const gltfUrl = mediaUrl(activeGlb, untrack(() => cacheKey));
 				const gltf = await gltfLoader.loadAsync(gltfUrl);
 				if (disposed || tornDown || !lease.active) {
 					// Nạp xong sau khi sân khấu đã đóng hoặc bị thu hồi lease: cleanupFn đã chạy, chỉ còn cây .glb vừa về
 					disposeObject3DDeep(gltf.scene);
+					if (!disposed) loadingGlb = false;
 					return;
 				}
 
@@ -952,24 +974,30 @@
 					animHook = {
 						clips: clipNames,
 						seek: (sec: number) => {
+							const safeSec = Math.max(0, Number.isFinite(sec) ? sec : 0);
 							m.stopAllAction();
 							const introDur = introClip?.duration ?? 0;
-							if (introAct && sec <= introDur) {
+							if (introAct && safeSec <= introDur) {
 								introAct.reset().play();
-								introAct.time = sec;
+								introAct.time = safeSec;
 							} else if (idleAct) {
 								idleAct.reset().play();
-								idleAct.time = (sec - introDur) % Math.max(idleClip!.duration, 1e-3);
+								idleAct.time = (safeSec - introDur) % Math.max(idleClip!.duration, 1e-3);
 							}
 							m.update(0);
+							mixerPaused = true;
 							loop.setContinuous('mixer', false);
 							requestRender();
 						},
 						play: () => {
+							mixerPaused = false;
 							animClock.getDelta();
 							loop.setContinuous('mixer', true);
 						},
-						pause: () => loop.setContinuous('mixer', false)
+						pause: () => {
+							mixerPaused = true;
+							loop.setContinuous('mixer', false);
+						}
 					};
 					(window as unknown as { __akunarchStage?: StageAnimHook }).__akunarchStage = animHook;
 				} else {
@@ -1250,7 +1278,13 @@
 					<button
 						class="btn btn-sm {stageVariant === 'mechanism' ? 'btn-brass' : ''}"
 						data-testid="stage-variant-toggle"
-						onclick={() => (stageVariant = stageVariant === 'real' ? 'mechanism' : 'real')}
+						onclick={() => {
+							const next = stageVariant === 'real' ? 'mechanism' : 'real';
+							stageVariant = next;
+							if (next === 'mechanism') {
+								explodePct = 0;
+							}
+						}}
 						title="Bản thật (thế giới mở, phim trường) ↔ Bản cơ khí (sa bàn đồng hồ, có animation lắp ráp)"
 					>
 						{stageVariant === 'real' ? 'Bản thật' : '⚙ Bản cơ khí'}
@@ -1276,7 +1310,7 @@
 			{#if !stageMode.pbr3d}
 				<div class="pbr-2d-standby-card" data-testid="pbr-2d-standby-card">
 					{#if standbyImage}
-						<img class="standby-img" src={mediaUrl(standbyImage)} alt={title} />
+						<img class="standby-img" src={mediaUrl(standbyImage, cacheKey)} alt={title} />
 					{/if}
 					<div class="standby-panel">
 						<span class="badge badge-cyan">CHỜ 2D · 3D ĐANG NGẮT (0 MB VRAM)</span>
@@ -1450,7 +1484,7 @@
 						</div>
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video
-							src={mediaUrl(introVideoPath)}
+							src={mediaUrl(introVideoPath, cacheKey)}
 							controls
 							autoplay
 							loop
@@ -1468,6 +1502,7 @@
 				<button
 					class="btn btn-sm tabular {explodePct === 0 ? 'btn-brass' : ''}"
 					data-testid="explode-0-btn"
+					disabled={stageVariant === 'mechanism'}
 					onclick={() => setExplodePreset(0)}
 				>
 					0%
@@ -1475,6 +1510,7 @@
 				<button
 					class="btn btn-sm tabular {explodePct === 50 ? 'btn-brass' : ''}"
 					data-testid="explode-50-btn"
+					disabled={stageVariant === 'mechanism'}
 					onclick={() => setExplodePreset(50)}
 				>
 					50%
@@ -1482,6 +1518,7 @@
 				<button
 					class="btn btn-sm tabular {explodePct === 100 ? 'btn-brass' : ''}"
 					data-testid="explode-100-btn"
+					disabled={stageVariant === 'mechanism'}
 					onclick={() => setExplodePreset(100)}
 				>
 					100%
@@ -1492,6 +1529,7 @@
 					max="100"
 					step="1"
 					value={explodePct}
+					disabled={stageVariant === 'mechanism'}
 					oninput={handleSliderInput}
 					aria-label="Thanh trượt tháo lắp đồng trục 0 đến 100 phần trăm"
 					class="explode-slider"
@@ -1515,8 +1553,10 @@
 					<div class="bgm-mini-bar" data-testid="bgm-audio-bar">
 						<audio
 							bind:this={audioEl}
-							src={mediaUrl(bgmAudioPath)}
+							src={mediaUrl(bgmAudioPath, cacheKey)}
 							loop={audioLoop}
+							onplay={() => (audioPlaying = true)}
+							onpause={() => (audioPlaying = false)}
 							onended={() => (audioPlaying = false)}
 						></audio>
 						<button

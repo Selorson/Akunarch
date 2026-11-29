@@ -33,14 +33,21 @@ pub const PROJECT_SUBDIRS: &[&str] = &[
     "dist",
 ];
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct MangaPlateCapture {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub label: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub beauty_path: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub depth_path: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub width: u32,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub height: u32,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub created_at: String,
 }
 
@@ -63,11 +70,18 @@ pub struct MangaPlateExportResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClockworkConfig {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub parts: Vec<Value>,
+    #[serde(default)]
     pub glb_path: Option<String>,
+    #[serde(default)]
     pub intro_video_path: Option<String>,
-    #[serde(default = "default_version")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub mechanism_intro_video_path: Option<String>,
+    #[serde(default = "default_version", deserialize_with = "deserialize_version")]
     pub pack_version: String,
     /// Kế hoạch VRAM v2 · C2: ảnh xem trước 1920×1080 render bằng Blender cho thẻ Chờ 2D.
     #[serde(default)]
@@ -83,11 +97,20 @@ impl Default for ClockworkConfig {
             parts: Vec::new(),
             glb_path: None,
             intro_video_path: None,
+            mechanism_intro_video_path: None,
             pack_version: default_version(),
             preview_render_path: None,
             mechanism_glb_path: None,
         }
     }
+}
+
+pub(crate) fn deserialize_null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    T: Default + serde::Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
 fn deserialize_opt_or_str<'de, D>(deserializer: D) -> Result<String, D::Error>
@@ -97,10 +120,44 @@ where
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+macro_rules! impl_null_fallback_de {
+    ($fn_name:ident, $ty:ty, $fallback:ident) => {
+        fn $fn_name<'de, D>(deserializer: D) -> Result<$ty, D::Error>
+        where
+            D: serde::Deserializer<'de>,
+        {
+            Ok(Option::<$ty>::deserialize(deserializer)?.unwrap_or_else($fallback))
+        }
+    };
+}
+
+impl_null_fallback_de!(deserialize_unit_scale, f64, default_unit_scale);
+impl_null_fallback_de!(deserialize_audio_zone_radius, f64, default_audio_zone_radius);
+impl_null_fallback_de!(deserialize_audio_zone_volume, f64, default_audio_zone_volume);
+impl_null_fallback_de!(deserialize_water_level, f64, default_water_level);
+impl_null_fallback_de!(deserialize_foliage_density, f64, default_foliage_density);
+impl_null_fallback_de!(deserialize_chunk_grid_res, usize, default_chunk_grid_res);
+impl_null_fallback_de!(deserialize_cinema_fov, f64, default_cinema_fov);
+impl_null_fallback_de!(deserialize_cinema_duration, f64, default_cinema_duration);
+impl_null_fallback_de!(deserialize_cinema_fps, u32, default_cinema_fps);
+impl_null_fallback_de!(deserialize_vfx_preset, String, default_vfx_preset);
+impl_null_fallback_de!(deserialize_cinema_mood, String, default_cinema_mood);
+impl_null_fallback_de!(deserialize_schema_version, String, default_schema_version);
+impl_null_fallback_de!(deserialize_version, String, default_version);
+impl_null_fallback_de!(deserialize_video_type, String, default_video_type);
+impl_null_fallback_de!(deserialize_source_app, String, default_source_app);
+impl_null_fallback_de!(deserialize_true, bool, default_true);
+impl_null_fallback_de!(deserialize_world_size, f64, default_world_size);
+impl_null_fallback_de!(deserialize_planet, String, default_planet);
+impl_null_fallback_de!(deserialize_kind, String, default_kind);
+impl_null_fallback_de!(deserialize_biome, String, default_biome);
+impl_null_fallback_de!(deserialize_unlock_chapter, i32, default_unlock_chapter);
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChunkPlacementItem {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
-    #[serde(rename = "title", alias = "label", default)]
+    #[serde(rename = "title", alias = "label", default, deserialize_with = "deserialize_null_default")]
     pub label: String,
     #[serde(
         rename = "slug",
@@ -109,57 +166,63 @@ pub struct ChunkPlacementItem {
         deserialize_with = "deserialize_opt_or_str"
     )]
     pub slug_ref: String,
+    #[serde(alias = "model_path", default, deserialize_with = "deserialize_null_default")]
     pub glb_path: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub x: f64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub y: f64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub z: f64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub rot_y_deg: f64,
-    #[serde(default = "default_unit_scale")]
+    #[serde(default = "default_unit_scale", deserialize_with = "deserialize_unit_scale")]
     pub scale: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AmbientAudioZone {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub label: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub audio_path: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub x: f64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub z: f64,
-    #[serde(default = "default_audio_zone_radius")]
+    #[serde(default = "default_audio_zone_radius", deserialize_with = "deserialize_audio_zone_radius")]
     pub radius: f64,
-    #[serde(default = "default_audio_zone_volume")]
+    #[serde(default = "default_audio_zone_volume", deserialize_with = "deserialize_audio_zone_volume")]
     pub volume: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChunkConfig {
+    #[serde(default)]
     pub pack_zip_path: Option<String>,
+    #[serde(default)]
     pub heightmap_path: Option<String>,
     #[serde(default)]
     pub splat_path: Option<String>,
-    #[serde(default = "default_water_level")]
+    #[serde(default = "default_water_level", deserialize_with = "deserialize_water_level")]
     pub water_level: f64,
-    #[serde(default = "default_foliage_density")]
+    #[serde(default = "default_foliage_density", deserialize_with = "deserialize_foliage_density")]
     pub foliage_density: f64,
-    #[serde(default = "default_chunk_grid_res")]
+    #[serde(default = "default_chunk_grid_res", deserialize_with = "deserialize_chunk_grid_res")]
     pub grid_resolution: usize,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub heightmap_values: Vec<f32>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub placements: Vec<ChunkPlacementItem>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub audio_zones: Vec<AmbientAudioZone>,
-    #[serde(default = "default_version")]
+    #[serde(default = "default_version", deserialize_with = "deserialize_version")]
     pub pack_version: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub spawn_points: Vec<Value>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub vn_triggers: Vec<Value>,
 }
 
@@ -184,7 +247,9 @@ impl Default for ChunkConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct StageVnConfig {
+    #[serde(default)]
     pub episode_zip_path: Option<String>,
+    #[serde(default)]
     pub episode_title: Option<String>,
     #[serde(default)]
     pub episode_json_path: Option<String>,
@@ -192,46 +257,57 @@ pub struct StageVnConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CinemaCameraKeyframe {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub time_sec: f64,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub pos: [f64; 3],
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub target: [f64; 3],
-    #[serde(default = "default_cinema_fov")]
+    #[serde(default = "default_cinema_fov", deserialize_with = "deserialize_cinema_fov")]
     pub fov_deg: f64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub explode_pct: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CinemaSubtitleCue {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub start_sec: f64,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub end_sec: f64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub text_vi: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub text_en: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CinemaConfig {
+    #[serde(default)]
     pub video_path: Option<String>,
+    #[serde(default)]
     pub thumbnail_path: Option<String>,
-    #[serde(default = "default_video_type")]
+    #[serde(default = "default_video_type", deserialize_with = "deserialize_video_type")]
     pub video_type: String,
+    #[serde(default)]
     pub episode_number: Option<i32>,
-    #[serde(default = "default_cinema_duration")]
+    #[serde(default = "default_cinema_duration", deserialize_with = "deserialize_cinema_duration")]
     pub duration_sec: f64,
-    #[serde(default = "default_cinema_fps")]
+    #[serde(default = "default_cinema_fps", deserialize_with = "deserialize_cinema_fps")]
     pub fps: u32,
-    #[serde(default = "default_vfx_preset")]
+    #[serde(default = "default_cinema_mood", deserialize_with = "deserialize_cinema_mood")]
+    pub mood: String,
+    #[serde(default = "default_vfx_preset", deserialize_with = "deserialize_vfx_preset")]
     pub vfx_preset: String,
     #[serde(default)]
     pub vfx_overlay_path: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub comfyui_enabled: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub comfyui_prompt: String,
     #[serde(default)]
     pub comfyui_workflow_path: Option<String>,
@@ -247,9 +323,9 @@ pub struct CinemaConfig {
     pub mastered_lufs: Option<f32>,
     #[serde(default)]
     pub mastered_true_peak_dbtp: Option<f32>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub keyframes: Vec<CinemaCameraKeyframe>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub subtitles: Vec<CinemaSubtitleCue>,
 }
 
@@ -262,6 +338,7 @@ impl Default for CinemaConfig {
             episode_number: None,
             duration_sec: default_cinema_duration(),
             fps: default_cinema_fps(),
+            mood: default_cinema_mood(),
             vfx_preset: default_vfx_preset(),
             vfx_overlay_path: None,
             comfyui_enabled: false,
@@ -306,15 +383,18 @@ fn default_cinema_duration() -> f64 {
 fn default_cinema_fps() -> u32 {
     24
 }
+fn default_cinema_mood() -> String {
+    "golden_hour".to_string()
+}
 fn default_vfx_preset() -> String {
-    "arcane_embers".to_string()
+    "rune_sparks".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncPolicyConfig {
-    #[serde(default = "default_source_app")]
+    #[serde(default = "default_source_app", deserialize_with = "deserialize_source_app")]
     pub source_app: String,
-    #[serde(default = "default_true")]
+    #[serde(default = "default_true", deserialize_with = "deserialize_true")]
     pub force_draft: bool,
 }
 
@@ -361,58 +441,65 @@ fn default_unlock_chapter() -> i32 {
 /// Canonical `project.akun.json` stored on disk in `E:\Akunarch\projects\<slug>\project.akun.json`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectManifest {
-    #[serde(default = "default_schema_version")]
+    #[serde(default = "default_schema_version", deserialize_with = "deserialize_schema_version")]
     pub schema_version: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub slug: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub title: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub title_en: String,
-    #[serde(default = "default_kind")]
+    #[serde(default = "default_kind", deserialize_with = "deserialize_kind")]
     pub kind: String,
-    #[serde(default = "default_planet")]
+    #[serde(default = "default_planet", deserialize_with = "deserialize_planet")]
     pub planet: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub region_slug: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub era: String,
+    #[serde(default)]
     pub era_year: Option<i64>,
+    #[serde(default)]
     pub lat: Option<f64>,
+    #[serde(default)]
     pub lng: Option<f64>,
-    #[serde(default = "default_biome")]
+    #[serde(default = "default_biome", deserialize_with = "deserialize_biome")]
     pub biome: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub chunk_x: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub chunk_z: i32,
-    #[serde(default = "default_world_size")]
+    #[serde(default = "default_world_size", deserialize_with = "deserialize_world_size")]
     pub world_size: f64,
+    #[serde(default)]
     pub cowriter_entity_id: Option<i64>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub cowriter_key: String,
-    #[serde(default = "default_unlock_chapter")]
+    #[serde(default = "default_unlock_chapter", deserialize_with = "deserialize_unlock_chapter")]
     pub unlock_chapter: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub description_vi: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub description_en: String,
-    pub local_image_path: Option<String>,
     #[serde(default)]
+    pub local_image_path: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub concept_paths: Vec<String>,
     #[serde(default)]
     pub bgm_audio_path: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub audio_paths: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub manga_plates: Vec<MangaPlateCapture>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub clockwork: ClockworkConfig,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub chunks: ChunkConfig,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub stage_vn: StageVnConfig,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub cinema: CinemaConfig,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub sync_policy: SyncPolicyConfig,
 }
 
@@ -435,6 +522,8 @@ pub struct ProjectRecord {
     pub manifest: ProjectManifest,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manifest_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -577,6 +666,82 @@ pub fn ensure_project_folder_tree(projects_root: &Path, slug: &str) -> Result<Pa
     Ok(folder)
 }
 
+fn ensure_unique_open_world_coords(
+    conn: &Connection,
+    current_slug: &str,
+    planet: &str,
+    chunk_x: i32,
+    chunk_z: i32,
+) -> Result<(), String> {
+    for other in list_projects(conn)? {
+        if !other.slug.eq_ignore_ascii_case(current_slug)
+            && other.manifest.kind == "open_world"
+            && other.manifest.planet.eq_ignore_ascii_case(planet)
+            && other.manifest.chunk_x == chunk_x
+            && other.manifest.chunk_z == chunk_z
+        {
+            return Err(format!(
+                "Ô bản đồ [{chunk_x}, {chunk_z}] trên hành tinh '{planet}' đã thuộc về dự án '{}'. Hãy chọn tọa độ [X, Z] khác hoặc mở dự án hiện có.",
+                other.slug
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn default_cinema_starter_config(title: &str, title_en: &str) -> CinemaConfig {
+    let mut cfg = CinemaConfig::default();
+    let dur = cfg.duration_sec;
+    cfg.keyframes = vec![
+        CinemaCameraKeyframe {
+            id: "kf_01".to_string(),
+            time_sec: 0.0,
+            pos: [22.0, 12.5, 24.0],
+            target: [0.0, 3.2, 0.0],
+            fov_deg: 38.0,
+            explode_pct: 0.0,
+        },
+        CinemaCameraKeyframe {
+            id: "kf_02".to_string(),
+            time_sec: (dur * 0.5 * 10.0).round() / 10.0,
+            pos: [12.0, 8.2, 16.0],
+            target: [0.0, 4.0, 0.0],
+            fov_deg: 36.0,
+            explode_pct: 20.0,
+        },
+        CinemaCameraKeyframe {
+            id: "kf_03".to_string(),
+            time_sec: dur,
+            pos: [-14.0, 9.5, 18.0],
+            target: [0.0, 3.5, 0.0],
+            fov_deg: 35.0,
+            explode_pct: 0.0,
+        },
+    ];
+    let en_line = if title_en.trim().is_empty() {
+        format!("{title} awakens beneath morning mist.")
+    } else {
+        format!("{title_en} awakens beneath morning mist.")
+    };
+    cfg.subtitles = vec![
+        CinemaSubtitleCue {
+            id: "sub_01".to_string(),
+            start_sec: 0.4,
+            end_sec: (dur * 0.48).min(dur - 0.5),
+            text_vi: format!("Giữa sương sớm ngàn năm, {title} dần hiện rõ từng đường nét đá cổ."),
+            text_en: en_line,
+        },
+        CinemaSubtitleCue {
+            id: "sub_02".to_string(),
+            start_sec: (dur * 0.52).min(dur - 0.4),
+            end_sec: (dur - 0.2).max(1.5),
+            text_vi: "Dòng thần năng thức tỉnh, khắc ghi dấu ấn khởi nguyên vào lòng đại địa.".to_string(),
+            text_en: "Arcane currents awaken, etching the primordial seal into the realm.".to_string(),
+        },
+    ];
+    cfg
+}
+
 pub fn create_project(conn: &Connection, input: CreateProjectInput) -> Result<ProjectRecord, String> {
     create_project_in_root(conn, &akunarch_projects_root(), input)
 }
@@ -606,11 +771,20 @@ pub fn create_project_in_root(
         if existing.is_some() {
             return Err(format!("Dự án có slug '{slug}' đã tồn tại trong Akunarch."));
         }
+        if kind == "open_world" {
+            ensure_unique_open_world_coords(conn, &slug, &planet, input.chunk_x, input.chunk_z)?;
+        }
 
         let folder = ensure_project_folder_tree(projects_root, &slug)?;
         let unlock_chapter = input.unlock_chapter.unwrap_or(1).max(1);
 
-        let manifest = ProjectManifest {
+        let cinema_cfg = if kind == "cinema" {
+            default_cinema_starter_config(&title, &input.title_en)
+        } else {
+            CinemaConfig::default()
+        };
+
+        let mut manifest = ProjectManifest {
             schema_version: "2.0".to_string(),
             slug: slug.clone(),
             title: title.clone(),
@@ -661,12 +835,13 @@ pub fn create_project_in_root(
             },
             chunks: ChunkConfig::default(),
             stage_vn: StageVnConfig::default(),
-            cinema: CinemaConfig::default(),
+            cinema: cinema_cfg,
             sync_policy: SyncPolicyConfig {
                 source_app: "Akunarch".to_string(),
                 force_draft: true,
             },
         };
+        normalize_manifest_paths(&mut manifest, &folder, projects_root);
 
         write_manifest_file(&folder, &manifest)?;
         let tx = conn
@@ -693,9 +868,122 @@ pub fn update_project_manifest(
     )
 }
 
+pub(crate) fn strip_prefix_ci(cur: &Path, base: &Path) -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        let mut cur_comps = cur.components();
+        for base_comp in base.components() {
+            let fc = cur_comps.next()?;
+            let a = fc.as_os_str().to_string_lossy();
+            let b = base_comp.as_os_str().to_string_lossy();
+            if !a.eq_ignore_ascii_case(&b) {
+                return None;
+            }
+        }
+        let mut out = PathBuf::new();
+        for rem in cur_comps {
+            out.push(rem.as_os_str());
+        }
+        Some(out)
+    }
+    #[cfg(not(windows))]
+    {
+        cur.strip_prefix(base).ok().map(Path::to_path_buf)
+    }
+}
+
+pub(crate) fn path_starts_with_ci(cur: &Path, base: &Path) -> bool {
+    strip_prefix_ci(cur, base).is_some()
+}
+
+fn normalize_single_path_str(raw: &str, project_folder: &Path, projects_root: &Path) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let p = Path::new(trimmed);
+    if p.is_absolute() {
+        return trimmed.to_string();
+    }
+    // Hỗ trợ đường dẫn tương đối kiểu `projects\<slug>\audio\theme.flac` hoặc `audio\theme.flac`
+    let stripped = trimmed
+        .strip_prefix("projects\\")
+        .or_else(|| trimmed.strip_prefix("projects/"))
+        .unwrap_or(trimmed);
+    let cand_in_root = projects_root.join(stripped);
+    if cand_in_root.exists() {
+        return cand_in_root.to_string_lossy().to_string();
+    }
+    let cand_in_proj = project_folder.join(trimmed);
+    if cand_in_proj.exists() {
+        return cand_in_proj.to_string_lossy().to_string();
+    }
+    if let Some(workspace_parent) = projects_root.parent() {
+        let cand_ws = workspace_parent.join(trimmed);
+        if cand_ws.exists() {
+            return cand_ws.to_string_lossy().to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
+fn clean_opt_path(opt: &mut Option<String>, project_folder: &Path, projects_root: &Path) {
+    let normalized = opt
+        .as_deref()
+        .map(|s| normalize_single_path_str(s, project_folder, projects_root))
+        .filter(|s| !s.is_empty());
+    *opt = normalized;
+}
+
+fn normalize_manifest_paths(manifest: &mut ProjectManifest, project_folder: &Path, projects_root: &Path) {
+    clean_opt_path(&mut manifest.local_image_path, project_folder, projects_root);
+    manifest.concept_paths = manifest
+        .concept_paths
+        .iter()
+        .map(|s| normalize_single_path_str(s, project_folder, projects_root))
+        .filter(|s| !s.is_empty())
+        .collect();
+    clean_opt_path(&mut manifest.bgm_audio_path, project_folder, projects_root);
+    manifest.audio_paths = manifest
+        .audio_paths
+        .iter()
+        .map(|s| normalize_single_path_str(s, project_folder, projects_root))
+        .filter(|s| !s.is_empty())
+        .collect();
+    clean_opt_path(&mut manifest.clockwork.glb_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.clockwork.preview_render_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.clockwork.mechanism_glb_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.clockwork.intro_video_path, project_folder, projects_root);
+    clean_opt_path(
+        &mut manifest.clockwork.mechanism_intro_video_path,
+        project_folder,
+        projects_root,
+    );
+    clean_opt_path(&mut manifest.chunks.pack_zip_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.chunks.heightmap_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.chunks.splat_path, project_folder, projects_root);
+    for pl in &mut manifest.chunks.placements {
+        pl.glb_path = normalize_single_path_str(&pl.glb_path, project_folder, projects_root);
+    }
+    for az in &mut manifest.chunks.audio_zones {
+        az.audio_path = normalize_single_path_str(&az.audio_path, project_folder, projects_root);
+    }
+    clean_opt_path(&mut manifest.stage_vn.episode_zip_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.stage_vn.episode_json_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.stage_vn.episode_title, project_folder, projects_root);
+    clean_opt_path(&mut manifest.cinema.video_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.cinema.thumbnail_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.cinema.vfx_overlay_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.cinema.comfyui_workflow_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.cinema.source_glb_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.cinema.voice_track_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.cinema.bgm_track_path, project_folder, projects_root);
+    clean_opt_path(&mut manifest.cinema.mastered_audio_path, project_folder, projects_root);
+}
+
 fn relocate_single_path(p: &mut String, old_folder: &Path, new_folder: &Path) -> bool {
     let cur = Path::new(p.trim());
-    if let Ok(rel) = cur.strip_prefix(old_folder) {
+    if let Some(rel) = strip_prefix_ci(cur, old_folder) {
         *p = new_folder.join(rel).to_string_lossy().to_string();
         return true;
     }
@@ -801,6 +1089,11 @@ fn relocate_manifest_paths(
     );
     changed |= relocate_opt_path(
         &mut manifest.clockwork.intro_video_path,
+        old_folder,
+        new_folder,
+    );
+    changed |= relocate_opt_path(
+        &mut manifest.clockwork.mechanism_intro_video_path,
         old_folder,
         new_folder,
     );
@@ -933,6 +1226,69 @@ where
     })
 }
 
+/// Deep-merges a partial JSON `patch` into `base`: JSON objects recurse; arrays, primitives, and `null` replace.
+pub fn merge_json_patch(base: &mut Value, patch: &Value) {
+    match (base, patch) {
+        (Value::Object(base_map), Value::Object(patch_map)) => {
+            for (k, v) in patch_map {
+                if v.is_object() {
+                    let entry = base_map
+                        .entry(k.clone())
+                        .or_insert_with(|| Value::Object(serde_json::Map::new()));
+                    if entry.is_object() {
+                        merge_json_patch(entry, v);
+                        continue;
+                    }
+                }
+                base_map.insert(k.clone(), v.clone());
+            }
+        }
+        (b, p) => {
+            *b = p.clone();
+        }
+    }
+}
+
+pub fn patch_project_manifest(
+    conn: &Connection,
+    slug: &str,
+    patch: Value,
+) -> Result<ProjectRecord, String> {
+    patch_project_manifest_in_root(conn, &akunarch_projects_root(), slug, patch)
+}
+
+pub fn patch_project_manifest_in_root(
+    conn: &Connection,
+    projects_root: &Path,
+    slug: &str,
+    patch: Value,
+) -> Result<ProjectRecord, String> {
+    if !patch.is_object() {
+        return Err("Dữ liệu cập nhật từng phần (patch) phải là một đối tượng JSON.".to_string());
+    }
+    let clean_slug = sanitize_project_slug(slug)?;
+    let requested_new_slug = patch
+        .get("slug")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(sanitize_project_slug)
+        .transpose()?;
+    with_slug_locks(&clean_slug, requested_new_slug.as_deref(), || {
+        let proj = get_project_by_slug(conn, &clean_slug)?
+            .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
+        let mut base_val = serde_json::to_value(&proj.manifest)
+            .map_err(|e| format!("Lỗi tuần tự hóa manifest gốc: {e}"))?;
+        merge_json_patch(&mut base_val, &patch);
+        let mut merged_manifest: ProjectManifest = serde_json::from_value(base_val)
+            .map_err(|e| format!("Dữ liệu patch không khớp lược đồ ProjectManifest: {e}"))?;
+        if merged_manifest.slug.trim().is_empty() {
+            merged_manifest.slug = clean_slug.clone();
+        }
+        update_project_manifest_locked(conn, projects_root, Some(&clean_slug), &mut merged_manifest)
+    })
+}
+
 pub fn update_project_manifest_in_root(
     conn: &Connection,
     projects_root: &Path,
@@ -987,6 +1343,16 @@ fn update_project_manifest_locked(
         .as_ref()
         .and_then(|(fp, _, _)| read_manifest_strict(Path::new(fp)).ok());
 
+    if manifest.kind == "open_world" {
+        ensure_unique_open_world_coords(
+            conn,
+            &lookup_slug,
+            &manifest.planet,
+            manifest.chunk_x,
+            manifest.chunk_z,
+        )?;
+    }
+
     if lookup_slug != new_slug {
         let taken: Option<i64> = conn
             .query_row(
@@ -1025,6 +1391,7 @@ fn update_project_manifest_locked(
     }
 
     let folder = ensure_project_folder_tree(projects_root, &manifest.slug)?;
+    normalize_manifest_paths(manifest, &folder, projects_root);
     write_manifest_file(&folder, manifest)?;
 
     let tx = conn
@@ -1352,7 +1719,7 @@ pub fn rescan_projects_in_root(
             for row in rows.flatten() {
                 let (pid, pslug, pkind, fpath) = row;
                 let fp = Path::new(&fpath);
-                let in_this_root = fp.starts_with(projects_root);
+                let in_this_root = path_starts_with_ci(fp, projects_root);
                 let manifest_exists = fp.join("project.akun.json").is_file();
                 if skipped_existing_folders.contains(fp) {
                     continue;
@@ -1431,42 +1798,46 @@ pub fn list_projects(conn: &Connection) -> Result<Vec<ProjectRecord>, String> {
             let cowriter_entity_id: Option<i64> = r.get(6)?;
             let chapter_no: Option<i32> = r.get(7)?;
             let folder_path: String = r.get(8)?;
-            let manifest_path_buf = Path::new(&folder_path).join("project.akun.json");
-            let manifest = std::fs::read_to_string(&manifest_path_buf)
-                .ok()
-                .and_then(|raw| serde_json::from_str::<ProjectManifest>(&raw).ok())
-                .unwrap_or_else(|| ProjectManifest {
-                    schema_version: "1.0".to_string(),
-                    slug: slug.clone(),
-                    title: title.clone(),
-                    title_en: String::new(),
-                    kind: kind.clone(),
-                    planet: planet.clone(),
-                    region_slug: region_slug.clone(),
-                    era: String::new(),
-                    era_year: None,
-                    lat: None,
-                    lng: None,
-                    biome: "temperate".to_string(),
-                    chunk_x: 0,
-                    chunk_z: 0,
-                    world_size: 256.0,
-                    cowriter_entity_id,
-                    cowriter_key: String::new(),
-                    unlock_chapter: chapter_no.unwrap_or(1),
-                    description_vi: String::new(),
-                    description_en: String::new(),
-                    local_image_path: None,
-                    concept_paths: Vec::new(),
-                    bgm_audio_path: None,
-                    audio_paths: Vec::new(),
-                    manga_plates: Vec::new(),
-                    clockwork: ClockworkConfig::default(),
-                    chunks: ChunkConfig::default(),
-                    stage_vn: StageVnConfig::default(),
-                    cinema: CinemaConfig::default(),
-                    sync_policy: SyncPolicyConfig::default(),
-                });
+            let folder_ref = Path::new(&folder_path);
+            let manifest_path_buf = folder_ref.join("project.akun.json");
+            let (manifest, manifest_error) = match read_manifest_strict(folder_ref) {
+                Ok(m) => (m, None),
+                Err(err) => (
+                    ProjectManifest {
+                        schema_version: "1.0".to_string(),
+                        slug: slug.clone(),
+                        title: title.clone(),
+                        title_en: String::new(),
+                        kind: kind.clone(),
+                        planet: planet.clone(),
+                        region_slug: region_slug.clone(),
+                        era: String::new(),
+                        era_year: None,
+                        lat: None,
+                        lng: None,
+                        biome: "temperate".to_string(),
+                        chunk_x: 0,
+                        chunk_z: 0,
+                        world_size: 256.0,
+                        cowriter_entity_id,
+                        cowriter_key: String::new(),
+                        unlock_chapter: chapter_no.unwrap_or(1),
+                        description_vi: String::new(),
+                        description_en: String::new(),
+                        local_image_path: None,
+                        concept_paths: Vec::new(),
+                        bgm_audio_path: None,
+                        audio_paths: Vec::new(),
+                        manga_plates: Vec::new(),
+                        clockwork: ClockworkConfig::default(),
+                        chunks: ChunkConfig::default(),
+                        stage_vn: StageVnConfig::default(),
+                        cinema: CinemaConfig::default(),
+                        sync_policy: SyncPolicyConfig::default(),
+                    },
+                    Some(err),
+                ),
+            };
 
             Ok(ProjectRecord {
                 id: r.get(0)?,
@@ -1485,6 +1856,7 @@ pub fn list_projects(conn: &Connection) -> Result<Vec<ProjectRecord>, String> {
                 updated_at: r.get(12)?,
                 manifest,
                 saved_path: None,
+                manifest_error,
             })
         })
         .map_err(|e| format!("Lỗi duyệt danh sách dự án: {e}"))?;
@@ -1564,6 +1936,7 @@ pub fn get_project_by_slug(conn: &Connection, slug: &str) -> Result<Option<Proje
         updated_at,
         manifest,
         saved_path: None,
+        manifest_error: None,
     }))
 }
 
@@ -1574,57 +1947,74 @@ pub fn export_project_akunbundle(conn: &Connection, slug: &str) -> Result<String
     std::fs::create_dir_all(&dist_dir)
         .map_err(|e| format!("Không tạo được thư mục dist: {e}"))?;
     let out_zip = dist_dir.join(format!("{slug}.akunbundle.zip"));
-    let file = std::fs::File::create(&out_zip)
-        .map_err(|e| format!("Không tạo được gói {}: {e}", out_zip.display()))?;
-    let mut zip = zip::ZipWriter::new(file);
-    let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let tmp_zip = dist_dir.join(format!("{slug}.akunbundle.zip.tmp"));
 
-    // 1. project.akun.json
-    let manifest_bytes = serde_json::to_vec_pretty(&project.manifest)
-        .map_err(|e| format!("Lỗi đóng gói manifest: {e}"))?;
-    zip.start_file("project.akun.json", opts)
-        .map_err(|e| e.to_string())?;
-    zip.write_all(&manifest_bytes).map_err(|e| e.to_string())?;
+    let build_res = (|| -> Result<(), String> {
+        let file = std::fs::File::create(&tmp_zip)
+            .map_err(|e| format!("Không tạo được gói tạm {}: {e}", tmp_zip.display()))?;
+        let mut zip = zip::ZipWriter::new(file);
+        let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
-    // 2. Sync payload JSON preview ready for Selorson
-    let payload = crate::selorson_sync::build_sync_payload_for_project(
-        &project.manifest,
-        project.manifest.sync_policy.force_draft,
-    );
-    let payload_bytes = serde_json::to_vec_pretty(&payload).unwrap_or_default();
-    zip.start_file("selorson_sync_payload.json", opts)
-        .map_err(|e| e.to_string())?;
-    zip.write_all(&payload_bytes).map_err(|e| e.to_string())?;
+        // 1. project.akun.json
+        let manifest_bytes = serde_json::to_vec_pretty(&project.manifest)
+            .map_err(|e| format!("Lỗi đóng gói manifest: {e}"))?;
+        zip.start_file("project.akun.json", opts)
+            .map_err(|e| e.to_string())?;
+        zip.write_all(&manifest_bytes).map_err(|e| e.to_string())?;
 
-    // 3. Optional primary image if exists on disk
-    if let Some(img_path) = project.manifest.local_image_path.as_deref() {
-        let p = Path::new(img_path.trim());
-        if p.is_file() {
-            if let Ok(bytes) = std::fs::read(p) {
+        // 2. Sync payload JSON preview ready for Selorson
+        let payload = crate::selorson_sync::build_sync_payload_for_project(
+            &project.manifest,
+            project.manifest.sync_policy.force_draft,
+        );
+        let payload_bytes = serde_json::to_vec_pretty(&payload).unwrap_or_default();
+        zip.start_file("selorson_sync_payload.json", opts)
+            .map_err(|e| e.to_string())?;
+        zip.write_all(&payload_bytes).map_err(|e| e.to_string())?;
+
+        // 3. Optional primary image if exists on disk
+        if let Some(img_path) = project.manifest.local_image_path.as_deref() {
+            let p = Path::new(img_path.trim());
+            if p.is_file() {
+                let bytes = std::fs::read(p)
+                    .map_err(|e| format!("Không đọc được ảnh đại diện {}: {e}", p.display()))?;
                 let fname = p
                     .file_name()
                     .and_then(|n| n.to_str())
                     .unwrap_or("preview.jpg");
-                let _ = zip.start_file(format!("media/{fname}"), opts);
-                let _ = zip.write_all(&bytes);
+                zip.start_file(format!("media/{fname}"), opts)
+                    .map_err(|e| e.to_string())?;
+                zip.write_all(&bytes).map_err(|e| e.to_string())?;
             }
         }
+
+        // 4. Bundle provenance stamp
+        let stamp = json!({
+            "bundle_format": "akunbundle/1.0",
+            "exported_at": Utc::now().to_rfc3339(),
+            "slug": project.slug,
+            "draft_first_enforced": project.manifest.sync_policy.force_draft,
+        });
+        zip.start_file("bundle_meta.json", opts)
+            .map_err(|e| e.to_string())?;
+        zip.write_all(serde_json::to_string_pretty(&stamp).unwrap_or_default().as_bytes())
+            .map_err(|e| e.to_string())?;
+
+        let finished_file = zip
+            .finish()
+            .map_err(|e| format!("Lỗi hoàn tất nén .akunbundle.zip: {e}"))?;
+        let _ = finished_file.sync_all();
+        Ok(())
+    })();
+
+    if let Err(e) = build_res {
+        let _ = std::fs::remove_file(&tmp_zip);
+        return Err(e);
     }
-
-    // 4. Bundle provenance stamp
-    let stamp = json!({
-        "bundle_format": "akunbundle/1.0",
-        "exported_at": Utc::now().to_rfc3339(),
-        "slug": project.slug,
-        "draft_first_enforced": project.manifest.sync_policy.force_draft,
-    });
-    zip.start_file("bundle_meta.json", opts)
-        .map_err(|e| e.to_string())?;
-    zip.write_all(serde_json::to_string_pretty(&stamp).unwrap_or_default().as_bytes())
-        .map_err(|e| e.to_string())?;
-
-    zip.finish()
-        .map_err(|e| format!("Lỗi hoàn tất nén .akunbundle.zip: {e}"))?;
+    if let Err(e) = std::fs::rename(&tmp_zip, &out_zip) {
+        let _ = std::fs::remove_file(&tmp_zip);
+        return Err(format!("Không thay thế nguyên tử gói {}: {e}", out_zip.display()));
+    }
 
     Ok(out_zip.to_string_lossy().to_string())
 }
@@ -1632,14 +2022,15 @@ pub fn export_project_akunbundle(conn: &Connection, slug: &str) -> Result<String
 fn asset_kind_subdir_and_exts(asset_kind: &str) -> Result<(&'static str, &'static [&'static str]), String> {
     match asset_kind.trim().to_ascii_lowercase().as_str() {
         "concept" | "image" => Ok(("concepts", &["png", "jpg", "jpeg", "webp"])),
-        "glb" | "model" | "clockwork" => Ok(("clockwork", &["glb", "gltf", "spz", "ply"])),
+        "glb" | "model" | "clockwork" => Ok(("clockwork", &["glb", "gltf"])),
         "mechanism" | "mechanism_glb" => Ok(("clockwork", &["glb"])),
+        "chunk_prop" | "prop_glb" => Ok(("chunks", &["glb", "gltf"])),
         "splat" | "chunk_splat" => Ok(("chunks", &["ply", "spz", "splat"])),
         "audio" | "bgm" => Ok(("audio", &["mp3", "wav", "ogg", "flac", "m4a"])),
         "voice" | "tts" => Ok(("stage_vn", &["wav", "mp3", "ogg", "flac", "m4a"])),
-        "video" | "intro" => Ok(("cinema", &["mp4", "webm"])),
+        "video" | "intro" | "mechanism_intro" => Ok(("cinema", &["mp4", "webm"])),
         other => Err(format!(
-            "Loại tài nguyên '{other}' không hợp lệ (chỉ hỗ trợ concept | glb | splat | audio | voice | video)."
+            "Loại tài nguyên '{other}' không hợp lệ (chỉ hỗ trợ concept | glb | mechanism | chunk_prop | splat | audio | voice | video)."
         )),
     }
 }
@@ -1647,6 +2038,23 @@ fn asset_kind_subdir_and_exts(asset_kind: &str) -> Result<(&'static str, &'stati
 /// P0: bản cơ khí nằm cùng thư mục `clockwork/` nhưng ghi vào `clockwork.mechanism_glb_path`, không đè bản thật.
 fn is_mechanism_kind(asset_kind: &str) -> bool {
     matches!(asset_kind.trim().to_ascii_lowercase().as_str(), "mechanism" | "mechanism_glb")
+}
+
+fn is_mechanism_intro_kind(asset_kind: &str) -> bool {
+    asset_kind.trim().eq_ignore_ascii_case("mechanism_intro")
+}
+
+fn is_chunk_prop_kind(asset_kind: &str) -> bool {
+    matches!(asset_kind.trim().to_ascii_lowercase().as_str(), "chunk_prop" | "prop_glb")
+}
+
+fn fnv1a_32_hex(bytes: &[u8]) -> String {
+    let mut hash: u32 = 0x811c_9dc5;
+    for &b in bytes {
+        hash ^= b as u32;
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    format!("{hash:08x}")
 }
 
 fn sanitize_asset_filename(raw_name: &str, allowed_exts: &[&str]) -> Result<String, String> {
@@ -1681,7 +2089,13 @@ fn sanitize_asset_filename(raw_name: &str, allowed_exts: &[&str]) -> Result<Stri
         clean_stem.pop();
     }
     if clean_stem.is_empty() {
-        clean_stem = "asset".to_string();
+        let trimmed_stem = raw_stem.trim();
+        if trimmed_stem.is_empty() || trimmed_stem.eq_ignore_ascii_case("asset") {
+            clean_stem = "asset".to_string();
+        } else {
+            // Tên tệp Unicode ngoài hệ Latin (Hán/Nhật/Hàn/Kirin/Emoji): gắn hậu tố băm ngắn tất định để 2 tệp khác nhau không bao giờ đè nhau thành `asset.<ext>`
+            clean_stem = format!("asset_{}", fnv1a_32_hex(trimmed_stem.as_bytes()));
+        }
     }
     if clean_stem.len() > 64 {
         clean_stem.truncate(64);
@@ -1721,6 +2135,10 @@ fn apply_imported_asset_to_manifest(
             let prev_glb = manifest.clockwork.glb_path.clone().unwrap_or_default();
             let changed_file = !prev_glb.eq_ignore_ascii_case(&dest_str);
             manifest.clockwork.glb_path = Some(dest_str);
+            if changed_file && !prev_glb.is_empty() {
+                // Xóa đường dẫn ảnh xem trước cũ để thẻ Chờ 2D không hiện nhầm công trình trước
+                manifest.clockwork.preview_render_path = None;
+            }
 
             // Load sidecar `<stem>.parts.json` if present next to source or destination
             let sidecar_candidates = [
@@ -1842,14 +2260,17 @@ pub fn import_external_file_in_root(
                 )
             })?;
         }
-        if subdir == "clockwork" {
+        if subdir == "clockwork" || is_chunk_prop_kind(asset_kind) {
             let _ = crate::gpu_queue::archive_stale_master_glb(&dest_path);
         }
 
         if is_mechanism_kind(asset_kind) {
             project.manifest.clockwork.mechanism_glb_path =
                 Some(dest_path.to_string_lossy().to_string());
-        } else {
+        } else if is_mechanism_intro_kind(asset_kind) {
+            project.manifest.clockwork.mechanism_intro_video_path =
+                Some(dest_path.to_string_lossy().to_string());
+        } else if !is_chunk_prop_kind(asset_kind) {
             apply_imported_asset_to_manifest(
                 &mut project.manifest,
                 subdir,
@@ -1920,14 +2341,17 @@ pub fn upload_asset_bytes_in_root(
         let dest_path = folder.join(subdir).join(&safe_fname);
         std::fs::write(&dest_path, &decoded)
             .map_err(|e| format!("Không ghi được tệp {}: {e}", dest_path.display()))?;
-        if subdir == "clockwork" {
+        if subdir == "clockwork" || is_chunk_prop_kind(asset_kind) {
             let _ = crate::gpu_queue::archive_stale_master_glb(&dest_path);
         }
 
         if is_mechanism_kind(asset_kind) {
             project.manifest.clockwork.mechanism_glb_path =
                 Some(dest_path.to_string_lossy().to_string());
-        } else {
+        } else if is_mechanism_intro_kind(asset_kind) {
+            project.manifest.clockwork.mechanism_intro_video_path =
+                Some(dest_path.to_string_lossy().to_string());
+        } else if !is_chunk_prop_kind(asset_kind) {
             apply_imported_asset_to_manifest(
                 &mut project.manifest,
                 subdir,
@@ -2776,6 +3200,103 @@ mod tests {
         .unwrap();
         assert_eq!(relocated_ep["episode_slug"], "new-spire");
         assert!(relocated_ep["nodes"][0]["voice_audio_path"].as_str().unwrap().starts_with(&new_prefix));
+
+        let _ = std::fs::remove_dir_all(&tmp_root);
+    }
+
+    #[test]
+    fn vertical_audit_patch_preserves_concurrent_fields_and_blocks_duplicate_chunks() {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::init_schema(&conn).unwrap();
+        let tmp_root = std::env::temp_dir().join(format!("akun_proj_audit_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp_root);
+        std::fs::create_dir_all(&tmp_root).unwrap();
+
+        // 1. Duplicate open_world (planet, chunk_x, chunk_z) must be rejected
+        let mk_chunk = |slug: &str, cx: i32, cz: i32| CreateProjectInput {
+            slug: slug.into(),
+            title: format!("Ô {slug}"),
+            title_en: "".into(),
+            kind: "open_world".into(),
+            planet: "akunalia".into(),
+            region_slug: "zyberon".into(),
+            era: "".into(),
+            era_year: None,
+            lat: None,
+            lng: None,
+            biome: "temperate".into(),
+            chunk_x: cx,
+            chunk_z: cz,
+            cowriter_entity_id: None,
+            cowriter_key: "".into(),
+            unlock_chapter: Some(1),
+            description_vi: "".into(),
+            description_en: "".into(),
+            local_image_path: None,
+            concept_paths: vec![],
+            bgm_audio_path: None,
+            glb_path: None,
+        };
+        create_project_in_root(&conn, &tmp_root, mk_chunk("chunk-a", -1, 2)).unwrap();
+        let dup_err = create_project_in_root(&conn, &tmp_root, mk_chunk("chunk-b", -1, 2))
+            .expect_err("duplicate chunk coordinates must be rejected");
+        assert!(dup_err.contains("chunk-a"), "unexpected error: {dup_err}");
+
+        // 2. Cinema starter manifest & partial patch preserving concurrent clockwork fields
+        let mut cin_in = mk_chunk("cinema-audit", 0, 0);
+        cin_in.kind = "cinema".into();
+        let cin = create_project_in_root(&conn, &tmp_root, cin_in).unwrap();
+        assert_eq!(cin.manifest.cinema.vfx_preset, "rune_sparks");
+        assert_eq!(cin.manifest.cinema.keyframes.len(), 3);
+        assert_eq!(cin.manifest.cinema.subtitles.len(), 2);
+
+        mutate_project_manifest_in_root(&conn, &tmp_root, "cinema-audit", |m| {
+            m.clockwork.preview_render_path = Some("preview_bg.png".into());
+            Ok(())
+        })
+        .unwrap();
+
+        let patched = patch_project_manifest_in_root(
+            &conn,
+            &tmp_root,
+            "cinema-audit",
+            serde_json::json!({
+                "cinema": {
+                    "duration_sec": 14.5,
+                    "mood": "arcane_night"
+                }
+            }),
+        )
+        .unwrap();
+        assert_eq!(patched.manifest.cinema.duration_sec, 14.5);
+        assert_eq!(patched.manifest.cinema.mood, "arcane_night");
+        assert_eq!(patched.manifest.cinema.keyframes.len(), 3, "nested cinema fields not in patch must survive");
+        assert!(
+            patched
+                .manifest
+                .clockwork
+                .preview_render_path
+                .as_deref()
+                .unwrap_or("")
+                .ends_with("preview_bg.png"),
+            "concurrent clockwork field must survive partial cinema patch"
+        );
+
+        // 3. Non-Latin asset filenames must never collide onto a single generic 'asset.png'
+        let f1 = sanitize_asset_filename("神社.png", &["png"]).unwrap();
+        let f2 = sanitize_asset_filename("寺院.png", &["png"]).unwrap();
+        assert_ne!(f1, f2, "distinct non-Latin filenames must receive distinct deterministic hashes");
+
+        // 4. Null tolerance in legacy JSON
+        let legacy: ProjectManifest = serde_json::from_value(serde_json::json!({
+            "slug": null,
+            "title": null,
+            "concept_paths": null,
+            "cinema": { "keyframes": null, "subtitles": null, "mood": null }
+        }))
+        .expect("null fields must deserialize to defaults without error");
+        assert_eq!(legacy.cinema.mood, "golden_hour");
+        assert!(legacy.concept_paths.is_empty());
 
         let _ = std::fs::remove_dir_all(&tmp_root);
     }

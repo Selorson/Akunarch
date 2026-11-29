@@ -57,6 +57,7 @@ function Get-ImageMimes([string]$path) {
     return @{
         jpeg = ([regex]::Matches($text, 'image/jpeg')).Count
         png  = ([regex]::Matches($text, 'image/png')).Count
+        webp = ([regex]::Matches($text, 'image/webp')).Count
         ktx2 = ([regex]::Matches($text, 'image/ktx2')).Count
     }
 }
@@ -115,7 +116,7 @@ try {
     Invoke-Gltf @('prune', $t1, $t2) | Out-Null
 
     $prunedMimes = Get-ImageMimes $t2
-    $prunedImgCount = $prunedMimes.jpeg + $prunedMimes.png + $prunedMimes.ktx2
+    $prunedImgCount = $prunedMimes.jpeg + $prunedMimes.png + $prunedMimes.webp + $prunedMimes.ktx2
     if ($prunedImgCount -gt 0) {
         # UASTC mức 4 (chất lượng cao nhất) — không zstd ở bước này vì bước BC7 tự siêu nén lại
         Invoke-Gltf @('uastc', $t2, $t3, '--level', '4', '--jobs', '2') | Out-Null
@@ -123,7 +124,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "ktx2_to_bc7 lỗi:`n$($bc7 | Out-String)" }
 
         $mimes = Get-ImageMimes $final
-        if ($mimes.jpeg -gt 0 -or $mimes.png -gt 0) { throw "Còn ảnh chưa nén KTX2: $($mimes | ConvertTo-Json -Compress)" }
+        if ($mimes.jpeg -gt 0 -or $mimes.png -gt 0 -or $mimes.webp -gt 0) { throw "Còn ảnh chưa nén KTX2: $($mimes | ConvertTo-Json -Compress)" }
         if (-not (Test-IsKtx2Glb $final)) { throw 'Bản xuất không có KHR_texture_basisu' }
         $texFormatLabel = 'KTX2 BC7 + zstd (từ UASTC L4)'
     } else {
@@ -147,7 +148,7 @@ try {
         bytes_master    = (Get-Item -LiteralPath $master).Length
         bytes_before    = $bytesBefore
         bytes_after     = (Get-Item -LiteralPath $Glb).Length
-        images_master   = $srcMimes.jpeg + $srcMimes.png + $srcMimes.ktx2
+        images_master   = $srcMimes.jpeg + $srcMimes.png + $srcMimes.webp + $srcMimes.ktx2
         images_after    = $mimes.ktx2
     } | ConvertTo-Json -Compress
 } finally {

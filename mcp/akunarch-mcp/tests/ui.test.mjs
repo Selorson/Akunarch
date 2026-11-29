@@ -102,3 +102,13 @@ test('BUG-09: uiOpenProject chờ hết loading + stageReady=true và báo lỗi
 	};
 	await assert.rejects(uiOpenProject(sErr, 'demo-hong', { stage3d: true, settleMs: 0, timeoutMs: 1000 }), /Hỏng định dạng GLB/);
 });
+
+test('uiOpenProject báo lỗi tức thì khi dự án chỉ có Bàn phóng Concept (chưa có .glb)', async () => {
+	const s = {
+		evaluate: async (e) => (e.includes('__probeState') ? { cardFound: true, blueprintOnly: true, canvas: false } : true)
+	};
+	await assert.rejects(
+		uiOpenProject(s, 'eryndor-clocktower-concept', { stage3d: true, settleMs: 0, timeoutMs: 500 }),
+		/Bàn phóng Concept/
+	);
+});

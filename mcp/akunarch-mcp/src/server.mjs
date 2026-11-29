@@ -32,7 +32,7 @@ function withCowriter(fn) {
 	}
 }
 
-const server = new McpServer({ name: 'akunarch', version: '2.3.3' });
+const server = new McpServer({ name: 'akunarch', version: '2.3.4' });
 const tool = (name, description, inputSchema, fn) => server.registerTool(name, { description, inputSchema }, run(fn));
 
 tool('app_status', 'Trạng thái akunarch.exe đã cài: đang chạy?, có cổng điều khiển CDP?, SHA-256 của exe.', {}, async () =>
@@ -74,7 +74,7 @@ tool('gpu_jobs', 'Các job GPU gần nhất.', { limit: z.number().int().min(1).
 tool(
 	'gpu_wait',
 	'Chờ job kết thúc. Trả completed/failed/cancelled (kèm output_path, error_log, vram_peak_mb) hoặc timeout — gọi lại để chờ tiếp.',
-	{ job_id: z.number().int(), timeout_sec: z.number().int().min(5).max(3600).optional() },
+	{ job_id: z.number().int(), timeout_sec: z.number().int().min(5).max(7200).optional() },
 	async ({ job_id, timeout_sec }) => text(await gpuWait(await app(), job_id, timeout_sec ?? 600))
 );
 tool('gpu_cancel', 'Huỷ job đang ở trạng thái queued hoặc running (thu hồi cả cây tiến trình con).', { job_id: z.number().int() }, async ({ job_id }) =>
@@ -84,7 +84,7 @@ tool('gpu_cancel', 'Huỷ job đang ở trạng thái queued hoặc running (thu
 tool(
 	'ui_open_project',
 	'Mở tab Dự án và chọn dự án; stage3d=true thì bật sân khấu 3D và chờ lên hình. variant="mechanism" chuyển sang bản cơ khí; seekSec dừng animation ở giây đó (assemble 0–24 s).',
-	{ slug: z.string(), stage3d: z.boolean().optional(), variant: z.enum(['real', 'mechanism']).optional(), seekSec: z.number().optional() },
+	{ slug: z.string(), stage3d: z.boolean().optional(), variant: z.enum(['real', 'mechanism']).optional(), seekSec: z.number().min(0).optional() },
 	async ({ slug, stage3d, variant, seekSec }) =>
 		text(await uiOpenProject(await app(), slug, { stage3d: stage3d ?? false, variant, seekSec }))
 );

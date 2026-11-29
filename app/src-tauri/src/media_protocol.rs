@@ -1,5 +1,5 @@
 use crate::cowriter_bridge::{concepts_dir, cowriter_data_dir};
-use crate::db::akunarch_projects_root;
+use crate::db::{akunarch_install_root, akunarch_projects_root};
 use base64::Engine;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -13,13 +13,26 @@ const ALLOWED_MEDIA_EXTS: &[&str] = &[
 
 fn allowed_media_roots() -> Vec<PathBuf> {
     let cw = cowriter_data_dir();
+    let polyhaven = std::env::var("AKUNARCH_POLYHAVEN_DIR")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"E:\Tools-3D\polyhaven"));
+    let ai_meshes = std::env::var("AKUNARCH_AI_MESHES_DIR")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"E:\Tools-3D\ai_meshes"));
     vec![
         cw.join("sketches"),
         cw.join("manga"),
         concepts_dir(),
+        akunarch_install_root().join("concepts"),
         PathBuf::from(r"E:\Akunarch\concepts"),
-        PathBuf::from(r"E:\Tools-3D\polyhaven"),
-        PathBuf::from(r"E:\Tools-3D\ai_meshes"),
+        polyhaven,
+        ai_meshes,
         akunarch_projects_root(),
     ]
 }

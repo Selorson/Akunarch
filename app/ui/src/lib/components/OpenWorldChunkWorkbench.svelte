@@ -30,7 +30,11 @@
 		onSelectSlug: (slug: string) => void;
 		onCreateProject: (input: CreateProjectInput) => Promise<void>;
 		onSaveManifest: (manifest: ProjectManifest, originalSlug?: string) => Promise<void>;
-		onProjectMutated: (updated: ProjectRecord, notice?: string) => Promise<void>;
+		onProjectMutated: (
+			updated: ProjectRecord,
+			notice?: string,
+			expectedSlug?: string
+		) => Promise<void>;
 		onEnqueueGpuForProject: (
 			project: ProjectRecord,
 			workerKind: string,
@@ -46,7 +50,7 @@
 		selectedSlug,
 		onSelectSlug,
 		onCreateProject,
-		onSaveManifest,
+		onSaveManifest: _onSaveManifest,
 		onProjectMutated,
 		onEnqueueGpuForProject,
 		onJumpToSync,
@@ -97,6 +101,8 @@
 
 	// Placement & Trigger form state
 	let chosenMonumentSlug = $state('');
+	let customPropGlbPath = $state<string | null>(null);
+	let customPropTitle = $state('');
 	let placeScale = $state(1.0);
 	let placeRotDeg = $state(0);
 
@@ -146,6 +152,25 @@
 		}
 	});
 
+	let lastResetChunkSlug: string | null = null;
+	$effect(() => {
+		const slug = activeChunkSlug;
+		if (slug === lastResetChunkSlug) return;
+		lastResetChunkSlug = slug;
+		untrack(() => {
+			lastStitchReport = null;
+			pointerCoords = null;
+			playingZoneId = null;
+			previewAudioEl?.pause();
+		});
+	});
+
+	$effect(() => {
+		return () => {
+			previewAudioEl?.pause();
+		};
+	});
+
 	function sampleGridHeight(
 		values: number[] | undefined,
 		res: number,
@@ -179,21 +204,41 @@
 		snow: THREE.Texture;
 	}
 
-	// 4 texture Poly Haven 2K nạp MỘT lần cho mỗi sân khấu, dùng chung cho ô chính và mọi ô lân cận
+	// 4 texture Poly Haven 2K nạp MỘT lần cho mỗi sân khấu, kèm màu lót biome tức thì khi máy thiếu thư viện E:\Tools-3D\polyhaven
 	function loadTerrainTextures(T: ThreeModule, manager: THREE.LoadingManager): TerrainTextureSet {
-		const texLoader = new T.TextureLoader(manager);
-		const loadTiled = (path: string) => {
-			const tex = texLoader.load(mediaUrl(path));
+		const imgLoader = new T.ImageLoader(manager);
+		const loadTiled = (path: string, fallbackHex: string) => {
+			const fallbackCanvas = document.createElement('canvas');
+			fallbackCanvas.width = 2;
+			fallbackCanvas.height = 2;
+			const ctx = fallbackCanvas.getContext('2d');
+			if (ctx) {
+				ctx.fillStyle = fallbackHex;
+				ctx.fillRect(0, 0, 2, 2);
+			}
+			const tex = new T.Texture(fallbackCanvas);
 			tex.wrapS = T.RepeatWrapping;
 			tex.wrapT = T.RepeatWrapping;
 			tex.colorSpace = T.SRGBColorSpace;
+			tex.needsUpdate = true;
+			imgLoader.load(
+				mediaUrl(path),
+				(img) => {
+					tex.image = img;
+					tex.needsUpdate = true;
+				},
+				undefined,
+				() => {
+					// Giữ nguyên màu nền biome lót sẵn nếu máy trạm không có thư mục Poly Haven ngoài
+				}
+			);
 			return tex;
 		};
 		return {
-			grass: loadTiled(POLYHAVEN_GRASS),
-			cliff: loadTiled(POLYHAVEN_CLIFF),
-			sand: loadTiled(POLYHAVEN_SAND),
-			snow: loadTiled(POLYHAVEN_FROST)
+			grass: loadTiled(POLYHAVEN_GRASS, '#3f6a3a'),
+			cliff: loadTiled(POLYHAVEN_CLIFF, '#5b5852'),
+			sand: loadTiled(POLYHAVEN_SAND, '#bfa57a'),
+			snow: loadTiled(POLYHAVEN_FROST, '#e9eef5')
 		};
 	}
 
@@ -949,11 +994,18 @@
 				.filter((pl) => Boolean(pl.glb_path))
 				.map((pl) => {
 					const groundY = sampleGridHeight(values, res, pl.x, pl.z);
+					const rawY = Number.isFinite(pl.y) ? pl.y : -0.12;
+					const relY =
+						Math.abs(rawY) < 0.01
+							? -0.12
+							: Math.abs(rawY) > 4.0 && Math.abs(rawY - groundY) < 2.5
+								? rawY - groundY
+								: rawY;
 					return {
 						key: `${c.slug}:${pl.id}`,
 						path: pl.glb_path,
 						x: dx + pl.x,
-						y: Math.abs(pl.y) < 0.01 ? groundY - 0.12 : pl.y,
+						y: groundY + relY,
 						z: dz + pl.z,
 						rotY: (pl.rot_y_deg * Math.PI) / 180,
 						scale: Math.max(0.05, pl.scale || 1.0)
@@ -1100,6 +1152,17 @@
 		});
 	});
 
+	// (6b) Mực nước đổi → nâng/hạ SplatMesh trực tiếp mà không nạp lại .ply
+	$effect(() => {
+		const _v = stageVersion;
+		const waterLevel = activeChunk?.manifest.chunks.water_level ?? 1.8;
+		const s = stage;
+		if (!s || s.disposed || !s.splat) return;
+		s.splat.position.y = waterLevel + 6.5;
+		s.splatSettleFrames = Math.max(s.splatSettleFrames, 6);
+		s.loop.invalidate();
+	});
+
 	// Sóng nước: hoạt ảnh liên tục chỉ khi người dùng bật
 	$effect(() => {
 		const on = wavesEnabled;
@@ -1107,9 +1170,30 @@
 		stage?.loop.setContinuous('waves', on);
 	});
 
+	const MAX_IPC_UPLOAD_BYTES = 64 * 1024 * 1024;
+
+	async function patchActiveChunk(
+		targetSlug: string,
+		chunksPatch: Record<string, unknown>,
+		notice?: string
+	): Promise<boolean> {
+		if (busyOp) return false;
+		busyOp = true;
+		try {
+			const updated = await api.projectsPatch(targetSlug, { chunks: chunksPatch });
+			await onProjectMutated(updated, notice, targetSlug);
+			return true;
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
+			return false;
+		} finally {
+			busyOp = false;
+		}
+	}
 
 	async function handleTerrainClickAction(mode: ToolMode, x: number, y: number, z: number) {
 		if (!activeChunk || busyOp) return;
+		const targetSlug = activeChunk.slug;
 		const rx = Math.round(x * 100) / 100;
 		const ry = Math.round(y * 100) / 100;
 		const rz = Math.round(z * 100) / 100;
@@ -1119,17 +1203,20 @@
 			try {
 				const targetOrStrength = brushMode === 'flatten' ? ry : brushStrength;
 				const rep = await api.chunksSculptTerrain(
-					activeChunk.slug,
+					targetSlug,
 					rx,
 					rz,
 					brushRadius,
 					targetOrStrength,
 					brushMode
 				);
-				lastStitchReport = rep;
+				if (activeChunk?.slug === targetSlug) {
+					lastStitchReport = rep;
+				}
 				await onProjectMutated(
 					rep.project,
-					`Đã điêu khắc địa hình (${brushMode}) & khâu biên liền mạch (sai số biên: ${rep.max_seam_error_m.toFixed(3)}m).`
+					`Đã điêu khắc địa hình (${brushMode}) & khâu biên liền mạch (sai số biên: ${rep.max_seam_error_m.toFixed(3)}m).`,
+					targetSlug
 				);
 			} catch (err) {
 				onNotify(err instanceof Error ? err.message : String(err), true);
@@ -1139,35 +1226,50 @@
 			return;
 		}
 
-		const cloned = JSON.parse(JSON.stringify(activeChunk.manifest)) as ProjectManifest;
+		const curChunks = activeChunk.manifest.chunks;
 
 		if (mode === 'place_glb') {
-			const srcProj = glbCatalogProjects.find((p) => p.slug === chosenMonumentSlug);
-			const glbPath = srcProj?.manifest.clockwork.glb_path;
-			if (!srcProj || !glbPath) {
+			let glbPath = '';
+			let itemSlug = '';
+			let itemTitle = '';
+			if (chosenMonumentSlug === '__custom__' && customPropGlbPath) {
+				glbPath = customPropGlbPath;
+				itemSlug = targetSlug;
+				itemTitle = customPropTitle || 'Đạo cụ .GLB tùy chỉnh';
+			} else {
+				const srcProj = glbCatalogProjects.find((p) => p.slug === chosenMonumentSlug);
+				glbPath = srcProj?.manifest.clockwork.glb_path ?? '';
+				itemSlug = srcProj?.slug ?? '';
+				itemTitle = srcProj?.title ?? '';
+			}
+			if (!glbPath) {
 				onNotify('Hãy chọn kỳ quan .glb hợp lệ để đặt lên mặt đất Chunk.', true);
 				return;
 			}
 			const item: ChunkPlacementItem = {
 				id: `pl_${Date.now()}`,
-				slug: srcProj.slug,
-				title: srcProj.title,
+				slug: itemSlug,
+				title: itemTitle,
 				glb_path: glbPath,
 				x: rx,
-				y: ry,
+				// Độ dời dọc tương đối so với mặt đất sampleTerrain (khớp 1:1 với Selorson Open-World)
+				y: -0.12,
 				z: rz,
 				rot_y_deg: placeRotDeg,
 				scale: placeScale
 			};
-			cloned.chunks.placements = [...(cloned.chunks.placements ?? []), item];
-			await onSaveManifest(cloned, activeChunk.slug);
-			toolMode = 'orbit';
+			const ok = await patchActiveChunk(
+				targetSlug,
+				{ placements: [...(curChunks.placements ?? []), item] },
+				`Đã đặt '${itemTitle}' tại (${rx}m, ${rz}m).`
+			);
+			if (ok) toolMode = 'orbit';
 			return;
 		}
 
 		if (mode === 'audio_zone') {
 			const defaultAudio =
-				cloned.bgm_audio_path ?? cloned.audio_paths[0] ?? '';
+				activeChunk.manifest.bgm_audio_path ?? activeChunk.manifest.audio_paths[0] ?? '';
 			if (!defaultAudio) {
 				onNotify('Hãy nạp tệp nhạc nền (.wav/.mp3/.flac) trước khi đặt Vùng Âm Thanh.', true);
 				ambientAudioInput?.click();
@@ -1182,9 +1284,12 @@
 				radius: audioZoneRadius,
 				volume: audioZoneVolume
 			};
-			cloned.chunks.audio_zones = [...(cloned.chunks.audio_zones ?? []), zone];
-			await onSaveManifest(cloned, activeChunk.slug);
-			toolMode = 'orbit';
+			const ok = await patchActiveChunk(
+				targetSlug,
+				{ audio_zones: [...(curChunks.audio_zones ?? []), zone] },
+				`Đã gắn vùng nhạc '${zone.label}' tại (${rx}m, ${rz}m).`
+			);
+			if (ok) toolMode = 'orbit';
 			return;
 		}
 
@@ -1197,9 +1302,12 @@
 				z: rz,
 				yaw_deg: 0
 			};
-			cloned.chunks.spawn_points = [...(cloned.chunks.spawn_points ?? []), sp];
-			await onSaveManifest(cloned, activeChunk.slug);
-			toolMode = 'orbit';
+			const ok = await patchActiveChunk(
+				targetSlug,
+				{ spawn_points: [...(curChunks.spawn_points ?? []), sp] },
+				`Đã đặt Điểm Xuất Phát tại (${rx}m, ${rz}m).`
+			);
+			if (ok) toolMode = 'orbit';
 			return;
 		}
 
@@ -1208,28 +1316,36 @@
 			const trig: ChunkVnTrigger = {
 				id: `vnt_${Date.now()}`,
 				label: vnTriggerLabel.trim() || 'Điểm Kích Hoạt Visual Novel',
-				episode_slug: vnTriggerEpisodeSlug || activeChunk.slug,
+				episode_slug: vnTriggerEpisodeSlug || targetSlug,
 				local_episode_path: epProj?.manifest.stage_vn.episode_zip_path ?? null,
 				x: rx,
 				y: ry + 1.0,
 				z: rz,
 				radius: vnTriggerRadius
 			};
-			cloned.chunks.vn_triggers = [...(cloned.chunks.vn_triggers ?? []), trig];
-			await onSaveManifest(cloned, activeChunk.slug);
-			toolMode = 'orbit';
+			const ok = await patchActiveChunk(
+				targetSlug,
+				{ vn_triggers: [...(curChunks.vn_triggers ?? []), trig] },
+				`Đã gắn điểm kích hoạt VN '${trig.label}'.`
+			);
+			if (ok) toolMode = 'orbit';
 		}
 	}
 
 	async function handleGenerateTerrain() {
-		if (!activeChunk) return;
+		if (!activeChunk || busyOp) return;
+		const targetSlug = activeChunk.slug;
+		const targetBiome = activeChunk.manifest.biome;
 		busyOp = true;
 		try {
-			const rep = await api.chunksGenerateTerrain(activeChunk.slug, activeChunk.manifest.biome, 1.0);
-			lastStitchReport = rep;
+			const rep = await api.chunksGenerateTerrain(targetSlug, targetBiome, 1.0);
+			if (activeChunk?.slug === targetSlug) {
+				lastStitchReport = rep;
+			}
 			await onProjectMutated(
 				rep.project,
-				`Đã kiến tạo địa hình 256m×256m & khâu biên 0.000m với ${rep.stitched_neighbors.length} ô lân cận.`
+				`Đã kiến tạo địa hình 256m×256m & khâu biên 0.000m với ${rep.stitched_neighbors.length} ô lân cận.`,
+				targetSlug
 			);
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
@@ -1239,14 +1355,18 @@
 	}
 
 	async function handleStitchNow() {
-		if (!activeChunk) return;
+		if (!activeChunk || busyOp) return;
+		const targetSlug = activeChunk.slug;
 		busyOp = true;
 		try {
-			const rep = await api.chunksStitchNeighbors(activeChunk.slug);
-			lastStitchReport = rep;
+			const rep = await api.chunksStitchNeighbors(targetSlug);
+			if (activeChunk?.slug === targetSlug) {
+				lastStitchReport = rep;
+			}
 			await onProjectMutated(
 				rep.project,
-				`Khâu biên hoàn tất: sai số tối đa = ${rep.max_seam_error_m.toFixed(4)}m (${rep.stitched_neighbors.join(', ') || 'độc lập'}).`
+				`Khâu biên hoàn tất: sai số tối đa = ${rep.max_seam_error_m.toFixed(4)}m (${rep.stitched_neighbors.join(', ') || 'độc lập'}).`,
+				targetSlug
 			);
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
@@ -1256,13 +1376,15 @@
 	}
 
 	async function handlePackChunkZip() {
-		if (!activeChunk) return;
+		if (!activeChunk || busyOp) return;
+		const targetSlug = activeChunk.slug;
 		busyOp = true;
 		try {
-			const packed = await api.chunksPackZip(activeChunk.slug);
+			const packed = await api.chunksPackZip(targetSlug);
 			await onProjectMutated(
 				packed.project,
-				`Đã đóng gói ${packed.zip_path} (${Math.round(packed.size_bytes / 1024)} KB · seam ${packed.max_seam_error_m.toFixed(3)}m).`
+				`Đã đóng gói ${packed.zip_path} (${Math.round(packed.size_bytes / 1024)} KB · seam ${packed.max_seam_error_m.toFixed(3)}m).`,
+				targetSlug
 			);
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
@@ -1272,22 +1394,29 @@
 	}
 
 	async function handleCaptureManga2K() {
-		if (!activeChunk || !stageCtrl) return;
+		if (!activeChunk || busyOp) return;
+		if (!stageMode.chunk3d || !stageCtrl) {
+			onNotify('Hãy bấm "▶ Bật Sân Khấu 3D" trước khi chụp Đại Cảnh Manga 2K.', true);
+			return;
+		}
+		const targetSlug = activeChunk.slug;
+		const labelTag = `openworld_${activeChunk.manifest.chunk_x}_${activeChunk.manifest.chunk_z}`;
 		busyOp = true;
 		try {
 			const cap = stageCtrl.captureMangaPlates2K();
 			if (!cap) return;
 			const res = await api.projectsSaveMangaPlates(
-				activeChunk.slug,
+				targetSlug,
 				2560,
 				1440,
 				cap.beauty,
 				cap.depth,
-				`openworld_${activeChunk.manifest.chunk_x}_${activeChunk.manifest.chunk_z}`
+				labelTag
 			);
 			await onProjectMutated(
 				res.project,
-				`Đã xuất Phông nền Đại Cảnh Manga 2K (Beauty + Depth) vào ${res.beauty_plate_path}`
+				`Đã xuất Phông nền Đại Cảnh Manga 2K (Beauty + Depth) vào ${res.beauty_plate_path}`,
+				targetSlug
 			);
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
@@ -1297,17 +1426,43 @@
 	}
 
 	async function handleUploadByoaFile(
-		files: FileList | null,
-		kind: 'splat' | 'concept' | 'audio' | 'glb',
+		inputEl: HTMLInputElement,
+		kind: 'splat' | 'concept' | 'audio' | 'chunk_prop',
 		autoConvertToSplat = false
 	) {
-		if (!activeChunk || !files || files.length === 0) return;
+		const files = inputEl.files;
+		if (!activeChunk || busyOp || !files || files.length === 0) {
+			inputEl.value = '';
+			return;
+		}
+		const file = files[0];
+		inputEl.value = '';
+		if (file.size > MAX_IPC_UPLOAD_BYTES) {
+			onNotify(`Tệp '${file.name}' vượt giới hạn 64 MB nạp trực tiếp qua IPC.`, true);
+			return;
+		}
+		const targetSlug = activeChunk.slug;
 		busyOp = true;
 		try {
-			const file = files[0];
 			const b64 = await fileToBase64(file);
-			const updated = await api.projectsUploadAssetBytes(activeChunk.slug, kind, file.name, b64, true);
-			await onProjectMutated(updated, `Đã nhập '${file.name}' vào ô Chunk '${activeChunk.slug}'.`);
+			const updated = await api.projectsUploadAssetBytes(targetSlug, kind, file.name, b64, kind !== 'chunk_prop');
+			if (kind === 'chunk_prop' && updated.saved_path) {
+				customPropGlbPath = updated.saved_path;
+				customPropTitle = file.name.replace(/\.(glb|gltf)$/i, '') || 'Đạo cụ .GLB';
+				chosenMonumentSlug = '__custom__';
+				toolMode = 'place_glb';
+				await onProjectMutated(
+					updated,
+					`Đã nạp đạo cụ '${file.name}'. Bấm lên mặt đất để đặt vào ô Chunk.`,
+					targetSlug
+				);
+				return;
+			}
+			await onProjectMutated(
+				updated,
+				`Đã nhập '${file.name}' vào ô Chunk '${targetSlug}'.`,
+				targetSlug
+			);
 			if (autoConvertToSplat) {
 				await onEnqueueGpuForProject(
 					updated,
@@ -1330,25 +1485,39 @@
 	}
 
 	async function handleUpdateEnvironmentSliders(water: number, foliage: number) {
-		if (!activeChunk) return;
-		const cloned = JSON.parse(JSON.stringify(activeChunk.manifest)) as ProjectManifest;
-		cloned.chunks.water_level = water;
-		cloned.chunks.foliage_density = foliage;
-		await onSaveManifest(cloned, activeChunk.slug);
+		if (!activeChunk || busyOp) return;
+		await patchActiveChunk(activeChunk.slug, {
+			water_level: water,
+			foliage_density: foliage
+		});
 	}
 
 	async function removePlacement(id: string) {
-		if (!activeChunk) return;
-		const cloned = JSON.parse(JSON.stringify(activeChunk.manifest)) as ProjectManifest;
-		cloned.chunks.placements = (cloned.chunks.placements ?? []).filter((p) => p.id !== id);
-		await onSaveManifest(cloned, activeChunk.slug);
+		if (!activeChunk || busyOp) return;
+		const next = (activeChunk.manifest.chunks.placements ?? []).filter((p) => p.id !== id);
+		await patchActiveChunk(activeChunk.slug, { placements: next });
 	}
 
 	async function removeAudioZone(id: string) {
-		if (!activeChunk) return;
-		const cloned = JSON.parse(JSON.stringify(activeChunk.manifest)) as ProjectManifest;
-		cloned.chunks.audio_zones = (cloned.chunks.audio_zones ?? []).filter((z) => z.id !== id);
-		await onSaveManifest(cloned, activeChunk.slug);
+		if (!activeChunk || busyOp) return;
+		if (playingZoneId === id) {
+			previewAudioEl?.pause();
+			playingZoneId = null;
+		}
+		const next = (activeChunk.manifest.chunks.audio_zones ?? []).filter((z) => z.id !== id);
+		await patchActiveChunk(activeChunk.slug, { audio_zones: next });
+	}
+
+	async function removeSpawnPoint(id: string) {
+		if (!activeChunk || busyOp) return;
+		const next = (activeChunk.manifest.chunks.spawn_points ?? []).filter((sp) => sp.id !== id);
+		await patchActiveChunk(activeChunk.slug, { spawn_points: next });
+	}
+
+	async function removeVnTrigger(id: string) {
+		if (!activeChunk || busyOp) return;
+		const next = (activeChunk.manifest.chunks.vn_triggers ?? []).filter((vt) => vt.id !== id);
+		await patchActiveChunk(activeChunk.slug, { vn_triggers: next });
 	}
 
 	function toggleZonePreview(zone: AmbientAudioZone) {
@@ -1360,35 +1529,50 @@
 		}
 		previewAudioEl.src = mediaUrl(zone.audio_path);
 		previewAudioEl.volume = Math.max(0.05, Math.min(1, zone.volume));
-		void previewAudioEl.play();
+		void previewAudioEl.play().catch(() => {
+			playingZoneId = null;
+		});
 		playingZoneId = zone.id;
 	}
 
 	async function handleCreateNewChunk() {
-		const slug = `chunk-${newChunkPlanet}-${newChunkX}-${newChunkZ}`.replace(/[^a-z0-9-]+/g, '-');
-		await onCreateProject({
-			slug,
-			title: newChunkTitle.trim() || `Ô Địa Hình [${newChunkX}, ${newChunkZ}]`,
-			title_en: `Open-World Chunk [${newChunkX}, ${newChunkZ}]`,
-			kind: 'open_world',
-			planet: newChunkPlanet,
-			region_slug: newChunkBiome,
-			era: 'Kỷ Nguyên Hiện Tại',
-			era_year: null,
-			lat: null,
-			lng: null,
-			biome: newChunkBiome,
-			chunk_x: newChunkX,
-			chunk_z: newChunkZ,
-			cowriter_entity_id: null,
-			cowriter_key: '',
-			unlock_chapter: 1,
-			description_vi: `Ô địa hình thế giới mở 256m×256m tọa độ [${newChunkX}, ${newChunkZ}].`,
-			description_en: `Seamless 256m×256m open-world terrain chunk at [${newChunkX}, ${newChunkZ}].`,
-			local_image_path: null,
-			concept_paths: []
-		});
-		showCreateChunk = false;
+		if (busyOp) return;
+		const cx = Math.trunc(Number(newChunkX) || 0);
+		const cz = Math.trunc(Number(newChunkZ) || 0);
+		const fmtCoord = (n: number) => (n < 0 ? `neg${Math.abs(n)}` : String(n));
+		const slug = `chunk-${newChunkPlanet}-${fmtCoord(cx)}-${fmtCoord(cz)}`
+			.toLowerCase()
+			.replace(/[^a-z0-9-]+/g, '-');
+		busyOp = true;
+		try {
+			await onCreateProject({
+				slug,
+				title: newChunkTitle.trim() || `Ô Địa Hình [${cx}, ${cz}]`,
+				title_en: `Open-World Chunk [${cx}, ${cz}]`,
+				kind: 'open_world',
+				planet: newChunkPlanet,
+				region_slug: newChunkBiome,
+				era: 'Kỷ Nguyên Hiện Tại',
+				era_year: null,
+				lat: null,
+				lng: null,
+				biome: newChunkBiome,
+				chunk_x: cx,
+				chunk_z: cz,
+				cowriter_entity_id: null,
+				cowriter_key: '',
+				unlock_chapter: 1,
+				description_vi: `Ô địa hình thế giới mở 256m×256m tọa độ [${cx}, ${cz}].`,
+				description_en: `Seamless 256m×256m open-world terrain chunk at [${cx}, ${cz}].`,
+				local_image_path: null,
+				concept_paths: []
+			});
+			showCreateChunk = false;
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			busyOp = false;
+		}
 	}
 </script>
 
@@ -1398,7 +1582,7 @@
 	type="file"
 	accept=".ply,.spz,.splat"
 	style="display:none"
-	onchange={(e) => handleUploadByoaFile((e.currentTarget as HTMLInputElement).files, 'splat')}
+	onchange={(e) => handleUploadByoaFile(e.currentTarget as HTMLInputElement, 'splat')}
 />
 <input
 	bind:this={landscapeImgInput}
@@ -1406,21 +1590,21 @@
 	accept=".png,.jpg,.jpeg,.webp"
 	style="display:none"
 	onchange={(e) =>
-		handleUploadByoaFile((e.currentTarget as HTMLInputElement).files, 'concept', true)}
+		handleUploadByoaFile(e.currentTarget as HTMLInputElement, 'concept', true)}
 />
 <input
 	bind:this={ambientAudioInput}
 	type="file"
 	accept=".wav,.mp3,.ogg,.flac"
 	style="display:none"
-	onchange={(e) => handleUploadByoaFile((e.currentTarget as HTMLInputElement).files, 'audio')}
+	onchange={(e) => handleUploadByoaFile(e.currentTarget as HTMLInputElement, 'audio')}
 />
 <input
 	bind:this={customGlbInput}
 	type="file"
 	accept=".glb,.gltf"
 	style="display:none"
-	onchange={(e) => handleUploadByoaFile((e.currentTarget as HTMLInputElement).files, 'glb')}
+	onchange={(e) => handleUploadByoaFile(e.currentTarget as HTMLInputElement, 'chunk_prop')}
 />
 
 <div class="chunk-workbench" data-testid="open-world-workbench">
@@ -1756,6 +1940,9 @@
 				<div class="sub-box highlight">
 					<div class="section-label">CHỌN KỲ QUAN .GLB ĐỂ ĐẶT</div>
 					<select class="select" style="margin-top:5px;" bind:value={chosenMonumentSlug}>
+						{#if customPropGlbPath}
+							<option value="__custom__">📦 Đạo cụ ngoài: {customPropTitle}</option>
+						{/if}
 						{#each glbCatalogProjects as gp (gp.slug)}
 							<option value={gp.slug}>{gp.title} ({gp.slug})</option>
 						{/each}
@@ -1770,8 +1957,8 @@
 							<input class="input" type="number" step="15" bind:value={placeRotDeg} />
 						</label>
 					</div>
-					<button class="btn btn-sm" style="margin-top:6px; width:100%;" onclick={() => customGlbInput?.click()}>
-						📂 Nhập .GLB ngoài vào dự án
+					<button class="btn btn-sm" style="margin-top:6px; width:100%;" onclick={() => customGlbInput?.click()} disabled={busyOp}>
+						📂 Nhập đạo cụ .GLB ngoài vào ô
 					</button>
 				</div>
 			{:else if toolMode === 'audio_zone'}
@@ -1868,6 +2055,17 @@
 				<div class="section-label">
 					SPAWN ({(activeChunk.manifest.chunks.spawn_points ?? []).length}) &amp; VN TRIGGERS ({(activeChunk.manifest.chunks.vn_triggers ?? []).length})
 				</div>
+				{#each activeChunk.manifest.chunks.spawn_points ?? [] as sp (sp.id)}
+					<div class="mini-row">
+						<div>
+							<span class="badge badge-cyan">SPAWN</span> <strong>{sp.label}</strong>
+							<div class="mono" style="font-size:10.5px; color:var(--text-muted)">
+								({sp.x}m, {sp.y}m, {sp.z}m)
+							</div>
+						</div>
+						<button class="btn btn-sm btn-ghost" onclick={() => removeSpawnPoint(sp.id)} disabled={busyOp}>✕</button>
+					</div>
+				{/each}
 				{#each activeChunk.manifest.chunks.vn_triggers ?? [] as vt (vt.id)}
 					<div class="mini-row">
 						<div>
@@ -1876,6 +2074,7 @@
 								→ {vt.episode_slug} ({vt.x}m, {vt.z}m)
 							</div>
 						</div>
+						<button class="btn btn-sm btn-ghost" onclick={() => removeVnTrigger(vt.id)} disabled={busyOp}>✕</button>
 					</div>
 				{/each}
 			</div>

@@ -11,6 +11,7 @@ Gọi qua hàng đợi: gpu_enqueue(slug, 'blender', {mode: 'render_intro_mp4', 
 from __future__ import annotations
 
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -20,14 +21,27 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-HERE = Path(r"E:\Akunarch\bin\scripts\clockwork")
+HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import assemble_mechanism_glb as amg  # noqa: E402
 from cinema_path import camera_at  # noqa: E402
 
-FFMPEG = Path(r"C:\Users\Admin\.local\bin\ffmpeg.exe")
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+
+
+def _resolve_ffmpeg(explicit: str = "") -> Path:
+    for cand in (
+        explicit.strip(),
+        os.environ.get("AKUNARCH_FFMPEG_BIN", "").strip(),
+        str(Path.home() / ".local" / "bin" / "ffmpeg.exe"),
+        r"C:\Users\Admin\.local\bin\ffmpeg.exe",
+        shutil.which("ffmpeg") or "",
+    ):
+        if cand and Path(cand).is_file():
+            return Path(cand)
+    raise SystemExit("FFmpeg binary not found in AKUNARCH_FFMPEG_BIN, ~/.local/bin, or PATH.")
 
 
 def resolve_spec(glb: Path, slug: str | None, mech: str | None) -> tuple[str, Path]:
@@ -90,7 +104,7 @@ def main():
         tt = cam.constraints.new("TRACK_TO")
         tt.target, tt.track_axis, tt.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
         for f in range(last + 1):
-            az, el, d, tz = camera_at(f / amg.FRAMES_PER_BEAT)
+            az, el, d, tz = camera_at((f / max(1, last)) * 48.0)
             ra, re = math.radians(az), math.radians(el)
             cam.location = (cx + d * H * math.cos(re) * math.cos(ra), cy + d * H * math.cos(re) * math.sin(ra), lo.z + tz * H + d * H * math.sin(re))
             target.location = (cx, cy, lo.z + tz * H)
@@ -126,12 +140,13 @@ def main():
         scene.render.filepath = str(frames / "f_")
         bpy.ops.render.render(animation=True)
         out.parent.mkdir(parents=True, exist_ok=True)
-        cmd = [str(FFMPEG), "-y", "-framerate", str(amg.FPS), "-i", str(frames / "f_%04d.png")]
+        ffmpeg_bin = _resolve_ffmpeg(a.get("ffmpeg", ""))
+        cmd = [str(ffmpeg_bin), "-y", "-framerate", str(amg.FPS), "-i", str(frames / "f_%04d.png")]
         audio = a.get("audio")
         if audio and Path(audio).is_file():
             cmd += ["-stream_loop", "-1", "-i", audio, "-c:a", "aac", "-b:a", "192k", "-shortest"]
-        cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium", str(out)]
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium", "-movflags", "+faststart", str(out)]
+        r = subprocess.run(cmd, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
         if r.returncode != 0:
             raise RuntimeError("ffmpeg lỗi: " + r.stderr[-1500:])
         print(f"=== [MECH INTRO] {out} ({out.stat().st_size / 1048576:.1f} MB, {last + 1} khung) ===")

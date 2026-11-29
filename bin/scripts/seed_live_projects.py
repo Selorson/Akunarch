@@ -33,8 +33,16 @@ DATA_DIR = Path(
         str(Path(os.environ.get("LOCALAPPDATA", r"C:\Users\Admin\AppData\Local")) / "Akunarch"),
     )
 )
-CONCEPTS_SRC = Path(r"E:\Tools-3D\concepts")
-COWRITER_DB = Path(os.environ.get("LOCALAPPDATA", r"C:\Users\Admin\AppData\Local")) / "Co-Writer" / "co_writer.db"
+CONCEPTS_SRC = Path(os.environ.get("AKUNARCH_CONCEPTS_DIR", r"E:\Tools-3D\concepts"))
+COWRITER_DB = (
+    Path(
+        os.environ.get(
+            "COWRITER_DATA_DIR",
+            str(Path(os.environ.get("LOCALAPPDATA", r"C:\Users\Admin\AppData\Local")) / "Co-Writer"),
+        )
+    )
+    / "co_writer.db"
+)
 
 SUBDIRS = ["concepts", "audio", "clockwork", "manga_plates", "chunks", "stage_vn", "cinema", "dist"]
 
@@ -144,6 +152,7 @@ def ensure_db_schema(conn: sqlite3.Connection) -> None:
         );
         CREATE TABLE IF NOT EXISTS world_chunks (
             id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_slug        TEXT NOT NULL DEFAULT '',
             planet              TEXT NOT NULL DEFAULT 'akunalia' CHECK (planet IN ('akunalia', 'earth')),
             chunk_x             INTEGER NOT NULL,
             chunk_z             INTEGER NOT NULL,
@@ -152,6 +161,11 @@ def ensure_db_schema(conn: sqlite3.Connection) -> None:
             biome               TEXT NOT NULL DEFAULT 'temperate',
             unlock_chapter      INTEGER NOT NULL DEFAULT 1,
             heightmap_path      TEXT NOT NULL DEFAULT '',
+            splat_path          TEXT NOT NULL DEFAULT '',
+            water_level         REAL NOT NULL DEFAULT 1.8,
+            foliage_density     REAL NOT NULL DEFAULT 0.55,
+            placements_json     TEXT NOT NULL DEFAULT '[]',
+            audio_zones_json    TEXT NOT NULL DEFAULT '[]',
             pack_zip_path       TEXT NOT NULL DEFAULT '',
             pack_version        TEXT NOT NULL DEFAULT '0.1.0',
             spawn_points_json   TEXT NOT NULL DEFAULT '[]',

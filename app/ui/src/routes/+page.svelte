@@ -178,6 +178,14 @@
 			})
 				.then((unlisten) => (disposedPage ? unlisten() : unlisteners.push(unlisten)))
 				.catch(() => {});
+			void listen<{ job_id: number; kind: string; status: string; project_slug: string }>(
+				'akunarch://gpu-job-finished',
+				() => {
+					void refreshHardwareAndJobs();
+				}
+			)
+				.then((unlisten) => (disposedPage ? unlisten() : unlisteners.push(unlisten)))
+				.catch(() => {});
 			const win = getCurrentWindow();
 			for (const subscribe of [win.onResized(updateBackgrounded), win.onFocusChanged(updateBackgrounded)]) {
 				void subscribe.then((unlisten) => (disposedPage ? unlisten() : unlisteners.push(unlisten))).catch(() => {});
@@ -208,6 +216,9 @@
 			} else if (ev.key === 'F7') {
 				ev.preventDefault();
 				activeTab = 'sync';
+			} else if (ev.key === 'F8') {
+				ev.preventDefault();
+				activeTab = 'update';
 			} else if (ev.key === '[' || ev.key === ']') {
 				const list = untrack(() => projects);
 				if (list.length === 0) return;
@@ -238,19 +249,19 @@
 			.replace(/^-+|-+$/g, '');
 	}
 
+	function tabForProjectKind(kind: string): NavTab {
+		if (kind === 'open_world') return 'chunks';
+		if (kind === 'vn_episode') return 'vn';
+		if (kind === 'cinema') return 'cinema';
+		return 'projects';
+	}
+
 	async function handleCreateProject(input: CreateProjectInput) {
 		try {
 			const created = await api.projectsCreate(input);
 			projects = await api.projectsList();
 			selectedProjectSlug = created.slug;
-			activeTab =
-				created.manifest.kind === 'open_world'
-					? 'chunks'
-					: created.manifest.kind === 'vn_episode'
-						? 'vn'
-						: created.manifest.kind === 'cinema'
-							? 'cinema'
-							: 'projects';
+			activeTab = tabForProjectKind(created.manifest.kind);
 			notify(`Đã tạo dự án mở '${created.slug}' tại ${created.folder_path}`);
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);
@@ -258,30 +269,40 @@
 			const existing = msg.includes('đã tồn tại')
 				? projects.find((p) => p.slug === cleanSlug || p.slug === input.slug)
 				: undefined;
-			if (existing) {
+			if (existing && existing.manifest.kind === input.kind) {
 				const addedConcepts = (input.concept_paths ?? []).filter(
 					(cp) => cp && !existing.manifest.concept_paths.includes(cp)
 				);
 				if (addedConcepts.length > 0) {
-					const merged = {
-						...existing.manifest,
-						concept_paths: [...existing.manifest.concept_paths, ...addedConcepts]
-					};
-					await api.projectsUpdate(merged);
+					let imported = 0;
+					for (const cp of addedConcepts) {
+						try {
+							await api.projectsImportExternalFile(
+								existing.slug,
+								'concept',
+								cp,
+								!existing.manifest.local_image_path && imported === 0
+							);
+							imported++;
+						} catch {
+							// bỏ qua đường dẫn ngoài không còn tồn tại
+						}
+					}
 					projects = await api.projectsList();
 					selectedProjectSlug = existing.slug;
-					activeTab = 'projects';
-					notify(
-						`Đã bổ sung ${addedConcepts.length} bản vẽ Concept vào dự án '${existing.slug}'.`
-					);
-					return;
+					activeTab = tabForProjectKind(existing.manifest.kind);
+					if (imported > 0) {
+						notify(`Đã chép bổ sung ${imported} bản vẽ Concept vào dự án '${existing.slug}'.`);
+						return;
+					}
 				}
 				selectedProjectSlug = existing.slug;
-				activeTab = 'projects';
+				activeTab = tabForProjectKind(existing.manifest.kind);
 				notify(`Đã mở dự án hiện có '${existing.slug}'.`);
 				return;
 			}
 			notify(msg, true);
+			throw err;
 		}
 	}
 
@@ -289,16 +310,26 @@
 		try {
 			const updated = await api.projectsUpdate(manifest, originalSlug);
 			projects = await api.projectsList();
-			selectedProjectSlug = updated.slug;
+			if (!selectedProjectSlug || selectedProjectSlug === (originalSlug ?? manifest.slug)) {
+				selectedProjectSlug = updated.slug;
+			}
 			notify(`Đã lưu project.akun.json cho '${updated.slug}'.`);
 		} catch (err) {
 			notify(err instanceof Error ? err.message : String(err), true);
+			throw err;
 		}
 	}
 
-	async function handleProjectMutated(updated: ProjectRecord, notice?: string) {
+	async function handleProjectMutated(
+		updated: ProjectRecord,
+		notice?: string,
+		expectedSlug?: string
+	) {
 		projects = await api.projectsList();
-		selectedProjectSlug = updated.slug;
+		const checkSlug = expectedSlug ?? updated.slug;
+		if (!selectedProjectSlug || selectedProjectSlug === checkSlug) {
+			selectedProjectSlug = updated.slug;
+		}
 		if (notice) notify(notice);
 	}
 
@@ -632,12 +663,13 @@ GPU ${v.utilization_pct}% · ${v.temperature_c} °C`}
 					initialSlug={selectedProjectSlug}
 					{selorsonConfig}
 					{syncLogs}
+					onSelectSlug={(s) => (selectedProjectSlug = s)}
 					onConfigUpdated={(c) => (selorsonConfig = c)}
 					onSyncedRefresh={handleSyncedRefresh}
 					onNotify={notify}
 				/>
 			{:else if activeTab === 'update'}
-				<UpdaterPanel jobs={gpuJobs} onNotify={notify} />
+				<UpdaterPanel {hardware} jobs={gpuJobs} onNotify={notify} />
 			{/if}
 		</main>
 	</div>

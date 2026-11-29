@@ -20,6 +20,7 @@ const PROBE = (slug) => `(() => { const __probeState = 1;
 	return {
 		cardFound: Boolean(${q(`[data-testid="project-card-${slug}"]`)}),
 		standby: Boolean(${q('[data-testid="pbr-2d-standby-card"]')}),
+		blueprintOnly: Boolean(${q('[data-testid="concept-blueprint-launchpad"]')}),
 		partsCount: Number(stage?.dataset.partsCount || 0),
 		canvas: Boolean(stage?.querySelector('canvas')),
 		loading: Boolean(stage?.querySelector('.stage-loading-overlay')),
@@ -32,26 +33,46 @@ const PROBE = (slug) => `(() => { const __probeState = 1;
 /** Mở tab Dự án → chọn thẻ dự án; tuỳ chọn bật sân khấu 3D và chờ mô hình .glb nạp hoàn tất (canvas + không còn loading + __akunarchStage).
  *  `variant: 'mechanism'` bấm công tắc sang bản cơ khí và chờ clip; `seekSec` dừng animation ở giây đó để chụp tất định. */
 export async function uiOpenProject(s, slug, { stage3d = false, variant, seekSec, settleMs = 600, timeoutMs = 20000 } = {}) {
+	if (seekSec != null && (!Number.isFinite(Number(seekSec)) || Number(seekSec) < 0)) {
+		throw new Error(`seekSec phải là số >= 0 (nhận '${seekSec}').`);
+	}
 	await s.evaluate(`${q('[data-testid="nav-projects"]')}?.click(), true`);
 	await sleep(settleMs);
 	let st = await s.evaluate(PROBE(slug));
 	if (!st?.cardFound) throw new Error(`Không thấy thẻ dự án '${slug}' trong tab Dự án.`);
 	await s.evaluate(`${q(`[data-testid="project-card-${slug}"]`)}?.click(), true`);
 	await sleep(settleMs);
+	st = await s.evaluate(PROBE(slug));
+	if (!stage3d && st?.canvas && !st?.standby) {
+		await s.evaluate(`${q('[data-testid="deactivate-3d-stage-btn"]')}?.click(), true`);
+		await sleep(settleMs);
+		st = await s.evaluate(PROBE(slug));
+	}
 	if (stage3d) {
+		if (st?.blueprintOnly) {
+			throw new Error(`Dự án '${slug}' chưa có mô hình .glb (đang ở Bàn phóng Concept) nên không thể bật sân khấu 3D.`);
+		}
 		await s.evaluate(`${q('[data-testid="activate-3d-stage-btn"]')}?.click(), true`);
 		const deadline = Date.now() + timeoutMs;
 		do {
 			await sleep(Math.max(settleMs, 300));
 			st = await s.evaluate(PROBE(slug));
 			if (st?.error) throw new Error(`Lỗi nạp sân khấu 3D của '${slug}': ${st.error}`);
+			if (st?.blueprintOnly) {
+				throw new Error(`Dự án '${slug}' chưa có mô hình .glb (đang ở Bàn phóng Concept).`);
+			}
 		} while ((!st?.canvas || st.loading || st.stageReady === false) && Date.now() < deadline);
 		if (st?.error) throw new Error(`Lỗi nạp sân khấu 3D của '${slug}': ${st.error}`);
 		if (!st?.canvas || st.loading || st.stageReady === false) {
 			throw new Error(`Sân khấu 3D của '${slug}' chưa lên hình sau ${timeoutMs / 1000} s.`);
 		}
-		if (variant && st.variant !== variant) {
-			if (st.variant === null) throw new Error(`Dự án '${slug}' chưa có bản cơ khí (manifest thiếu mechanism_glb_path).`);
+		const needSwitch =
+			(variant === 'mechanism' && st.variant !== 'mechanism') ||
+			(variant === 'real' && st.variant === 'mechanism');
+		if (needSwitch) {
+			if (variant === 'mechanism' && st.variant === null) {
+				throw new Error(`Dự án '${slug}' chưa có bản cơ khí (manifest thiếu mechanism_glb_path).`);
+			}
 			await s.evaluate(`${q('[data-testid="stage-variant-toggle"]')}?.click(), true`);
 			const deadlineVar = Date.now() + timeoutMs;
 			do {

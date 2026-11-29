@@ -156,11 +156,20 @@ def main() -> None:
 
     scene.render.engine = "CYCLES"
     cprefs = bpy.context.preferences.addons["cycles"].preferences
-    cprefs.compute_device_type = "OPTIX"
-    cprefs.get_devices()
-    for dev in cprefs.devices:
-        dev.use = dev.type == "OPTIX" and "RTX" in dev.name
-    scene.cycles.device = "GPU"
+    gpu_enabled = False
+    for dev_type in ("OPTIX", "CUDA"):
+        try:
+            cprefs.compute_device_type = dev_type
+            cprefs.get_devices()
+            matched = [d for d in cprefs.devices if d.type == dev_type]
+            if matched:
+                for dev in cprefs.devices:
+                    dev.use = dev.type == dev_type
+                gpu_enabled = True
+                break
+        except Exception:
+            continue
+    scene.cycles.device = "GPU" if gpu_enabled else "CPU"
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
     scene.render.film_transparent = True
@@ -171,32 +180,40 @@ def main() -> None:
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
 
+    import os
     import shutil
 
     tmp_dir = Path(tempfile.mkdtemp(prefix="akun_preview_"))
     tmp_png = tmp_dir / "rgba.png"
+    staged_png = out_png.with_name(f".{out_png.stem}.tmp.png")
     src = None
+    dst = None
     try:
         scene.render.filepath = str(tmp_png)
         bpy.ops.render.render(write_still=True)
 
-        # Ghép lên nền phẳng #090d16 trong không gian hiển thị (PNG lưu alpha thẳng)
+        # Ghép lên nền phẳng #090d16 trong không gian hiển thị sRGB (đặt Non-Color trước khi đọc pixel để không bị tuyến tính hóa làm tối ảnh)
         src = bpy.data.images.load(str(tmp_png))
+        src.colorspace_settings.name = "Non-Color"
         px = np.array(src.pixels[:], dtype=np.float32).reshape(-1, 4)
         a = px[:, 3:4]
         bg_srgb = side["background"] if side else BG_SRGB
-        rgb = px[:, :3] * a + np.array(bg_srgb, dtype=np.float32) * (1.0 - a)
+        rgb = np.clip(px[:, :3] * a + np.array(bg_srgb, dtype=np.float32) * (1.0 - a), 0.0, 1.0)
         out = np.concatenate([rgb, np.ones_like(a)], axis=1)
         dst = bpy.data.images.new("preview_card", width=src.size[0], height=src.size[1], alpha=False)
-        dst.colorspace_settings.name = "Non-Color"  # giá trị đã ở không gian hiển thị → ghi nguyên
+        dst.colorspace_settings.name = "Non-Color"
         dst.pixels[:] = out.ravel().tolist()
-        dst.filepath_raw = str(out_png)
+        dst.filepath_raw = str(staged_png)
         dst.file_format = "PNG"
         dst.save()
+        os.replace(staged_png, out_png)
         print(f"PREVIEW_CARD_OK {out_png} {src.size[0]}x{src.size[1]}")
     finally:
+        if dst is not None:
+            bpy.data.images.remove(dst)
         if src is not None:
             bpy.data.images.remove(src)
+        staged_png.unlink(missing_ok=True)
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 

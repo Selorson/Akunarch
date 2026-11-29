@@ -305,7 +305,7 @@ def resolve_out_glb(default_slug: str, script_globals: dict) -> Path:
 
 def compute_coaxial_explode_specs(
     part_defs: list[dict],
-    min_gap_target: float = 0.46,
+    min_gap_target: float = 0.42,
 ) -> tuple[list[tuple[bpy.types.Object, float]], list[dict]]:
     """
     Given ordered bottom-to-top part_defs:
@@ -364,9 +364,9 @@ def compute_coaxial_explode_specs(
             out_d.append(math.ceil(nxt * 100.0) / 100.0)
         return out_d
 
-    dirs = _solve_dirs(0.42)
+    dirs = _solve_dirs(min_gap_target)
     if dirs[-1] > 16.35:
-        dirs = _solve_dirs(0.38)
+        dirs = _solve_dirs(min(min_gap_target, 0.38))
     if dirs[-1] > 16.48:
         raise RuntimeError(
             f"Coaxial explode max dirY={dirs[-1]:.2f}m exceeds Rule #6 cap 16.5m! "

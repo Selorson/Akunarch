@@ -65,6 +65,7 @@ def main() -> None:
             res = subprocess.run(
                 [blender_bin, "--background", "--python-exit-code", "1", "--python", str(BAKE_CANONICAL_SCRIPT), "--", slug, str(out_glb)],
                 check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0,
             )
             if res.returncode != 0:
                 raise SystemExit(res.returncode)

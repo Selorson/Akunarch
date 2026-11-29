@@ -24,8 +24,9 @@ from pathlib import Path
 os.environ.setdefault("HF_HOME", r"D:\hf-cache")
 os.environ.setdefault("HUGGINGFACE_HUB_CACHE", r"D:\hf-cache\hub")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
-HUNYUAN_REPO = r"E:\Tools-3D\Hunyuan3D-2"
+HUNYUAN_REPO = os.environ.get("AKUNARCH_HUNYUAN_DIR", r"E:\Tools-3D\Hunyuan3D-2")
 if HUNYUAN_REPO not in sys.path:
     sys.path.insert(0, HUNYUAN_REPO)
 
@@ -59,6 +60,8 @@ def clean_and_decimate_mesh(raw_mesh, target_faces: int, out_glb: Path) -> tuple
         ms.compute_normal_per_vertex()
 
         cm = ms.current_mesh()
+        if cm.vertex_number() == 0 or cm.face_number() == 0:
+            raise RuntimeError("Hunyuan3D mesh became empty after pymeshlab cleanup.")
         verts = np.array(cm.vertex_matrix(), dtype=np.float32)
         faces = np.array(cm.face_matrix(), dtype=np.int32)
 
@@ -86,6 +89,10 @@ def clean_and_decimate_mesh(raw_mesh, target_faces: int, out_glb: Path) -> tuple
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
         description="Sculpt 3D GLB from 2D Concept Image via offline Hunyuan3D-2mini fp16 + pymeshlab"
     )

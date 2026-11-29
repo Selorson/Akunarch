@@ -36,9 +36,21 @@ test('projectGet báo lỗi rõ khi không có slug', async () => {
 	await assert.rejects(projectGet(s, 'khong-co'), /Không có dự án 'khong-co'/);
 });
 
-test('BUG-10: ASSET_KINDS đồng bộ đủ 15 loại tài nguyên với Rust backend', () => {
-	for (const k of ['concept', 'glb', 'mechanism', 'mechanism_glb', 'splat', 'chunk_splat', 'audio', 'bgm', 'voice', 'tts', 'video', 'intro']) {
+test('BUG-10: ASSET_KINDS đồng bộ đủ 17 loại tài nguyên với Rust backend', () => {
+	for (const k of ['concept', 'glb', 'chunk_prop', 'mechanism', 'mechanism_glb', 'mechanism_intro', 'splat', 'chunk_splat', 'audio', 'bgm', 'voice', 'tts', 'video', 'intro']) {
 		assert.ok(ASSET_KINDS.includes(k), `thiếu assetKind '${k}'`);
 	}
-	assert.equal(ASSET_KINDS.length, 15);
+	assert.equal(ASSET_KINDS.length, 17);
+});
+
+test('projectPatch từ chối ghi đè khi manifest_error báo JSON trên đĩa bị hỏng', async () => {
+	const calls = [];
+	const s = {
+		invoke: async (c, a) => {
+			calls.push([c, a]);
+			return [{ id: 9, slug: 'hong', manifest_error: 'expected comma at line 4', manifest: { slug: 'hong', title: 'Fallback' } }];
+		}
+	};
+	await assert.rejects(projectPatch(s, 'hong', { title: 'Ghi đè' }), /lỗi JSON/);
+	assert.equal(calls.length, 1, 'tuyệt đối không được gọi projects_update khi manifest_error khác null');
 });

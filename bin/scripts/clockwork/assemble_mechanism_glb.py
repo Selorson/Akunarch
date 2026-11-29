@@ -22,8 +22,8 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-HERE = Path(r"E:\Akunarch\bin\scripts\clockwork")
-for p in (str(HERE), r"E:\Akunarch\bin\scripts\monuments", r"E:\Tools-3D\scripts\archived_selorson_monuments"):
+HERE = Path(__file__).resolve().parent
+for p in (str(HERE), str(HERE.parent / "monuments"), r"E:\Tools-3D\scripts\archived_selorson_monuments"):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -38,7 +38,19 @@ IDLE_BEATS = 8
 
 def parse_args() -> dict[str, str]:
     tail = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    return {tail[i][2:]: tail[i + 1] for i in range(0, len(tail) - 1, 2) if tail[i].startswith("--")}
+    parsed: dict[str, str] = {}
+    i = 0
+    while i < len(tail):
+        if tail[i].startswith("--"):
+            if i + 1 < len(tail) and not tail[i + 1].startswith("--"):
+                parsed[tail[i][2:]] = tail[i + 1]
+                i += 2
+            else:
+                parsed[tail[i][2:]] = "1"
+                i += 1
+        else:
+            i += 1
+    return parsed
 
 
 def mechanism_materials() -> dict:

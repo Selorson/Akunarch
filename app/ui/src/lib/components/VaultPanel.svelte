@@ -39,6 +39,7 @@
 	let selectedEpisode = $state<MangaEpisodeItem | null>(null);
 	let episodePages = $state<MangaPageItem[]>([]);
 	let loadingPages = $state(false);
+	let mangaReqSeq = 0;
 
 	let conceptFilter = $state<'canon15' | 'canon17' | 'all'>('canon15');
 	let lightboxImage = $state<{ src: string; title: string; subtitle: string } | null>(null);
@@ -75,14 +76,22 @@
 	});
 
 	async function selectMangaEpisode(ep: MangaEpisodeItem) {
+		const seq = ++mangaReqSeq;
 		selectedEpisode = ep;
 		loadingPages = true;
 		try {
-			episodePages = await api.vaultMangaPages(ep.id);
+			const pages = await api.vaultMangaPages(ep.id);
+			if (seq === mangaReqSeq) {
+				episodePages = pages;
+			}
 		} catch {
-			episodePages = [];
+			if (seq === mangaReqSeq) {
+				episodePages = [];
+			}
 		} finally {
-			loadingPages = false;
+			if (seq === mangaReqSeq) {
+				loadingPages = false;
+			}
 		}
 	}
 

@@ -15,7 +15,11 @@
 		onSelectSlug: (slug: string) => void;
 		onCreateProject: (input: CreateProjectInput) => Promise<void>;
 		onSaveManifest: (manifest: ProjectManifest, originalSlug?: string) => Promise<void>;
-		onProjectMutated: (updated: ProjectRecord, notice?: string) => Promise<void>;
+		onProjectMutated: (
+			updated: ProjectRecord,
+			notice?: string,
+			expectedSlug?: string
+		) => Promise<void>;
 		onEnqueueGpuForProject: (
 			project: ProjectRecord,
 			workerKind: string,
@@ -31,7 +35,7 @@
 		selectedSlug,
 		onSelectSlug,
 		onCreateProject,
-		onSaveManifest,
+		onSaveManifest: _onSaveManifest,
 		onProjectMutated,
 		onEnqueueGpuForProject,
 		onJumpToSync,
@@ -70,18 +74,33 @@
 	let mp4InputEl = $state<HTMLInputElement | null>(null);
 
 	$effect(() => {
+		return () => {
+			videoEl?.pause();
+		};
+	});
+
+	$effect(() => {
 		const cur = activeCinema;
 		untrack(() => {
 			if (!cur) {
+				videoEl?.pause();
+				playheadSec = 0;
 				draft = null;
 				loadedCinemaSlug = null;
 				baselineCinemaJson = '';
 				return;
 			}
 			const cloned = JSON.parse(JSON.stringify(cur.manifest)) as ProjectManifest;
-			cloned.cinema.duration_sec ??= 6.0;
+			cloned.cinema.duration_sec = Math.min(24, Math.max(2, cloned.cinema.duration_sec ?? 6.0));
 			cloned.cinema.fps ??= 24;
 			cloned.cinema.vfx_preset ??= 'rune_sparks';
+			const validMood =
+				cloned.cinema.mood === 'arcane_night' ||
+				cloned.cinema.mood === 'studio' ||
+				cloned.cinema.mood === 'golden_hour'
+					? cloned.cinema.mood
+					: 'golden_hour';
+			cloned.cinema.mood = validMood;
 			cloned.cinema.comfyui_enabled ??= false;
 			cloned.cinema.comfyui_prompt ??= '';
 			cloned.cinema.comfyui_workflow_path ??= null;
@@ -115,7 +134,17 @@
 			} else {
 				cloned.cinema.keyframes = cloned.cinema.keyframes.map((kf, idx) => ({
 					...kf,
-					id: kf.id && kf.id.trim() ? kf.id : `kf_${idx + 1}`
+					id: kf.id && kf.id.trim() ? kf.id : `kf_${idx + 1}`,
+					pos:
+						Array.isArray(kf.pos) && kf.pos.length === 3
+							? [Number(kf.pos[0]) || 0, Number(kf.pos[1]) || 0, Number(kf.pos[2]) || 0]
+							: [0.0, 6.5, 14.5],
+					target:
+						Array.isArray(kf.target) && kf.target.length === 3
+							? [Number(kf.target[0]) || 0, Number(kf.target[1]) || 0, Number(kf.target[2]) || 0]
+							: [0.0, 3.2, 0.0],
+					fov_deg: Number(kf.fov_deg) || 38.0,
+					explode_pct: Number(kf.explode_pct) || 0
 				}));
 			}
 			if (!cloned.cinema.subtitles || cloned.cinema.subtitles.length === 0) {
@@ -124,7 +153,7 @@
 						id: 'sub_01',
 						start_sec: 0.2,
 						end_sec: 3.0,
-						text_vi: ' Dưới tầng sương sớm lòng chảo, năm vành đồng cổ bắt đầu chuyển nhịp.',
+						text_vi: 'Dưới tầng sương sớm lòng chảo, năm vành đồng cổ bắt đầu chuyển nhịp.',
 						text_en: 'Beneath the basin morning mist, the five ancient bronze rings begin to turn.'
 					},
 					{
@@ -136,7 +165,8 @@
 					}
 				];
 			}
-			if (cur.slug === loadedCinemaSlug && draft && JSON.stringify(draft) !== baselineCinemaJson) {
+			const switchingProject = cur.slug !== loadedCinemaSlug;
+			if (!switchingProject && draft && JSON.stringify(draft) !== baselineCinemaJson) {
 				// BUG-26: giữ nguyên timeline/phụ đề đang sửa dở, chỉ đồng bộ đường dẫn kết xuất nền
 				draft.cinema.video_path = cloned.cinema.video_path;
 				draft.cinema.thumbnail_path = cloned.cinema.thumbnail_path;
@@ -149,6 +179,11 @@
 					draft.local_image_path = cloned.local_image_path;
 				}
 				return;
+			}
+			if (switchingProject) {
+				videoEl?.pause();
+				playheadSec = 0;
+				renderMood = validMood;
 			}
 			draft = cloned;
 			loadedCinemaSlug = cur.slug;
@@ -165,64 +200,116 @@
 		);
 	});
 
+	async function persistCinemaPatch(
+		targetSlug: string,
+		cinDraft: ProjectManifest,
+		notice?: string
+	): Promise<ProjectRecord | null> {
+		cinDraft.cinema.duration_sec = Math.min(
+			24,
+			Math.max(2, Number(cinDraft.cinema.duration_sec) || 6.0)
+		);
+		cinDraft.cinema.mood = renderMood;
+		const updated = await api.projectsPatch(targetSlug, {
+			cinema: cinDraft.cinema
+		});
+		if (loadedCinemaSlug === targetSlug && draft) {
+			baselineCinemaJson = JSON.stringify(draft);
+		}
+		await onProjectMutated(updated, notice, targetSlug);
+		return updated;
+	}
+
 	async function saveCinemaDraft() {
-		if (!activeCinema || !draft) return;
-		await onSaveManifest(draft, activeCinema.slug);
-		baselineCinemaJson = JSON.stringify(draft);
+		if (!activeCinema || !draft || busyOp || loadedCinemaSlug !== activeCinema.slug) return;
+		const targetSlug = activeCinema.slug;
+		busyOp = true;
+		try {
+			await persistCinemaPatch(targetSlug, draft, `Đã lưu Timeline phim '${draft.title}'.`);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			busyOp = false;
+		}
 	}
 
 	async function handleRunFullCinemaPipeline() {
-		if (!activeCinema || !draft) return;
-		await onSaveManifest(draft, activeCinema.slug);
-		baselineCinemaJson = JSON.stringify(draft);
-		await onEnqueueGpuForProject(
-			activeCinema,
-			'filmcraft',
-			{
-				mode: 'cinema_render_pipeline',
-				project_slug: activeCinema.slug,
-				duration_sec: draft.cinema.duration_sec ?? 6.0,
-				fps: draft.cinema.fps ?? 24,
-				width: 1280,
-				height: 720,
-				mood: renderMood,
-				comfyui_enabled: Boolean(draft.cinema.comfyui_enabled),
-				comfyui_workflow: draft.cinema.comfyui_workflow_path?.trim() || undefined
-			},
-			`Dựng phim tuần tự 5 bước (Cycles OptiX → EffectCraft → ToneForge -14 LUFS → H.264 .MP4)`
-		);
+		if (!activeCinema || !draft || busyOp || loadedCinemaSlug !== activeCinema.slug) return;
+		const targetSlug = activeCinema.slug;
+		busyOp = true;
+		try {
+			const saved = await persistCinemaPatch(targetSlug, draft);
+			if (!saved) return;
+			await onEnqueueGpuForProject(
+				saved,
+				'filmcraft',
+				{
+					mode: 'cinema_render_pipeline',
+					project_slug: targetSlug,
+					duration_sec: draft.cinema.duration_sec ?? 6.0,
+					fps: draft.cinema.fps ?? 24,
+					width: 1280,
+					height: 720,
+					mood: renderMood,
+					comfyui_enabled: Boolean(draft.cinema.comfyui_enabled),
+					comfyui_prompt: draft.cinema.comfyui_prompt?.trim() || undefined,
+					comfyui_workflow: draft.cinema.comfyui_workflow_path?.trim() || undefined
+				},
+				`Dựng phim tuần tự 5 bước (Cycles OptiX → EffectCraft → ToneForge -14 LUFS → H.264 .MP4)`
+			);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			busyOp = false;
+		}
 	}
 
 	async function handleRunVfxOverlayOnly() {
-		if (!activeCinema || !draft) return;
-		await onSaveManifest(draft, activeCinema.slug);
-		baselineCinemaJson = JSON.stringify(draft);
-		await onEnqueueGpuForProject(
-			activeCinema,
-			'effectcraft',
-			{
-				mode: 'effectcraft_overlay',
-				project_slug: activeCinema.slug,
-				time_sec: 1.25
-			},
-			'Kết xuất lớp phủ VFX RGBA (effectcraft-cli)'
-		);
+		if (!activeCinema || !draft || busyOp || loadedCinemaSlug !== activeCinema.slug) return;
+		const targetSlug = activeCinema.slug;
+		busyOp = true;
+		try {
+			const saved = await persistCinemaPatch(targetSlug, draft);
+			if (!saved) return;
+			await onEnqueueGpuForProject(
+				saved,
+				'effectcraft',
+				{
+					mode: 'effectcraft_overlay',
+					project_slug: targetSlug,
+					time_sec: 1.25
+				},
+				'Kết xuất lớp phủ VFX RGBA (effectcraft-cli)'
+			);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			busyOp = false;
+		}
 	}
 
 	async function handleRunToneForgeMasterOnly() {
-		if (!activeCinema || !draft) return;
-		await onSaveManifest(draft, activeCinema.slug);
-		baselineCinemaJson = JSON.stringify(draft);
-		await onEnqueueGpuForProject(
-			activeCinema,
-			'toneforge',
-			{
-				mode: 'toneforge_master',
-				project_slug: activeCinema.slug,
-				duration_sec: draft.cinema.duration_sec ?? 6.0
-			},
-			'Mastering âm thanh chuẩn -14.0 LUFS / -1.0 dBTP (akunarch-audio-cli)'
-		);
+		if (!activeCinema || !draft || busyOp || loadedCinemaSlug !== activeCinema.slug) return;
+		const targetSlug = activeCinema.slug;
+		busyOp = true;
+		try {
+			const saved = await persistCinemaPatch(targetSlug, draft);
+			if (!saved) return;
+			await onEnqueueGpuForProject(
+				saved,
+				'toneforge',
+				{
+					mode: 'toneforge_master',
+					project_slug: targetSlug,
+					duration_sec: draft.cinema.duration_sec ?? 6.0
+				},
+				'Mastering âm thanh chuẩn -14.0 LUFS / -1.0 dBTP (akunarch-audio-cli)'
+			);
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			busyOp = false;
+		}
 	}
 
 	function addKeyframe() {
@@ -254,18 +341,35 @@
 		draft.cinema.subtitles = [...subs, cue];
 	}
 
+	const MAX_IPC_UPLOAD_BYTES = 64 * 1024 * 1024;
+
 	async function handleUploadCinemaAsset(
-		files: FileList | null,
+		inputEl: HTMLInputElement,
 		role: 'voice' | 'bgm' | 'video'
 	) {
-		if (!activeCinema || !draft || !files || files.length === 0) return;
+		const files = inputEl.files;
+		if (!activeCinema || !draft || busyOp || !files || files.length === 0) {
+			inputEl.value = '';
+			return;
+		}
+		const file = files[0];
+		inputEl.value = '';
+		if (file.size > MAX_IPC_UPLOAD_BYTES) {
+			onNotify(`Tệp '${file.name}' vượt giới hạn 64 MB nạp trực tiếp qua IPC.`, true);
+			return;
+		}
+		const targetSlug = activeCinema.slug;
 		busyOp = true;
 		try {
-			const file = files[0];
+			if (role === 'video' && loadedCinemaSlug === targetSlug && JSON.stringify(draft) !== baselineCinemaJson) {
+				await api.projectsPatch(targetSlug, {
+					cinema: { ...draft.cinema, mood: renderMood }
+				});
+			}
 			const b64 = await fileToBase64(file);
 			const kind = role === 'video' ? 'video' : role === 'voice' ? 'voice' : 'audio';
 			const updated = await api.projectsUploadAssetBytes(
-				activeCinema.slug,
+				targetSlug,
 				kind,
 				file.name,
 				b64,
@@ -275,24 +379,24 @@
 				updated.saved_path ??
 				updated.manifest.audio_paths[updated.manifest.audio_paths.length - 1] ??
 				null;
-			draft.audio_paths = [...updated.manifest.audio_paths];
-			if (updated.manifest.bgm_audio_path) {
-				draft.bgm_audio_path = updated.manifest.bgm_audio_path;
-			}
-			if (role === 'voice' && exactSaved) {
-				draft.cinema.voice_track_path = exactSaved;
-				await onSaveManifest(draft, activeCinema.slug);
-				baselineCinemaJson = JSON.stringify(draft);
-			} else if (role === 'bgm' && exactSaved) {
-				draft.cinema.bgm_track_path = exactSaved;
-				await onSaveManifest(draft, activeCinema.slug);
-				baselineCinemaJson = JSON.stringify(draft);
-			} else {
-				if (updated.saved_path) {
-					draft.cinema.video_path = updated.saved_path;
+			if (loadedCinemaSlug === targetSlug && draft) {
+				draft.audio_paths = [...updated.manifest.audio_paths];
+				if (updated.manifest.bgm_audio_path) {
+					draft.bgm_audio_path = updated.manifest.bgm_audio_path;
 				}
-				baselineCinemaJson = JSON.stringify(draft);
-				await onProjectMutated(updated, `Đã nạp '${file.name}' vào dự án Điện ảnh.`);
+			}
+			if (role === 'voice' && exactSaved && loadedCinemaSlug === targetSlug && draft) {
+				draft.cinema.voice_track_path = exactSaved;
+				await persistCinemaPatch(targetSlug, draft, `Đã nạp Voice '${file.name}' vào dự án Điện ảnh.`);
+			} else if (role === 'bgm' && exactSaved && loadedCinemaSlug === targetSlug && draft) {
+				draft.cinema.bgm_track_path = exactSaved;
+				await persistCinemaPatch(targetSlug, draft, `Đã nạp Nhạc nền '${file.name}' vào dự án Điện ảnh.`);
+			} else {
+				if (updated.saved_path && loadedCinemaSlug === targetSlug && draft) {
+					draft.cinema.video_path = updated.saved_path;
+					baselineCinemaJson = JSON.stringify(draft);
+				}
+				await onProjectMutated(updated, `Đã nạp '${file.name}' vào dự án Điện ảnh.`, targetSlug);
 			}
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
@@ -302,31 +406,39 @@
 	}
 
 	async function handleCreateNewCinema() {
+		if (busyOp) return;
 		const srcProj = glbCatalogProjects.find((p) => p.slug === newCinSourceGlbSlug);
-		await onCreateProject({
-			slug: newCinSlug,
-			title: newCinTitleVi,
-			title_en: newCinTitleEn,
-			kind: 'cinema',
-			planet: srcProj?.manifest.planet ?? 'akunalia',
-			region_slug: srcProj?.manifest.region_slug ?? 'zyberon-basin',
-			era: srcProj?.manifest.era ?? 'Kỷ Nguyên Thứ Tư',
-			era_year: null,
-			lat: null,
-			lng: null,
-			biome: 'temperate',
-			chunk_x: 0,
-			chunk_z: 0,
-			cowriter_entity_id: null,
-			cowriter_key: '',
-			unlock_chapter: 1,
-			description_vi: 'Phim điện ảnh 3D kết xuất tuần tự kèm VFX cổ ngữ và âm thanh chuẩn -14 LUFS.',
-			description_en: 'Sequential 3D cinematic sequence with VFX rune overlay and -14 LUFS mastered audio.',
-			local_image_path: srcProj?.manifest.local_image_path ?? null,
-			concept_paths: [],
-			glb_path: srcProj?.manifest.clockwork.glb_path ?? null
-		});
-		showCreateCinema = false;
+		busyOp = true;
+		try {
+			await onCreateProject({
+				slug: newCinSlug,
+				title: newCinTitleVi,
+				title_en: newCinTitleEn,
+				kind: 'cinema',
+				planet: srcProj?.manifest.planet ?? 'akunalia',
+				region_slug: srcProj?.manifest.region_slug ?? 'zyberon-basin',
+				era: srcProj?.manifest.era ?? 'Kỷ Nguyên Thứ Tư',
+				era_year: null,
+				lat: null,
+				lng: null,
+				biome: 'temperate',
+				chunk_x: 0,
+				chunk_z: 0,
+				cowriter_entity_id: null,
+				cowriter_key: '',
+				unlock_chapter: 1,
+				description_vi: 'Phim điện ảnh 3D kết xuất tuần tự kèm VFX cổ ngữ và âm thanh chuẩn -14 LUFS.',
+				description_en: 'Sequential 3D cinematic sequence with VFX rune overlay and -14 LUFS mastered audio.',
+				local_image_path: srcProj?.manifest.local_image_path ?? null,
+				concept_paths: [],
+				glb_path: srcProj?.manifest.clockwork.glb_path ?? null
+			});
+			showCreateCinema = false;
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			busyOp = false;
+		}
 	}
 </script>
 
@@ -335,21 +447,21 @@
 	type="file"
 	accept=".wav,.mp3,.ogg,.flac"
 	style="display:none"
-	onchange={(e) => handleUploadCinemaAsset((e.currentTarget as HTMLInputElement).files, 'voice')}
+	onchange={(e) => handleUploadCinemaAsset(e.currentTarget as HTMLInputElement, 'voice')}
 />
 <input
 	bind:this={bgmInputEl}
 	type="file"
 	accept=".wav,.mp3,.ogg,.flac"
 	style="display:none"
-	onchange={(e) => handleUploadCinemaAsset((e.currentTarget as HTMLInputElement).files, 'bgm')}
+	onchange={(e) => handleUploadCinemaAsset(e.currentTarget as HTMLInputElement, 'bgm')}
 />
 <input
 	bind:this={mp4InputEl}
 	type="file"
 	accept=".mp4,.webm"
 	style="display:none"
-	onchange={(e) => handleUploadCinemaAsset((e.currentTarget as HTMLInputElement).files, 'video')}
+	onchange={(e) => handleUploadCinemaAsset(e.currentTarget as HTMLInputElement, 'video')}
 />
 
 <div class="cinema-workbench" data-testid="cinema-vfx-workbench">
@@ -474,8 +586,10 @@
 					<video
 						bind:this={videoEl}
 						class="monitor-video"
-						src={mediaUrl(draft.cinema.video_path)}
-						poster={draft.cinema.thumbnail_path ? mediaUrl(draft.cinema.thumbnail_path) : undefined}
+						src={mediaUrl(draft.cinema.video_path, activeCinema.updated_at)}
+						poster={draft.cinema.thumbnail_path
+							? mediaUrl(draft.cinema.thumbnail_path, activeCinema.updated_at)
+							: undefined}
 						controls
 						loop
 						ontimeupdate={() => {
@@ -485,7 +599,10 @@
 				{:else if draft.cinema.thumbnail_path || draft.local_image_path}
 					<img
 						class="monitor-poster"
-						src={mediaUrl(draft.cinema.thumbnail_path || draft.local_image_path)}
+						src={mediaUrl(
+							draft.cinema.thumbnail_path || draft.local_image_path,
+							activeCinema.updated_at
+						)}
 						alt={draft.title}
 					/>
 					<div class="monitor-badge-center">
@@ -589,12 +706,20 @@
 				</label>
 				<div class="grid-2" style="margin-top:6px;">
 					<label class="field-lbl">
-						<span>Thời lượng (s)</span>
-						<input class="input" type="number" min="2" max="20" step="0.5" bind:value={draft.cinema.duration_sec} />
+						<span>Thời lượng (2–24s)</span>
+						<input class="input" type="number" min="2" max="24" step="0.5" bind:value={draft.cinema.duration_sec} />
 					</label>
 					<label class="field-lbl">
 						<span>Ánh sáng</span>
-						<select class="select" bind:value={renderMood}>
+						<select
+							class="select"
+							value={renderMood}
+							onchange={(e) => {
+								const next = (e.currentTarget as HTMLSelectElement).value as typeof renderMood;
+								renderMood = next;
+								if (draft) draft.cinema.mood = next;
+							}}
+						>
 							<option value="golden_hour">Nắng vàng (Golden)</option>
 							<option value="arcane_night">Đêm cổ ngữ (Arcane)</option>
 							<option value="studio">Studio chuẩn</option>
@@ -611,7 +736,7 @@
 						</select>
 					</label>
 					<div style="display:flex; align-items:flex-end;">
-						<button class="btn btn-sm" style="width:100%;" onclick={handleRunVfxOverlayOnly}>
+						<button class="btn btn-sm" style="width:100%;" onclick={handleRunVfxOverlayOnly} disabled={busyOp}>
 							✨ Thử VFX
 						</button>
 					</div>
@@ -621,6 +746,14 @@
 					<span>Kết nối ComfyUI (127.0.0.1:8187 + tự động <code>/free</code> VRAM)</span>
 				</label>
 				{#if draft.cinema.comfyui_enabled}
+					<label class="field-lbl" style="margin-top:6px;">
+						<span>Prompt phong cách ComfyUI</span>
+						<input
+							class="input"
+							placeholder="cinematic atmospheric volumetric rays, ancient bronze sanctuary..."
+							bind:value={draft.cinema.comfyui_prompt}
+						/>
+					</label>
 					<label class="field-lbl" style="margin-top:6px;">
 						<span>Đường dẫn Workflow <code>.api.json</code> đã kiểm thử</span>
 						<input
@@ -636,19 +769,19 @@
 			<div class="sub-box">
 				<div class="row-between">
 					<span class="section-label">ÂM THANH &amp; TONEFORGE (-14 LUFS)</span>
-					<button class="btn btn-sm btn-cyan" onclick={handleRunToneForgeMasterOnly}>
+					<button class="btn btn-sm btn-cyan" onclick={handleRunToneForgeMasterOnly} disabled={busyOp}>
 						🎚️ Master ngay
 					</button>
 				</div>
 				<div class="grid-2" style="margin-top:6px;">
-					<button class="btn btn-sm" onclick={() => voiceInputEl?.click()}>
+					<button class="btn btn-sm" onclick={() => voiceInputEl?.click()} disabled={busyOp}>
 						🎙️ Nạp Voice (.WAV)
 					</button>
-					<button class="btn btn-sm" onclick={() => bgmInputEl?.click()}>
+					<button class="btn btn-sm" onclick={() => bgmInputEl?.click()} disabled={busyOp}>
 						🎹 Nạp Nhạc FL Studio
 					</button>
 				</div>
-				<button class="btn btn-sm" style="width:100%; margin-top:6px;" onclick={() => mp4InputEl?.click()}>
+				<button class="btn btn-sm" style="width:100%; margin-top:6px;" onclick={() => mp4InputEl?.click()} disabled={busyOp}>
 					🎞️ Nhập trực tiếp tệp .MP4 ngoài (BYOA)
 				</button>
 			</div>
@@ -662,7 +795,7 @@
 				{#each draft.cinema.keyframes ?? [] as kf, idx (kf.id || idx)}
 					<div class="kf-row">
 						<div class="row-between">
-							<span class="mono" style="font-size:11px; color:var(--brass-bright);">#{idx + 1} · {kf.time_sec}s</span>
+							<span class="mono" style="font-size:11px; color:var(--brass-bright);">#{idx + 1} · {kf.time_sec}s · Explode {kf.explode_pct ?? 0}%</span>
 							<button
 								class="btn btn-sm btn-ghost"
 								onclick={() => {
@@ -674,9 +807,20 @@
 								✕
 							</button>
 						</div>
-						<div class="grid-2" style="margin-top:4px;">
-							<input class="input" type="number" step="0.2" bind:value={kf.time_sec} title="Giây" />
-							<input class="input" type="number" step="1" bind:value={kf.fov_deg} title="FOV (°)" />
+						<div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:4px; margin-top:4px;">
+							<input class="input" type="number" step="0.2" min="0" max="24" bind:value={kf.time_sec} title="Giây (time_sec)" />
+							<input class="input" type="number" step="1" min="18" max="90" bind:value={kf.fov_deg} title="FOV (°)" />
+							<input class="input" type="number" step="5" min="0" max="100" bind:value={kf.explode_pct} title="Độ bung cơ khí (%)" />
+						</div>
+						<div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:4px; margin-top:4px;">
+							<input class="input mono" type="number" step="0.5" bind:value={kf.pos[0]} title="Camera X" />
+							<input class="input mono" type="number" step="0.5" bind:value={kf.pos[1]} title="Camera Y" />
+							<input class="input mono" type="number" step="0.5" bind:value={kf.pos[2]} title="Camera Z" />
+						</div>
+						<div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:4px; margin-top:4px;">
+							<input class="input mono" type="number" step="0.5" bind:value={kf.target[0]} title="Target X" />
+							<input class="input mono" type="number" step="0.5" bind:value={kf.target[1]} title="Target Y" />
+							<input class="input mono" type="number" step="0.5" bind:value={kf.target[2]} title="Target Z" />
 						</div>
 					</div>
 				{/each}

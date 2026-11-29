@@ -1,27 +1,35 @@
-## Akunarch v2.3.3 — Bản vá hậu kiểm toán REM-21, REM-74, REM-79 (2026-11-28)
+## Akunarch v2.3.4 — Bản vá tổng rà soát xuyên tầng & tối ưu đồng bộ (2026-11-29)
 
-- **Điện ảnh & ComfyUI (`REM-21`):**
-  - Bước ComfyUI chọn đầu ra theo thứ tự: video (`.mp4`/`.webm`/`.mov`) trước, ảnh đơn chỉ khi workflow là ảnh; thiếu hoặc sai dòng `OUTPUT=` thì dùng lại bản render Blender (`_raw.mp4`) thay vì báo lỗi.
-  - Không còn xóa bản render Blender khi ComfyUI lỗi, bị hủy hoặc thiếu workflow.
-- **Hàng đợi GPU (`REM-74`):**
-  - Sửa ngược logic: luôn gửi `/free` cho ComfyUI nội bộ cổng `8187` của Akunarch kể cả khi `8188`/`8189` đang bận (vẫn từ chối gửi `/free` tới `8188`/`8189`).
-  - Trước job GPU nặng, đọc VRAM trống bằng `nvidia-smi`; dưới 4096 MB thì giữ job ở `queued` kèm lý do, thử lại sau 5 giây. Không đọc được `nvidia-smi` thì cho chạy tiếp và ghi log.
-- **Đóng gói ô thế giới mở (`REM-79`):**
-  - Làm sạch `episode_slug` trước khi dựng tên entry zip và đường dẫn; model `.glb` thiếu nguồn báo lỗi rõ thay vì chiếm mất tên `models/...`; script Python khử trùng model theo đường dẫn nguồn.
-  - Chép file vào zip bằng stream thay vì đọc cả file vào RAM.
-- **Tài liệu:** sửa cổng ComfyUI của Akunarch từ `8188` thành `8187` trong `KINH_NGHIEM.md`, `HUONG_DAN_COMFYUI.md`, `comfyui-rieng/walkthrough.md` (`8188` là của FilmForge).
+- **Chống ghi đè & đồng bộ trạng thái xuyên tầng:**
+  - Bổ sung cơ chế cập nhật từng phần cấu hình dự án (`projects_patch`), giữ nguyên kết quả kết xuất nền (ảnh xem trước, Gaussian Splat, video, bối cảnh Manga 2K) khi người dùng đang biên tập song song trên các phân xưởng.
+  - Tự động làm mới dự án ngay khi hàng đợi GPU hoàn tất tác vụ và khóa chọn đúng công trình đang mở khi có phản hồi chậm.
+- **Sân khấu Thế Giới Mở, Visual Novel 3D & Điện Ảnh:**
+  - Chuẩn hóa độ dời dọc khi đặt công trình `.glb` lên mặt đất 256m×256m khớp 1:1 với Thế giới mở Selorson; lót sẵn màu địa hình tự nhiên khi máy trạm chưa cài thư viện vật liệu ngoài.
+  - Gắn ảnh nền riêng cho từng cảnh Visual Novel, tự động điều phối nhạc nền/giọng đọc khi chuyển cảnh, bảo toàn tệp giọng đọc đúc song song và chuẩn hóa sạch đường dẫn tương đối trong gói `.zip`.
+  - Đồng bộ công thức tiêu cự dọc, hoạt ảnh bung cơ khí theo từng keyframe và luồng phụ đề nhúng trong dây chuyền dựng phim.
+- **Cập nhật tự động & Vận hành đa máy trạm:**
+  - Nâng cấp trình cập nhật trong ứng dụng: hỗ trợ hủy tải gói cài đặt giữa chừng, tự chặn cài đặt khi hàng đợi GPU đang bận và làm sạch thông báo trạng thái mạng.
+  - Tăng tương thích trên máy đa card đồ họa (iGPU + GPU rời), tệp âm thanh WAV 32-bit float và tự thu dọn thư mục tạm sau mỗi tiến trình kết xuất.
 
-## Akunarch v2.3.2 — Bản vá ổn định toàn diện 28 lỗi kiểm toán (2026-11-26)
+---
 
-- **Toàn vẹn dữ liệu & tài nguyên 3D (`BUG-01..03`):**
-  - Tự nhận diện `.glb` chuẩn JPEG/PNG mới xuất để không lấy nhầm `_master` cũ, đồng thời lưu lịch sử vào `_master/history/`.
-  - Thêm cổng kiểm định nhị phân glTF 2.0 + chặn đẩy nhầm texture KTX2 BC7 chỉ dành cho Desktop (`vkFormat = 145/146`) sang Selorson Web/Mobile.
-  - Khóa đồng bộ theo từng dự án (`MANIFEST_SLUG_LOCKS`), ghi nguyên tử `project.akun.json` qua `.tmp` + `sync_all()` + `rename` và bảo vệ dữ liệu khi file JSON lỗi cú pháp.
-- **Điều phối hàng đợi GPU & tiến trình con (`BUG-04..09`, `BUG-12`):**
-  - Cho phép bấm **Dừng ngay** với tác vụ GPU đang chạy (`running`), thu hồi toàn bộ cây tiến trình con/cháu bằng `ScopedJobObject` (`KILL_ON_JOB_CLOSE`) và `taskkill /T /F`.
-  - Đồng bộ lockfile cổng `8189` hai chiều giữa `comfyui_rieng.ps1` và `GpuJobQueue` để nhường trọn 16 GB VRAM khi mở ComfyUI riêng.
-  - Gia cố kết nối MCP CDP (`createSessionGetter` single-flight, chống sập WebSocket và kiểm trạng thái nạp sân khấu 3D thật).
-- **Trải nghiệm giao diện, WebGL VRAM & công cụ phụ trợ (`BUG-10..11`, `BUG-13..28`):**
-  - Sửa cache ảnh `akunmedia://` bằng `ETag` + `304 Not Modified` giúp ảnh xem trước/concept mới cập nhật tức thì mà không cần khởi động lại app.
-  - Khắc phục rò rỉ lease/texture WebGL khi chuyển tab nhanh và bọc an toàn `try/finally` lúc chụp Manga Plate 2K.
-  - Giữ nguyên nội dung đang gõ dở ở tab Dự án & Điện ảnh khi hàng đợi GPU chạy nền cập nhật trạng thái; bỏ lỗi mở trùng 2 cửa sổ Explorer; đóng sạch handle PDH đo VRAM.
+## Akunarch v2.3.3 — Nâng cấp dựng phim, điều phối VRAM & đóng gói thế giới mở (2026-11-28)
+
+- **Điện ảnh & Xử lý hậu kỳ:**
+  - Tự động ưu tiên tệp video kết xuất chính khi chạy dây chuyền hậu kỳ mở rộng, đồng thời bảo toàn nguyên vẹn bản kết xuất gốc nếu bước mở rộng bị dừng giữa chừng.
+- **Điều phối hàng đợi GPU 16 GB:**
+  - Tự động thu hồi bộ nhớ đệm của máy chủ tạo sinh nội bộ sau mỗi tác vụ và tạm hoãn xếp hàng khi VRAM trống dưới ngưỡng an toàn 4 GB.
+- **Đóng gói Ô Thế Giới Mở & Visual Novel:**
+  - Chuẩn hóa đường dẫn tài nguyên tương đối bên trong gói `.zip`, khử trùng mô hình `.glb` dùng lại và ghi luồng trực tiếp giúp giảm tiêu thụ RAM.
+
+---
+
+## Akunarch v2.3.2 — Bản vá ổn định toàn diện sân khấu 3D & tài nguyên PBR (2026-11-26)
+
+- **Toàn vẹn dữ liệu & tài nguyên 3D:**
+  - Nhận diện tự động mô hình `.glb` chuẩn PBR mới xuất, lưu lịch sử bản gốc và chặn đẩy nhầm định dạng nén riêng của máy bàn sang gói Web/Di động.
+  - Ghi nguyên tử cấu hình dự án và khóa đồng bộ theo từng công trình, bảo vệ an toàn dữ liệu khi sửa nhanh liên tiếp.
+- **Hàng đợi GPU & Quản lý tiến trình:**
+  - Hỗ trợ dừng tức thì tác vụ đang chạy kèm thu hồi sạch toàn bộ tiến trình con và thư mục tạm.
+- **Giao diện & Sân khấu WebGL2:**
+  - Cập nhật tức thì ảnh xem trước sau khi kết xuất, giải phóng sạch bộ nhớ WebGL khi chuyển phân xưởng và giữ nguyên nội dung đang biên tập khi có tác vụ nền hoàn tất.

@@ -28,12 +28,16 @@ export function isTauriRuntime(): boolean {
 
 /**
  * Resolves a local file path into Akunarch's allowlisted custom URI scheme (`http://akunmedia.localhost/file?path=...`)
- * inside Tauri v2 WebView2 on Windows.
+ * inside Tauri v2 WebView2 on Windows, with optional cache-busting revision tag.
  */
-export function mediaUrl(fullPath: string | null | undefined): string {
+export function mediaUrl(fullPath: string | null | undefined, cacheKey?: string | number | null): string {
 	if (!fullPath || !fullPath.trim()) return '';
 	const encoded = encodeURIComponent(fullPath.trim());
-	return `http://akunmedia.localhost/file?path=${encoded}`;
+	const rev =
+		cacheKey !== undefined && cacheKey !== null && String(cacheKey).trim() !== ''
+			? `&v=${encodeURIComponent(String(cacheKey).trim())}`
+			: '';
+	return `http://akunmedia.localhost/file?path=${encoded}${rev}`;
 }
 
 export async function fileToBase64(file: File): Promise<string> {
@@ -55,6 +59,9 @@ export const api = {
 	vaultScanAssets: () => invoke<AssetLibraryRow[]>('vault_scan_local_assets'),
 
 	projectsList: () => invoke<ProjectRecord[]>('projects_list'),
+	projectsGet: (slug: string) => invoke<ProjectRecord>('projects_get', { slug }),
+	projectsPatch: (slug: string, patch: Record<string, unknown>) =>
+		invoke<ProjectRecord>('projects_patch', { slug, patch }),
 	projectsRescan: () => invoke<ProjectRecord[]>('projects_rescan'),
 	projectsCreate: (input: CreateProjectInput) =>
 		invoke<ProjectRecord>('projects_create', { input }),
@@ -67,7 +74,16 @@ export const api = {
 		invoke<string>('projects_export_bundle', { slug }),
 	projectsImportExternalFile: (
 		slug: string,
-		assetKind: 'concept' | 'glb' | 'mechanism' | 'splat' | 'audio' | 'voice' | 'video',
+		assetKind:
+			| 'concept'
+			| 'glb'
+			| 'mechanism'
+			| 'chunk_prop'
+			| 'splat'
+			| 'audio'
+			| 'voice'
+			| 'video'
+			| 'mechanism_intro',
 		sourcePath: string,
 		setPrimary = true
 	) =>
@@ -79,7 +95,16 @@ export const api = {
 		}),
 	projectsUploadAssetBytes: (
 		slug: string,
-		assetKind: 'concept' | 'glb' | 'mechanism' | 'splat' | 'audio' | 'voice' | 'video',
+		assetKind:
+			| 'concept'
+			| 'glb'
+			| 'mechanism'
+			| 'chunk_prop'
+			| 'splat'
+			| 'audio'
+			| 'voice'
+			| 'video'
+			| 'mechanism_intro',
 		fileName: string,
 		bytesBase64: string,
 		setPrimary = true
@@ -135,7 +160,7 @@ export const api = {
 			token: token !== undefined ? token : null
 		}),
 	syncLogin: (baseUrl: string, email: string, password: string) =>
-		invoke<Record<string, unknown>>('sync_login_selorson', { baseUrl, email, password }),
+		invoke<SelorsonConnectionConfig>('sync_login_selorson', { baseUrl, email, password }),
 	syncFetchOverview: (baseUrl?: string) =>
 		invoke<Record<string, unknown>>('sync_fetch_overview', { baseUrl: baseUrl ?? null }),
 	syncAuditProject: (slug: string, forceDraft = true) =>

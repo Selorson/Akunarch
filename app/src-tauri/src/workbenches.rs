@@ -1,7 +1,8 @@
 use crate::db::akunarch_projects_root;
 use crate::projects::{
-    ensure_project_folder_tree, get_project_by_slug, list_projects, mutate_project_manifest_in_root,
-    sanitize_project_slug, update_project_manifest_in_root, ProjectRecord,
+    deserialize_null_default, ensure_project_folder_tree, get_project_by_slug, list_projects,
+    mutate_project_manifest_in_root, project_manifest_lock, sanitize_project_slug,
+    update_project_manifest_in_root, ProjectRecord,
 };
 use chrono::Utc;
 use image::{ImageBuffer, Luma};
@@ -473,21 +474,20 @@ pub fn generate_chunk_terrain_in_root(
     amplitude_scale: Option<f64>,
 ) -> Result<ChunkStitchReport, String> {
     let clean_slug = sanitize_project_slug(slug)?;
-    let mut proj = get_project_by_slug(conn, &clean_slug)?
-        .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
-
-    if let Some(b) = biome_override.map(str::trim).filter(|s| !s.is_empty()) {
-        proj.manifest.biome = b.to_string();
-    }
-    proj.manifest.chunks.grid_resolution = CHUNK_GRID_RES;
-    proj.manifest.chunks.heightmap_values = build_raw_chunk_heightmap(
-        &proj.manifest.planet,
-        &proj.manifest.biome,
-        proj.manifest.chunk_x,
-        proj.manifest.chunk_z,
-        amplitude_scale.unwrap_or(1.0),
-    );
-    let _ = update_project_manifest_in_root(conn, projects_root, Some(&clean_slug), &mut proj.manifest)?;
+    mutate_project_manifest_in_root(conn, projects_root, &clean_slug, |manifest| {
+        if let Some(b) = biome_override.map(str::trim).filter(|s| !s.is_empty()) {
+            manifest.biome = b.to_string();
+        }
+        manifest.chunks.grid_resolution = CHUNK_GRID_RES;
+        manifest.chunks.heightmap_values = build_raw_chunk_heightmap(
+            &manifest.planet,
+            &manifest.biome,
+            manifest.chunk_x,
+            manifest.chunk_z,
+            amplitude_scale.unwrap_or(1.0),
+        );
+        Ok(())
+    })?;
     stitch_chunk_with_neighbors_in_root(conn, projects_root, &clean_slug)
 }
 
@@ -646,8 +646,14 @@ pub fn pack_chunk_zip_in_root(
     // 2. Optional 3D Gaussian Splat (.ply / .spz)
     let mut splat_archive_rel: Option<String> = None;
     if let Some(sp) = proj.manifest.chunks.splat_path.as_deref() {
-        let p = Path::new(sp.trim());
-        if p.is_file() {
+        let trimmed_sp = sp.trim();
+        if !trimmed_sp.is_empty() {
+            let p = Path::new(trimmed_sp);
+            if !p.is_file() {
+                return Err(format!(
+                    "Tệp đám mây 3DGS khai báo tại chunks.splat_path không tồn tại trên ổ đĩa: {trimmed_sp}"
+                ));
+            }
             let fname = p
                 .file_name()
                 .and_then(|n| n.to_str())
@@ -662,18 +668,24 @@ pub fn pack_chunk_zip_in_root(
     // 3. Ambient Audio Zones files
     let mut bundled_audio_zones = Vec::new();
     for (idx, az) in proj.manifest.chunks.audio_zones.iter().enumerate() {
-        let p = Path::new(az.audio_path.trim());
+        let trimmed_audio = az.audio_path.trim();
         let mut archive_audio = None;
-        if p.is_file() {
+        if !trimmed_audio.is_empty() {
+            let p = Path::new(trimmed_audio);
+            if !p.is_file() {
+                return Err(format!(
+                    "Vùng âm thanh '{}' thiếu tệp nguồn trên ổ đĩa: {trimmed_audio}",
+                    az.id
+                ));
+            }
             let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("wav");
             let rel = format!(
                 "audio/zone_{idx:02}_{}.{ext}",
                 sanitize_project_slug(&az.id).unwrap_or_else(|_| format!("z{idx}"))
             );
-            if zip_add_file(&mut zip, &rel, p, opts).is_ok() {
-                written_archive_paths.insert(rel.clone());
-                archive_audio = Some(rel);
-            }
+            zip_add_file(&mut zip, &rel, p, opts)?;
+            written_archive_paths.insert(rel.clone());
+            archive_audio = Some(rel);
         }
         bundled_audio_zones.push(json!({
             "id": az.id,
@@ -776,7 +788,8 @@ pub fn pack_chunk_zip_in_root(
                 obj.insert("episode_slug".to_string(), json!(ep_slug));
                 let ep_archive = format!("vn_episode_{ep_slug}.zip");
                 obj.insert("episode_archive_name".to_string(), json!(ep_archive));
-                if !written_archive_paths.contains(&ep_archive) {
+                let mut bundled = written_archive_paths.contains(&ep_archive);
+                if !bundled {
                     let mut candidates: Vec<PathBuf> = Vec::new();
                     if let Some(lp) = local_ep_path.as_ref() {
                         if lp
@@ -813,8 +826,10 @@ pub fn pack_chunk_zip_in_root(
                     if let Some(zip_src) = candidates.into_iter().find(|p| p.is_file()) {
                         zip_add_file(&mut zip, &ep_archive, &zip_src, opts)?;
                         written_archive_paths.insert(ep_archive);
+                        bundled = true;
                     }
                 }
+                obj.insert("episode_bundled".to_string(), json!(bundled));
             }
         }
         portable_vn_triggers.push(cloned);
@@ -933,8 +948,11 @@ fn default_vn_exposure() -> f64 {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VnCharacterCast {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub name_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub name_en: String,
     #[serde(default = "default_vi_voice")]
     pub voice_vi: String,
@@ -958,12 +976,19 @@ fn default_cast_color() -> String {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VnHotspot {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub x_pct: f64,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub y_pct: f64,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub label_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub label_en: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub inspect_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub inspect_en: String,
     #[serde(default)]
     pub unlock_tip_id: Option<String>,
@@ -971,9 +996,13 @@ pub struct VnHotspot {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VnChoiceOption {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub label_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub label_en: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub target_node_id: String,
     #[serde(default)]
     pub grant_shard_id: Option<String>,
@@ -981,11 +1010,15 @@ pub struct VnChoiceOption {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VnDialogueNode {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub speaker_id: String,
     #[serde(default = "default_expression")]
     pub expression: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub text_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub text_en: String,
     #[serde(default)]
     pub backdrop_path: Option<String>,
@@ -997,11 +1030,11 @@ pub struct VnDialogueNode {
     pub bgm_override_path: Option<String>,
     #[serde(default)]
     pub next_node_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub choices: Vec<VnChoiceOption>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub hotspots: Vec<VnHotspot>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub unlock_tip_ids: Vec<String>,
     #[serde(default)]
     pub unlock_shard_id: Option<String>,
@@ -1013,19 +1046,29 @@ fn default_expression() -> String {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VnTipEntry {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub term_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub term_en: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub body_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub body_en: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VnMemoryShard {
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub id: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub title_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub title_en: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub echo_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub echo_en: String,
     #[serde(default)]
     pub chapter_hint: Option<i32>,
@@ -1035,13 +1078,17 @@ pub struct VnMemoryShard {
 pub struct VnEpisodeDocument {
     #[serde(default = "default_vn_schema")]
     pub schema_version: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub slug: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub title_vi: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub title_en: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub synopsis_vi: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub synopsis_en: String,
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub entry_node_id: String,
     #[serde(default)]
     pub bgm_path: Option<String>,
@@ -1049,16 +1096,16 @@ pub struct VnEpisodeDocument {
     pub default_backdrop_path: Option<String>,
     #[serde(default)]
     pub camera_rig: VnCameraRig,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub cast: Vec<VnCharacterCast>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub nodes: Vec<VnDialogueNode>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub tips: Vec<VnTipEntry>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub memory_shards: Vec<VnMemoryShard>,
     /// Populated when packed into `vn_episode_<slug>.zip` so `VNScenePlayer` resolves bundled files cleanly
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     pub archive_asset_map: HashMap<String, String>,
 }
 
@@ -1397,27 +1444,80 @@ pub fn load_or_init_vn_episode(conn: &Connection, slug: &str) -> Result<VnEpisod
     load_or_init_vn_episode_in_root(conn, &akunarch_projects_root(), slug)
 }
 
+fn write_episode_file_atomic(ep_file: &Path, episode: &VnEpisodeDocument) -> Result<(), String> {
+    if let Some(parent) = ep_file.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let tmp_file = ep_file.with_extension("json.tmp");
+    let pretty = serde_json::to_string_pretty(episode).map_err(|e| e.to_string())?;
+    let payload = format!("{pretty}\n");
+    let write_res = (|| -> std::io::Result<()> {
+        let mut f = std::fs::File::create(&tmp_file)?;
+        f.write_all(payload.as_bytes())?;
+        f.sync_all()?;
+        Ok(())
+    })();
+    if let Err(e) = write_res {
+        let _ = std::fs::remove_file(&tmp_file);
+        return Err(format!("Không ghi được tệp tạm {}: {e}", tmp_file.display()));
+    }
+    if let Err(e) = std::fs::rename(&tmp_file, ep_file) {
+        let _ = std::fs::remove_file(&tmp_file);
+        return Err(format!("Không thay thế nguyên tử {}: {e}", ep_file.display()));
+    }
+    Ok(())
+}
+
 pub fn load_or_init_vn_episode_in_root(
     conn: &Connection,
     projects_root: &Path,
     slug: &str,
 ) -> Result<VnEpisodeDocument, String> {
     let clean_slug = sanitize_project_slug(slug)?;
+    let lock = project_manifest_lock(&clean_slug);
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+
     let proj = get_project_by_slug(conn, &clean_slug)?
         .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
-    let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
-    let ep_file = folder.join("stage_vn").join("episode.json");
-    if ep_file.is_file() {
+    let folder = PathBuf::from(&proj.folder_path);
+    let default_ep_file = folder.join("stage_vn").join("episode.json");
+    let configured_ep_file = proj
+        .manifest
+        .stage_vn
+        .episode_json_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+
+    let existing_ep = configured_ep_file
+        .filter(|p| p.is_file())
+        .or_else(|| default_ep_file.is_file().then_some(default_ep_file.clone()));
+
+    if let Some(ep_file) = existing_ep {
         let raw = std::fs::read_to_string(&ep_file)
             .map_err(|e| format!("Không đọc được {}: {e}", ep_file.display()))?;
-        let parsed: VnEpisodeDocument = serde_json::from_str(&raw)
-            .map_err(|e| format!("Lỗi cú pháp JSON trong episode.json: {e}"))?;
+        let mut parsed: VnEpisodeDocument = serde_json::from_str(&raw)
+            .map_err(|e| format!("Lỗi cú pháp JSON trong {}: {e}", ep_file.display()))?;
+        if parsed.slug.trim().is_empty() {
+            parsed.slug = clean_slug;
+        }
+        if parsed.entry_node_id.trim().is_empty() {
+            if let Some(first) = parsed.nodes.first() {
+                parsed.entry_node_id = first.id.clone();
+            }
+        }
         return Ok(parsed);
     }
+
     let starter = default_starter_vn_episode(&proj);
-    let pretty = serde_json::to_string_pretty(&starter).map_err(|e| e.to_string())?;
-    std::fs::write(&ep_file, format!("{pretty}\n"))
-        .map_err(|e| format!("Không ghi được {}: {e}", ep_file.display()))?;
+    // Chỉ tự khởi tạo tệp trên đĩa đối với dự án loại `vn_episode`; dự án `clockwork` / `open_world` / `cinema`
+    // khi mở xem trước trên Tab 03 không bị ghi rác `stage_vn/episode.json` vào thư mục dự án cho tới khi người dùng bấm Lưu.
+    if proj.manifest.kind == "vn_episode" {
+        let ensured_folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
+        let ep_file = ensured_folder.join("stage_vn").join("episode.json");
+        write_episode_file_atomic(&ep_file, &starter)?;
+    }
     Ok(starter)
 }
 
@@ -1436,33 +1536,68 @@ pub fn save_vn_episode_in_root(
     mut episode: VnEpisodeDocument,
 ) -> Result<VnSaveResult, String> {
     let clean_slug = sanitize_project_slug(slug)?;
-    let mut proj = get_project_by_slug(conn, &clean_slug)?
-        .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
-    let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
-    let stage_dir = folder.join("stage_vn");
-    std::fs::create_dir_all(&stage_dir).map_err(|e| e.to_string())?;
-
     episode.slug = clean_slug.clone();
-    let lint_issues = lint_vn_episode_prose(&episode);
 
-    let ep_file = stage_dir.join("episode.json");
-    let pretty = serde_json::to_string_pretty(&episode).map_err(|e| e.to_string())?;
-    std::fs::write(&ep_file, format!("{pretty}\n"))
-        .map_err(|e| format!("Không ghi được {}: {e}", ep_file.display()))?;
+    let mut saved_episode_snapshot: Option<VnEpisodeDocument> = None;
+    let updated = mutate_project_manifest_in_root(conn, projects_root, &clean_slug, |m| {
+        let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
+        let stage_dir = folder.join("stage_vn");
+        std::fs::create_dir_all(&stage_dir).map_err(|e| e.to_string())?;
+        let ep_file = stage_dir.join("episode.json");
 
-    proj.manifest.stage_vn.episode_json_path = Some(ep_file.to_string_lossy().to_string());
-    if !episode.title_vi.trim().is_empty() {
-        proj.manifest.stage_vn.episode_title = Some(episode.title_vi.trim().to_string());
-    }
-    let updated = update_project_manifest_in_root(
-        conn,
-        projects_root,
-        Some(&clean_slug),
-        &mut proj.manifest,
-    )?;
+        // Chống đua ghi mất giọng đọc TTS: nếu worker `tts_synthesize` vừa ghi đường dẫn `.wav` vào `episode.json`
+        // trên đĩa trong khi bản nháp UI của node đó vẫn còn `None` (và lời thoại không đổi), tự động bảo toàn `.wav`!
+        if ep_file.is_file() {
+            if let Ok(raw_disk) = std::fs::read_to_string(&ep_file) {
+                if let Ok(disk_ep) = serde_json::from_str::<VnEpisodeDocument>(&raw_disk) {
+                    for node in &mut episode.nodes {
+                        if let Some(d_node) = disk_ep.nodes.iter().find(|dn| dn.id == node.id) {
+                            let ui_vi_empty = node
+                                .voice_vi_path
+                                .as_deref()
+                                .map(str::trim)
+                                .unwrap_or("")
+                                .is_empty();
+                            if ui_vi_empty {
+                                if let Some(ref dv) = d_node.voice_vi_path {
+                                    if Path::new(dv.trim()).is_file() {
+                                        node.voice_vi_path = Some(dv.clone());
+                                    }
+                                }
+                            }
+                            let ui_en_empty = node
+                                .voice_en_path
+                                .as_deref()
+                                .map(str::trim)
+                                .unwrap_or("")
+                                .is_empty();
+                            if ui_en_empty {
+                                if let Some(ref de) = d_node.voice_en_path {
+                                    if Path::new(de.trim()).is_file() {
+                                        node.voice_en_path = Some(de.clone());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        write_episode_file_atomic(&ep_file, &episode)?;
+        m.stage_vn.episode_json_path = Some(ep_file.to_string_lossy().to_string());
+        if !episode.title_vi.trim().is_empty() {
+            m.stage_vn.episode_title = Some(episode.title_vi.trim().to_string());
+        }
+        saved_episode_snapshot = Some(episode.clone());
+        Ok(())
+    })?;
+
+    let final_ep = saved_episode_snapshot.unwrap_or(episode);
+    let lint_issues = lint_vn_episode_prose(&final_ep);
 
     Ok(VnSaveResult {
-        episode,
+        episode: final_ep,
         lint_issues,
         project: updated,
     })
@@ -1478,7 +1613,7 @@ pub fn pack_vn_episode_zip_in_root(
     slug: &str,
 ) -> Result<VnPackResult, String> {
     let clean_slug = sanitize_project_slug(slug)?;
-    let mut episode = load_or_init_vn_episode_in_root(conn, projects_root, &clean_slug)?;
+    let episode = load_or_init_vn_episode_in_root(conn, projects_root, &clean_slug)?;
     let lint_issues = lint_vn_episode_prose(&episode);
     if let Some(blocker) = lint_issues.iter().find(|i| i.severity == "blocker") {
         return Err(format!(
@@ -1491,73 +1626,126 @@ pub fn pack_vn_episode_zip_in_root(
         .ok_or_else(|| format!("Không tìm thấy dự án '{clean_slug}'."))?;
     let folder = ensure_project_folder_tree(projects_root, &clean_slug)?;
     let stage_dir = folder.join("stage_vn");
-    let zip_path = stage_dir.join(format!("vn_episode_{clean_slug}.zip"));
+    std::fs::create_dir_all(&stage_dir).map_err(|e| e.to_string())?;
+    let ep_json_on_disk = stage_dir.join("episode.json");
+    if !ep_json_on_disk.is_file() {
+        write_episode_file_atomic(&ep_json_on_disk, &episode)?;
+    }
 
-    let file = std::fs::File::create(&zip_path)
-        .map_err(|e| format!("Không tạo được {}: {e}", zip_path.display()))?;
+    let zip_name = format!("vn_episode_{clean_slug}.zip");
+    let zip_path = stage_dir.join(&zip_name);
+    let tmp_zip = stage_dir.join(format!("{zip_name}.tmp"));
+    let mut tmp_guard = TmpFileGuard(Some(tmp_zip.clone()));
+
+    let file = std::fs::File::create(&tmp_zip)
+        .map_err(|e| format!("Không tạo được {}: {e}", tmp_zip.display()))?;
     let mut zip = zip::ZipWriter::new(file);
     let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
-    let mut asset_map: HashMap<String, String> = HashMap::new();
+    let mut local_to_rel: HashMap<String, String> = HashMap::new();
+    let mut portable_asset_map: HashMap<String, String> = HashMap::new();
     let mut written_rel_paths: std::collections::HashSet<String> = std::collections::HashSet::new();
 
-    let mut bundle_local_asset = |opt_path: &Option<String>, category: &str| -> Result<(), String> {
-        let Some(raw) = opt_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
-            return Ok(());
+    let mut bundle_local_asset =
+        |opt_path: &mut Option<String>, category: &str, field_ctx: &str| -> Result<(), String> {
+            let Some(raw) = opt_path
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+            else {
+                *opt_path = None;
+                return Ok(());
+            };
+            if let Some(existing_rel) = local_to_rel.get(&raw) {
+                *opt_path = Some(existing_rel.clone());
+                return Ok(());
+            }
+            let p = Path::new(&raw);
+            if !p.is_file() {
+                return Err(format!(
+                    "Tệp tài nguyên VN khai báo tại {field_ctx} không tồn tại trên ổ đĩa: {raw}"
+                ));
+            }
+            let base_name = p
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("asset.bin")
+                .to_string();
+            let mut rel = format!("{category}/{base_name}");
+            let mut counter = 2usize;
+            while written_rel_paths.contains(&rel) {
+                let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("asset");
+                let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("bin");
+                rel = format!("{category}/{stem}_{counter}.{ext}");
+                counter += 1;
+            }
+            zip_add_file(&mut zip, &rel, p, opts)?;
+            written_rel_paths.insert(rel.clone());
+            local_to_rel.insert(raw, rel.clone());
+            portable_asset_map
+                .entry(base_name)
+                .or_insert_with(|| rel.clone());
+            portable_asset_map.insert(rel.clone(), rel.clone());
+            *opt_path = Some(rel);
+            Ok(())
         };
-        if asset_map.contains_key(raw) {
-            return Ok(());
-        }
-        let p = Path::new(raw);
-        if !p.is_file() {
-            return Ok(());
-        }
-        let bytes = std::fs::read(p).map_err(|e| format!("Không đọc được {}: {e}", p.display()))?;
-        let base_name = p
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("asset.bin");
-        let mut rel = format!("{category}/{base_name}");
-        let mut counter = 2usize;
-        while written_rel_paths.contains(&rel) {
-            let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("asset");
-            let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("bin");
-            rel = format!("{category}/{stem}_{counter}.{ext}");
-            counter += 1;
-        }
-        zip.start_file(&rel, opts).map_err(|e| e.to_string())?;
-        zip.write_all(&bytes).map_err(|e| e.to_string())?;
-        written_rel_paths.insert(rel.clone());
-        asset_map.insert(raw.to_string(), rel);
-        Ok(())
-    };
 
-    bundle_local_asset(&episode.bgm_path, "bgm")?;
-    bundle_local_asset(&episode.default_backdrop_path, "backdrops")?;
-    for c in &episode.cast {
-        bundle_local_asset(&c.portrait_path, "portraits")?;
+    // Bản episode.json ghi bên trong gói .zip được tước sạch 100% đường dẫn tuyệt đối ổ cứng máy tác giả,
+    // chuyển thẳng sang đường dẫn tương đối di động (`bgm/...`, `backdrops/...`, `portraits/...`, `voices/...`).
+    let mut portable_ep = episode.clone();
+    bundle_local_asset(&mut portable_ep.bgm_path, "bgm", "bgm_path")?;
+    bundle_local_asset(
+        &mut portable_ep.default_backdrop_path,
+        "backdrops",
+        "default_backdrop_path",
+    )?;
+    for c in &mut portable_ep.cast {
+        let ctx = format!("cast[{}].portrait_path", c.id);
+        bundle_local_asset(&mut c.portrait_path, "portraits", &ctx)?;
     }
-    for n in &episode.nodes {
-        bundle_local_asset(&n.backdrop_path, "backdrops")?;
-        bundle_local_asset(&n.voice_vi_path, "voices")?;
-        bundle_local_asset(&n.voice_en_path, "voices")?;
-        bundle_local_asset(&n.bgm_override_path, "bgm")?;
+    for n in &mut portable_ep.nodes {
+        let nid = n.id.clone();
+        bundle_local_asset(
+            &mut n.backdrop_path,
+            "backdrops",
+            &format!("nodes[{nid}].backdrop_path"),
+        )?;
+        bundle_local_asset(
+            &mut n.voice_vi_path,
+            "voices",
+            &format!("nodes[{nid}].voice_vi_path"),
+        )?;
+        bundle_local_asset(
+            &mut n.voice_en_path,
+            "voices",
+            &format!("nodes[{nid}].voice_en_path"),
+        )?;
+        bundle_local_asset(
+            &mut n.bgm_override_path,
+            "bgm",
+            &format!("nodes[{nid}].bgm_override_path"),
+        )?;
     }
 
-    episode.archive_asset_map = asset_map;
-    let ep_bytes = serde_json::to_vec_pretty(&episode).map_err(|e| e.to_string())?;
+    portable_ep.archive_asset_map = portable_asset_map;
+    let ep_bytes = serde_json::to_vec_pretty(&portable_ep).map_err(|e| e.to_string())?;
     zip.start_file("episode.json", opts)
         .map_err(|e| e.to_string())?;
     zip.write_all(&ep_bytes).map_err(|e| e.to_string())?;
-    let _ = std::fs::write(stage_dir.join("episode.json"), &ep_bytes);
 
-    zip.finish()
-        .map_err(|e| format!("Lỗi hoàn tất vn_episode_{clean_slug}.zip: {e}"))?;
+    let finished_file = zip
+        .finish()
+        .map_err(|e| format!("Lỗi hoàn tất {zip_name}: {e}"))?;
+    let _ = finished_file.sync_all();
+    std::fs::rename(&tmp_zip, &zip_path)
+        .map_err(|e| format!("Không thay thế nguyên tử {}: {e}", zip_path.display()))?;
+    tmp_guard.0 = None;
 
     let size_bytes = std::fs::metadata(&zip_path).map(|m| m.len()).unwrap_or(0);
     let zip_str = zip_path.to_string_lossy().to_string();
     let zip_for_manifest = zip_str.clone();
-    let ep_json_for_manifest = stage_dir.join("episode.json").to_string_lossy().to_string();
+    let ep_json_for_manifest = ep_json_on_disk.to_string_lossy().to_string();
     let ep_title = episode.title_vi.clone();
 
     let updated = mutate_project_manifest_in_root(conn, projects_root, &clean_slug, |m| {
@@ -2111,6 +2299,123 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
             .collect();
         assert!(leftovers.is_empty(), "file .tmp mồ côi: {leftovers:?}");
+        let _ = std::fs::remove_dir_all(&tmp_root);
+    }
+
+    #[test]
+    fn vertical_audit_vn_pack_strips_host_paths_and_save_preserves_concurrent_tts() {
+        use std::io::Read;
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::init_schema(&conn).unwrap();
+        let tmp_root = std::env::temp_dir().join(format!("akun_vn_audit_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp_root);
+        std::fs::create_dir_all(&tmp_root).unwrap();
+
+        // Non-VN project must NOT get a phantom episode.json written to disk on load
+        let cw = crate::projects::create_project_in_root(
+            &conn,
+            &tmp_root,
+            crate::projects::CreateProjectInput {
+                slug: "cw-clean".into(),
+                title: "Tháp Đồng".into(),
+                title_en: "".into(),
+                kind: "clockwork".into(),
+                planet: "akunalia".into(),
+                region_slug: "zyberon".into(),
+                era: "".into(),
+                era_year: None,
+                lat: None,
+                lng: None,
+                biome: "temperate".into(),
+                chunk_x: 0,
+                chunk_z: 0,
+                cowriter_entity_id: None,
+                cowriter_key: "".into(),
+                unlock_chapter: Some(1),
+                description_vi: "".into(),
+                description_en: "".into(),
+                local_image_path: None,
+                concept_paths: vec![],
+                bgm_audio_path: None,
+                glb_path: None,
+            },
+        )
+        .unwrap();
+        let _ = load_or_init_vn_episode_in_root(&conn, &tmp_root, &cw.slug).unwrap();
+        assert!(
+            !Path::new(&cw.folder_path).join("stage_vn").join("episode.json").exists(),
+            "loading VN preview on clockwork project must not pollute disk with phantom episode.json"
+        );
+
+        // Dedicated VN project: concurrent TTS preservation + zero host paths inside packed .zip
+        let vn = crate::projects::create_project_in_root(
+            &conn,
+            &tmp_root,
+            crate::projects::CreateProjectInput {
+                slug: "vn-clean".into(),
+                title: "Tập Kịch Bản Sạch".into(),
+                title_en: "".into(),
+                kind: "vn_episode".into(),
+                planet: "akunalia".into(),
+                region_slug: "zyberon".into(),
+                era: "".into(),
+                era_year: None,
+                lat: None,
+                lng: None,
+                biome: "temperate".into(),
+                chunk_x: 0,
+                chunk_z: 0,
+                cowriter_entity_id: None,
+                cowriter_key: "".into(),
+                unlock_chapter: Some(1),
+                description_vi: "".into(),
+                description_en: "".into(),
+                local_image_path: None,
+                concept_paths: vec![],
+                bgm_audio_path: None,
+                glb_path: None,
+            },
+        )
+        .unwrap();
+        let vn_folder = PathBuf::from(&vn.folder_path);
+        let backdrop = vn_folder.join("manga_plates").join("scene_bg.png");
+        let bgm = vn_folder.join("audio").join("wind.wav");
+        let voice_vi = vn_folder.join("stage_vn").join("voices").join("n01_vi.wav");
+        std::fs::create_dir_all(voice_vi.parent().unwrap()).unwrap();
+        std::fs::write(&backdrop, b"\x89PNG\r\n\x1a\n").unwrap();
+        std::fs::write(&bgm, b"RIFF0000WAVE").unwrap();
+        std::fs::write(&voice_vi, b"RIFF0000WAVE").unwrap();
+
+        let mut ep = load_or_init_vn_episode_in_root(&conn, &tmp_root, "vn-clean").unwrap();
+        ep.bgm_path = Some(bgm.to_string_lossy().to_string());
+        ep.default_backdrop_path = Some(backdrop.to_string_lossy().to_string());
+        ep.nodes[0].backdrop_path = Some(backdrop.to_string_lossy().to_string());
+        ep.nodes[0].voice_vi_path = Some(voice_vi.to_string_lossy().to_string());
+        save_vn_episode_in_root(&conn, &tmp_root, "vn-clean", ep.clone()).unwrap();
+
+        // Simulate UI saving older draft where voice_vi_path was None while file exists on disk
+        let mut stale_ui_ep = ep.clone();
+        stale_ui_ep.nodes[0].voice_vi_path = None;
+        stale_ui_ep.nodes[0].text_vi = "Hồi nãy gió thổi ngang bậc thềm đá.".into();
+        let saved = save_vn_episode_in_root(&conn, &tmp_root, "vn-clean", stale_ui_ep).unwrap();
+        assert_eq!(
+            saved.episode.nodes[0].voice_vi_path.as_deref(),
+            Some(voice_vi.to_string_lossy().as_ref()),
+            "concurrent TTS voice file on disk must not be wiped by stale UI save"
+        );
+
+        let packed = pack_vn_episode_zip_in_root(&conn, &tmp_root, "vn-clean").unwrap();
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(&packed.zip_path).unwrap()).unwrap();
+        let mut ep_in_zip = String::new();
+        archive.by_name("episode.json").unwrap().read_to_string(&mut ep_in_zip).unwrap();
+        let root_str = tmp_root.to_string_lossy().to_string();
+        let root_slash = root_str.replace('\\', "/");
+        assert!(!ep_in_zip.contains(&root_str), "bundled episode.json leaked host path: {ep_in_zip}");
+        assert!(!ep_in_zip.contains(&root_slash), "bundled episode.json leaked slash host path: {ep_in_zip}");
+        let parsed_zip_ep: VnEpisodeDocument = serde_json::from_str(&ep_in_zip).unwrap();
+        assert_eq!(parsed_zip_ep.bgm_path.as_deref(), Some("bgm/wind.wav"));
+        assert_eq!(parsed_zip_ep.nodes[0].voice_vi_path.as_deref(), Some("voices/n01_vi.wav"));
+
         let _ = std::fs::remove_dir_all(&tmp_root);
     }
 }

@@ -19,9 +19,9 @@ use gpu_queue::{
 };
 use projects::{
     create_project, export_project_akunbundle, get_project_by_slug, import_external_file,
-    list_ai_meshes, list_projects, rescan_projects_from_disk, resolve_project_subfolder_path,
-    save_manga_plates, update_project_manifest, upload_asset_bytes, AiMeshEntry,
-    CreateProjectInput, MangaPlateExportResult, ProjectManifest, ProjectRecord,
+    list_ai_meshes, list_projects, patch_project_manifest, rescan_projects_from_disk,
+    resolve_project_subfolder_path, save_manga_plates, update_project_manifest, upload_asset_bytes,
+    AiMeshEntry, CreateProjectInput, MangaPlateExportResult, ProjectManifest, ProjectRecord,
 };
 use selorson_sync::{
     audit_project_for_sync_in_folder, fetch_selorson_world_overview, get_selorson_config,
@@ -129,6 +129,27 @@ async fn projects_create(input: CreateProjectInput) -> Result<ProjectRecord, Str
     })
     .await
     .map_err(|e| format!("Lỗi tạo dự án: {e}"))?
+}
+
+#[tauri::command]
+async fn projects_get(slug: String) -> Result<ProjectRecord, String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        get_project_by_slug(&conn, &slug)?
+            .ok_or_else(|| format!("Không tìm thấy dự án '{slug}'."))
+    })
+    .await
+    .map_err(|e| format!("Lỗi đọc hồ sơ dự án: {e}"))?
+}
+
+#[tauri::command]
+async fn projects_patch(slug: String, patch: Value) -> Result<ProjectRecord, String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        patch_project_manifest(&conn, &slug, patch)
+    })
+    .await
+    .map_err(|e| format!("Lỗi cập nhật từng phần hồ sơ dự án: {e}"))?
 }
 
 #[tauri::command]
@@ -376,7 +397,7 @@ async fn sync_login_selorson(
     base_url: String,
     email: String,
     password: String,
-) -> Result<Value, String> {
+) -> Result<SelorsonConnectionConfig, String> {
     let db_path = akunarch_db_path();
     login_to_selorson(&db_path, &base_url, &email, &password).await
 }
@@ -551,10 +572,15 @@ pub fn run() {
         .manage(AppState { gpu_queue })
         .setup(move |app| {
             // B2: hàng đợi GPU phát `akunarch://gpu-job-starting` để UI nhường VRAM WebGL trước job nặng
-            let handle = app.handle().clone();
+            let handle_start = app.handle().clone();
             gpu_queue_for_setup.set_job_start_notifier(Box::new(move |payload| {
                 use tauri::Emitter;
-                handle.emit("akunarch://gpu-job-starting", payload).is_ok()
+                handle_start.emit("akunarch://gpu-job-starting", payload).is_ok()
+            }));
+            let handle_finish = app.handle().clone();
+            gpu_queue_for_setup.set_job_finish_notifier(Box::new(move |payload| {
+                use tauri::Emitter;
+                handle_finish.emit("akunarch://gpu-job-finished", payload).is_ok()
             }));
             Ok(())
         })
@@ -564,6 +590,8 @@ pub fn run() {
             vault_get_manga_pages,
             vault_scan_local_assets,
             projects_list,
+            projects_get,
+            projects_patch,
             projects_rescan,
             projects_create,
             projects_update,

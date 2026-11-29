@@ -1,212 +1,99 @@
 <script lang="ts">
-	import type { Update } from '@tauri-apps/plugin-updater';
 	import { onMount } from 'svelte';
-	import { isTauriRuntime } from '$lib/ipc';
-	import type { GpuJobRow } from '$lib/types';
+	import { updaterState } from '$lib/updater-state.svelte';
+	import type { GpuJobRow, HardwareStackReport } from '$lib/types';
 
 	let {
+		hardware = null,
 		jobs = [],
 		onNotify
 	}: {
+		hardware?: HardwareStackReport | null;
 		jobs?: GpuJobRow[];
 		onNotify?: (message: string, isError?: boolean) => void;
 	} = $props();
 
-	const RELEASES_URL = 'https://github.com/Selorson/Akunarch-Release/releases';
-
-	let version = $state('2.3.3');
-	let checking = $state(false);
-	let downloading = $state(false);
-	let hasUpdate = $state(false);
-	let nextVersion = $state('');
-	let nextDate = $state<string | null>(null);
-	let nextBody = $state<string | null>(null);
-	let message = $state('');
-	let isError = $state(false);
-	let downloadedBytes = $state(0);
-	let totalBytes = $state(0);
-
-	// Giữ handle ngoài $state để không bọc Proxy lên đối tượng Resource nội bộ của Tauri
-	let updateHandle: Update | null = null;
-
-	const gpuBusy = $derived(jobs.some((j) => j.status === 'running' || j.status === 'queued'));
-	const progressPct = $derived(
-		totalBytes > 0 ? Math.min(100, Math.round((downloadedBytes / totalBytes) * 100)) : 0
+	const gpuBusy = $derived(
+		Boolean(
+			(hardware &&
+				(hardware.running_count > 0 || hardware.queued_count > 0 || hardware.active_mutex_locked)) ||
+				jobs.some((j) => j.status === 'running' || j.status === 'queued')
+		)
 	);
 
-	onMount(async () => {
-		if (isTauriRuntime()) {
-			try {
-				const { getVersion } = await import('@tauri-apps/api/app');
-				version = await getVersion();
-			} catch {
-				// giữ mặc định 2.3.3
-			}
-		}
+	onMount(() => {
+		void updaterState.ensureVersionLoaded();
 	});
-
-	function formatUpdateError(raw: unknown): { text: string; err: boolean } {
-		const s = raw instanceof Error ? raw.message : String(raw);
-		if (/404|not found|valid release json|release.*not exist/i.test(s)) {
-			return {
-				text: `Chưa có bản phát hành mới hơn trên kênh Selorson/Akunarch-Release — đang dùng bản v${version} mới nhất.`,
-				err: false
-			};
-		}
-		return {
-			text: `Không kiểm tra được bản cập nhật: ${s}`,
-			err: true
-		};
-	}
-
-	async function checkUpdateNow() {
-		if (!isTauriRuntime()) {
-			isError = false;
-			message = 'Tính năng tự cập nhật chỉ hoạt động trong cửa sổ ứng dụng desktop (.exe).';
-			return;
-		}
-		checking = true;
-		isError = false;
-		message = 'Đang kết nối kênh phát hành Selorson/Akunarch-Release…';
-		updateHandle = null;
-		hasUpdate = false;
-
-		try {
-			const { check } = await import('@tauri-apps/plugin-updater');
-			const upd = await check();
-			if (upd) {
-				updateHandle = upd;
-				nextVersion = upd.version.replace(/^v/i, '');
-				nextDate = upd.date ?? null;
-				nextBody = upd.body ?? null;
-				hasUpdate = true;
-				message = `Tìm thấy phiên bản mới v${nextVersion}!`;
-			} else {
-				message = `Akunarch Studio đang ở phiên bản mới nhất (v${version}).`;
-			}
-		} catch (e) {
-			const formatted = formatUpdateError(e);
-			isError = formatted.err;
-			message = formatted.text;
-		} finally {
-			checking = false;
-		}
-	}
-
-	async function downloadAndInstallUpdate() {
-		if (!updateHandle) return;
-		if (gpuBusy) {
-			onNotify?.(
-				'Đang có tác vụ trong GpuJobQueue — vui lòng chờ hoàn tất hoặc hủy trước khi cập nhật ứng dụng.',
-				true
-			);
-			return;
-		}
-
-		downloading = true;
-		isError = false;
-		downloadedBytes = 0;
-		totalBytes = 0;
-		message = 'Đang chuẩn bị tải bản cập nhật…';
-
-		try {
-			await updateHandle.download((ev) => {
-				if (ev.event === 'Started') {
-					totalBytes = ev.data.contentLength ?? 0;
-					message = 'Bắt đầu tải bộ cài cập nhật…';
-				} else if (ev.event === 'Progress') {
-					downloadedBytes += ev.data.chunkLength;
-					const doneMb = (downloadedBytes / (1024 * 1024)).toFixed(1);
-					if (totalBytes > 0) {
-						const totMb = (totalBytes / (1024 * 1024)).toFixed(1);
-						const pct = Math.min(100, Math.round((downloadedBytes / totalBytes) * 100));
-						message = `Đang tải: ${pct}% (${doneMb}/${totMb} MB)`;
-					} else {
-						message = `Đã tải: ${doneMb} MB`;
-					}
-				} else if (ev.event === 'Finished') {
-					message = 'Đã tải xong & xác thực chữ ký số Ed25519! Đang cài đặt…';
-				}
-			});
-
-			await updateHandle.install();
-			message = 'Cài đặt hoàn tất! Ứng dụng sẽ tự khởi động lại…';
-			const { relaunch } = await import('@tauri-apps/plugin-process');
-			setTimeout(() => {
-				void relaunch();
-			}, 1500);
-		} catch (e) {
-			isError = true;
-			downloading = false;
-			message = `Lỗi tải hoặc cài đặt bản cập nhật: ${e instanceof Error ? e.message : String(e)}`;
-		}
-	}
-
-	async function openReleasesPage() {
-		if (!isTauriRuntime()) {
-			window.open(RELEASES_URL, '_blank', 'noopener');
-			return;
-		}
-		try {
-			const { openUrl } = await import('@tauri-apps/plugin-opener');
-			await openUrl(RELEASES_URL);
-		} catch {
-			window.open(RELEASES_URL, '_blank', 'noopener');
-		}
-	}
 </script>
 
-<div class="upd-wrap">
+<div class="upd-wrap" data-testid="updater-panel">
 	<div class="upd-card upd-head">
 		<div>
 			<div class="upd-title-row">
 				<h2>Akunarch Studio</h2>
-				<span class="upd-ver">v{version}</span>
+				<span class="upd-ver">v{updaterState.version}</span>
 			</div>
 			<p class="upd-sub">
 				Đại Xưởng Kiến Tạo Vũ Trụ 3D, Sa Bàn Cơ Khí, Thế Giới Mở &amp; Điện Ảnh · Hệ sinh thái Selorson
 			</p>
 		</div>
-		<button class="btn" onclick={openReleasesPage}>↗ Trang phát hành GitHub</button>
+		<span class="badge badge-ok">🔒 Xác thực chữ ký số Ed25519</span>
 	</div>
 
 	<div class="upd-card">
 		<h3>Tự cập nhật qua kênh phát hành chính thức</h3>
 		<p class="upd-sub">
-			Kênh phát hành công khai: <code>Selorson/Akunarch-Release</code> (xác thực chữ ký số Ed25519).
-			Khi cập nhật chỉ thay thế nhân ứng dụng <code>akunarch.exe</code> — cơ sở dữ liệu
-			<code>akunarch.db</code> và thư mục <code>projects/</code> được giữ nguyên tuyệt đối.
+			Mọi gói cập nhật đều được kiểm tra chữ ký số <code>Ed25519</code> trước khi cài đặt.
+			Quá trình nâng cấp chỉ thay thế tệp thực thi <code>akunarch.exe</code> — cơ sở dữ liệu
+			<code>akunarch.db</code> và toàn bộ thư mục <code>projects/</code> được giữ nguyên tuyệt đối.
 		</p>
 
 		<div class="upd-actions">
-			<button class="btn btn-primary" onclick={checkUpdateNow} disabled={checking || downloading}>
-				{checking ? '↻ Đang kiểm tra…' : '↻ Kiểm tra phiên bản mới'}
+			<button
+				class="btn btn-primary"
+				onclick={() => updaterState.checkNow()}
+				disabled={updaterState.checking || updaterState.downloading}
+			>
+				{updaterState.checking ? '↻ Đang kiểm tra…' : '↻ Kiểm tra phiên bản mới'}
 			</button>
+
+			{#if updaterState.downloading}
+				<button
+					class="btn"
+					data-testid="cancel-update-download-btn"
+					onclick={() => updaterState.cancelDownload()}
+				>
+					⏹ Hủy tải cập nhật
+				</button>
+			{/if}
 		</div>
 
-		{#if message}
-			<div class="upd-banner {isError ? 'err' : hasUpdate ? 'ok' : ''}">
-				{message}
+		{#if updaterState.message}
+			<div class="upd-banner {updaterState.isError ? 'err' : updaterState.hasUpdate ? 'ok' : ''}">
+				{updaterState.message}
 			</div>
 		{/if}
 
-		{#if downloading}
+		{#if updaterState.downloading}
 			<div class="upd-bar">
-				<div class="upd-bar-fill" style="width: {totalBytes > 0 ? progressPct : 100}%"></div>
+				<div
+					class="upd-bar-fill"
+					style="width: {updaterState.totalBytes > 0 ? updaterState.progressPct : 100}%"
+				></div>
 			</div>
 		{/if}
 
-		{#if hasUpdate && !downloading}
+		{#if updaterState.hasUpdate && !updaterState.downloading}
 			<div class="upd-ready">
 				<div class="upd-ready-head">
-					<strong>Bản cập nhật v{nextVersion} sẵn sàng cài đặt</strong>
-					{#if nextDate}
-						<code>{nextDate}</code>
+					<strong>Bản cập nhật v{updaterState.nextVersion} sẵn sàng cài đặt</strong>
+					{#if updaterState.nextDate}
+						<code>{updaterState.nextDate}</code>
 					{/if}
 				</div>
 
-				{#if nextBody}
-					<div class="upd-notes">{nextBody}</div>
+				{#if updaterState.nextBody}
+					<div class="upd-notes">{updaterState.nextBody}</div>
 				{/if}
 
 				{#if gpuBusy}
@@ -215,7 +102,11 @@
 					</p>
 				{/if}
 
-				<button class="btn btn-primary" onclick={downloadAndInstallUpdate} disabled={gpuBusy}>
+				<button
+					class="btn btn-primary"
+					onclick={() => updaterState.downloadAndInstall(onNotify)}
+					disabled={gpuBusy}
+				>
 					⬇ Tải và cài đặt ngay
 				</button>
 			</div>
@@ -278,6 +169,10 @@
 	}
 	.upd-actions {
 		margin-top: 0.95rem;
+		display: flex;
+		gap: 0.65rem;
+		align-items: center;
+		flex-wrap: wrap;
 	}
 	.upd-banner {
 		margin-top: 0.9rem;

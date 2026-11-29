@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -24,8 +25,8 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-COMFY_DIR = Path(r"E:\Akunarch\repos\ComfyUI")
-COMFY_PY = COMFY_DIR / ".venv" / "Scripts" / "python.exe"
+COMFY_DIR = Path(os.environ.get("AKUNARCH_COMFY_DIR", r"E:\Akunarch\repos\ComfyUI"))
+COMFY_PY = Path(os.environ.get("AKUNARCH_COMFY_PY", str(COMFY_DIR / ".venv" / "Scripts" / "python.exe")))
 BASE = "http://127.0.0.1:8187"
 
 
@@ -69,8 +70,12 @@ def multipart(field: str, filename: str, data: bytes, extra: dict[str, str]) -> 
     parts = []
     for k, v in extra.items():
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
-    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{filename}"\r\n'
-                 f'Content-Type: application/octet-stream\r\n\r\n'.encode() + data + b"\r\n")
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{filename}"\r\n'
+        f"Content-Type: application/octet-stream\r\n\r\n".encode()
+        + data
+        + b"\r\n"
+    )
     parts.append(f"--{boundary}--\r\n".encode())
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
@@ -186,7 +191,7 @@ def run(args) -> list[Path]:
             raise RuntimeError("Workflow chạy xong nhưng không có file đầu ra.")
         return saved
     except Exception as e:
-        if server is not None and log_path.is_file():   # máy chủ do mình bật: kèm đuôi log để biết vì sao chết
+        if server is not None and log_path.is_file():  # máy chủ do mình bật: kèm đuôi log để biết vì sao chết
             tail = log_path.read_text(encoding="utf-8", errors="replace")[-3000:]
             raise RuntimeError(f"{e}\n--- đuôi log ComfyUI ({log_path.name}) ---\n{tail}") from e
         raise
@@ -207,6 +212,10 @@ def run(args) -> list[Path]:
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--workflow", required=True)
     ap.add_argument("--out-dir", required=True)
@@ -218,7 +227,7 @@ def main():
     saved = run(ap.parse_args())
     for p in saved:
         print(f"SAVED={p}")
-    main_out = next((p for p in saved if p.suffix.lower() in (".glb", ".gltf", ".obj", ".ply")), saved[0])
+    main_out = pick_main_output(saved)
     print(f"OUTPUT={main_out}")
 
 

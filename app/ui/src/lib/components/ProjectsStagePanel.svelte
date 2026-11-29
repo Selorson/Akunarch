@@ -20,7 +20,11 @@
 		onSelectSlug: (slug: string) => void;
 		onCreateProject: (input: CreateProjectInput) => Promise<void>;
 		onSaveManifest: (manifest: ProjectManifest, originalSlug?: string) => Promise<void>;
-		onProjectMutated: (updated: ProjectRecord, notice?: string) => Promise<void>;
+		onProjectMutated: (
+			updated: ProjectRecord,
+			notice?: string,
+			expectedSlug?: string
+		) => Promise<void>;
 		onRescanDisk: () => Promise<void>;
 		onEnqueueGpuForProject: (
 			project: ProjectRecord,
@@ -185,6 +189,7 @@
 						dragActive = false;
 					} else if (event.payload.type === 'drop') {
 						dragActive = false;
+						if (untrack(() => importingAsset)) return;
 						const proj = untrack(() => selectedProject);
 						if (!proj || !event.payload.paths?.length) return;
 						await importDiskPathsIntoProject(proj.slug, event.payload.paths);
@@ -204,6 +209,7 @@
 	});
 
 	async function importDiskPathsIntoProject(slug: string, paths: string[]) {
+		if (importingAsset) return;
 		importingAsset = true;
 		try {
 			let latest: ProjectRecord | null = null;
@@ -220,7 +226,8 @@
 			if (latest && importedCount > 0) {
 				await onProjectMutated(
 					latest,
-					`Đã nạp ${importedCount} tài nguyên ngoài vào dự án '${slug}'.`
+					`Đã nạp ${importedCount} tài nguyên ngoài vào dự án '${slug}'.`,
+					slug
 				);
 			}
 		} catch (err) {
@@ -230,16 +237,26 @@
 		}
 	}
 
+	const MAX_BROWSER_PICKER_BYTES = 64 * 1024 * 1024;
+
 	async function handleBrowserFilesPicked(
 		files: FileList | null,
 		forcedKind?: 'concept' | 'glb' | 'audio' | 'video'
 	) {
-		if (!files || files.length === 0 || !selectedProject) return;
+		if (!files || files.length === 0 || !selectedProject || importingAsset) return;
+		const targetSlug = selectedProject.slug;
 		importingAsset = true;
 		try {
 			let latest: ProjectRecord | null = null;
 			let count = 0;
 			for (const file of Array.from(files)) {
+				if (file.size > MAX_BROWSER_PICKER_BYTES) {
+					onNotify(
+						`Tệp '${file.name}' (${formatSizeMb(file.size)}) vượt ngưỡng 64 MB của hộp chọn tệp trình duyệt — hãy kéo-thả trực tiếp tệp từ File Explorer hoặc dán đường dẫn ổ đĩa bên dưới để chép luồng gốc không tốn RAM.`,
+						true
+					);
+					continue;
+				}
 				const inferred = inferAssetKindFromName(file.name);
 				const kind =
 					forcedKind === 'glb' && (inferred === 'mechanism' || inferred === 'splat')
@@ -251,7 +268,7 @@
 				}
 				const b64 = await fileToBase64(file);
 				latest = await api.projectsUploadAssetBytes(
-					selectedProject.slug,
+					targetSlug,
 					kind,
 					file.name,
 					b64,
@@ -262,7 +279,8 @@
 			if (latest && count > 0) {
 				await onProjectMutated(
 					latest,
-					`Đã nhập ${count} tệp vào thư mục dự án '${selectedProject.slug}'.`
+					`Đã nhập ${count} tệp vào thư mục dự án '${targetSlug}'.`,
+					targetSlug
 				);
 			}
 		} catch (err) {
@@ -284,6 +302,7 @@
 	async function handleHtmlDrop(ev: DragEvent) {
 		ev.preventDefault();
 		dragActive = false;
+		if (importingAsset) return;
 		if (ev.dataTransfer?.files?.length) {
 			await handleBrowserFilesPicked(ev.dataTransfer.files);
 		}
@@ -311,18 +330,19 @@
 	}
 
 	async function handlePickAiMesh(mesh: AiMeshEntry) {
-		if (!selectedProject) return;
+		if (!selectedProject || importingAsset) return;
+		const targetSlug = selectedProject.slug;
 		importingAsset = true;
 		try {
 			let updated = await api.projectsImportExternalFile(
-				selectedProject.slug,
+				targetSlug,
 				'glb',
 				mesh.glb_path,
 				true
 			);
 			if (mesh.concept_path && !updated.manifest.local_image_path) {
 				updated = await api.projectsImportExternalFile(
-					selectedProject.slug,
+					targetSlug,
 					'concept',
 					mesh.concept_path,
 					true
@@ -331,7 +351,8 @@
 			showAiMeshModal = false;
 			await onProjectMutated(
 				updated,
-				`Đã nạp mesh điêu khắc '${mesh.file_name}' vào clockwork\\ của '${selectedProject.slug}'.`
+				`Đã nạp mesh điêu khắc '${mesh.file_name}' vào clockwork\\ của '${targetSlug}'.`,
+				targetSlug
 			);
 		} catch (err) {
 			onNotify(err instanceof Error ? err.message : String(err), true);
@@ -348,8 +369,9 @@
 		label: string
 	) {
 		if (!selectedProject) return;
+		const targetSlug = selectedProject.slug;
 		const res = await api.projectsSaveMangaPlates(
-			selectedProject.slug,
+			targetSlug,
 			width,
 			height,
 			beautyPngDataUrl,
@@ -358,7 +380,8 @@
 		);
 		await onProjectMutated(
 			res.project,
-			`Đã lưu Phông Nền Manga 2K (beauty_plate.png + depth_map.png) tại ${res.beauty_plate_path}`
+			`Đã lưu Phông Nền Manga 2K (beauty_plate.png + depth_map.png) tại ${res.beauty_plate_path}`,
+			targetSlug
 		);
 	}
 
@@ -414,13 +437,23 @@
 			newTitleEn = '';
 			newCowriterKey = '';
 			newDescVi = '';
+		} catch {
+			// giữ nguyên dữ liệu đã gõ để người dùng sửa lỗi
 		} finally {
 			saving = false;
 		}
 	}
 
 	async function handleSaveDraft() {
-		if (!draft) return;
+		if (!draft || !selectedProject) return;
+		const targetSlug = selectedProject.slug;
+		if (selectedProject.manifest_error && !showRawJson) {
+			onNotify(
+				`Tệp project.akun.json của '${targetSlug}' đang lỗi cú pháp trên đĩa — hãy sửa trong chế độ { } JSON hoặc bấm 🔄 Vibecode để quét lại thay vì lưu đè bằng biểu mẫu.`,
+				true
+			);
+			return;
+		}
 		if (showRawJson) {
 			try {
 				const parsed = JSON.parse(rawJsonText) as ProjectManifest;
@@ -430,11 +463,58 @@
 				rawJsonError = `JSON không hợp lệ: ${err instanceof Error ? err.message : String(err)}`;
 				return;
 			}
+			saving = true;
+			try {
+				await onSaveManifest(draft, targetSlug);
+				baselineManifestJson = JSON.stringify(draft);
+			} catch {
+				// đã thông báo lỗi ở tầng cha
+			} finally {
+				saving = false;
+			}
+			return;
 		}
+
 		saving = true;
 		try {
-			await onSaveManifest(draft, selectedProject?.slug);
-			baselineManifestJson = JSON.stringify(draft);
+			if (draft.slug.trim() !== targetSlug) {
+				await onSaveManifest(draft, targetSlug);
+				baselineManifestJson = JSON.stringify(draft);
+			} else {
+				const updated = await api.projectsPatch(targetSlug, {
+					title: draft.title,
+					title_en: draft.title_en,
+					kind: draft.kind,
+					planet: draft.planet,
+					region_slug: draft.region_slug,
+					era: draft.era,
+					era_year: draft.era_year,
+					lat: draft.lat,
+					lng: draft.lng,
+					biome: draft.biome,
+					chunk_x: draft.chunk_x,
+					chunk_z: draft.chunk_z,
+					cowriter_entity_id: draft.cowriter_entity_id,
+					cowriter_key: draft.cowriter_key,
+					unlock_chapter: draft.unlock_chapter,
+					description_vi: draft.description_vi,
+					description_en: draft.description_en,
+					bgm_audio_path: draft.bgm_audio_path,
+					clockwork: {
+						glb_path: draft.clockwork.glb_path
+					}
+				});
+				draft = JSON.parse(JSON.stringify(updated.manifest)) as ProjectManifest;
+				baselineManifestJson = JSON.stringify(draft);
+				rawJsonText = JSON.stringify(draft, null, 2);
+				await onProjectMutated(
+					updated,
+					`Đã lưu project.akun.json cho '${updated.slug}'.`,
+					targetSlug
+				);
+			}
+		} catch (err) {
+			onNotify(err instanceof Error ? err.message : String(err), true);
 		} finally {
 			saving = false;
 		}
@@ -629,7 +709,7 @@
 	<div class="stage-center-col">
 		<div style="flex: 1; min-height: 0;">
 			<RealPbrStageViewport
-				slug={draft?.slug ?? 'unselected-stage'}
+				slug={selectedProject?.slug ?? 'unselected-stage'}
 				title={draft?.title ?? 'Chọn hoặc tạo dự án để mở Sân khấu PBR'}
 				titleEn={draft?.title_en ?? ''}
 				planet={draft?.planet ?? 'akunalia'}
@@ -645,6 +725,7 @@
 				mangaPlates={draft?.manga_plates ?? []}
 				previewRenderPath={draft?.clockwork?.preview_render_path ?? null}
 				mechanismGlbPath={draft?.clockwork?.mechanism_glb_path ?? null}
+				cacheKey={selectedProject?.updated_at ?? null}
 				{gpuJobs}
 				onSculptFromConcept={(conceptPath) => {
 					if (!selectedProject) return;
@@ -781,6 +862,12 @@
 					</button>
 				</div>
 			</div>
+
+			{#if selectedProject.manifest_error}
+				<div class="badge badge-err" style="margin-bottom: 8px; white-space: normal; line-height: 1.45;">
+					⚠️ Lỗi cú pháp trên đĩa: {selectedProject.manifest_error}
+				</div>
+			{/if}
 
 			{#if showRawJson}
 				{#if rawJsonError}
