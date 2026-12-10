@@ -1,6 +1,6 @@
 {
   "name": "akunarch-mcp",
-  "version": "2.3.4",
+  "version": "2.3.5",
   "private": true,
   "description": "Cổng điều khiển AI cho Akunarch (MCP stdio) — gọi 35 lệnh IPC của akunarch.exe qua CDP",
   "type": "module",

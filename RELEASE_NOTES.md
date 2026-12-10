@@ -1,3 +1,12 @@
+## Akunarch v2.3.5 — Trạm Mây Colab & Toàn đại lục Akunalia (2026-12-10)
+
+- **Trạm Mây Colab ngay trong app:** đúc mảnh 3D TRELLIS và nén KTX2 trên máy Colab qua Làn Remote riêng, không chặn GPU máy nhà; xem xoay 4 góc rồi mới gắn vào công trình; có nút báo đã cho phép Google Drive; tự trả máy khi xong.
+- **🌍 Toàn đại lục (Xưởng Thế Giới Mở):** xem cả đại lục Akunalia 76 ô cùng lúc, **🎥 Bay tham quan** theo đường bay Flycam (tua được), nút đến từng công trình; nhà ở gần mới nạp mô hình, đi xa tự nhả để máy nhẹ.
+- **📥 Nạp ô vào dự án:** đưa 76 ô đại lục vào danh sách Thế giới mở để điêu khắc, đặt thêm vật thể; nạp lại vẫn giữ đồ anh tự đặt.
+- **Biểu tượng Taskbar Windows 11 ổn định;** cập nhật app chờ cả hàng đợi mây rảnh mới cài.
+
+---
+
 ## Akunarch v2.3.4 — Bản vá tổng rà soát xuyên tầng & tối ưu đồng bộ (2026-11-29)
 
 - **Chống ghi đè & đồng bộ trạng thái xuyên tầng:**
