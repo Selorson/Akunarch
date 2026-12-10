@@ -1,0 +1,198 @@
+{
+  "triangles": 164516,
+  "unique_triangles": 164516,
+  "closed": {
+    "A5R_island_main": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 17272,
+      "z_min": -26.5,
+      "z_max": 0.0146
+    },
+    "A5R_island_nw": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 8008,
+      "z_min": -9.55,
+      "z_max": 4.525
+    },
+    "A5R_island_ne": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 8008,
+      "z_min": -12.35,
+      "z_max": 0.5647
+    },
+    "A5R_island_se": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 8008,
+      "z_min": -16.15,
+      "z_max": -2.9051
+    },
+    "A5R_tower_dais": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 1632,
+      "z_min": 0.02,
+      "z_max": 0.72
+    },
+    "A5R_tower_core": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 72,
+      "z_min": 0.724,
+      "z_max": 17.55
+    },
+    "A5R_rainbow_star_crystal": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 72,
+      "z_min": 19.49,
+      "z_max": 24.81
+    },
+    "A5R_pier_viaduct_sw": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 932,
+      "z_min": -11.6,
+      "z_max": -3.4
+    }
+  },
+  "out_of_envelope": [],
+  "floating_rocks": [],
+  "overlaps": {
+    "dais_vs_main_island": 0,
+    "tower_vs_dais": 0,
+    "tower_vs_main_island": 0,
+    "flagstones_vs_main_island": 0,
+    "flagstones_vs_sat_islands": 0,
+    "parapet_vs_main_island": 0,
+    "obelisks_vs_main_island": 0,
+    "obelisks_vs_dais": 0,
+    "obelisks_vs_parapet": 0,
+    "bridges_vs_main_island": 0,
+    "bridges_vs_main_crags": 0,
+    "bridges_vs_sat_islands": 0,
+    "bridges_vs_sat_crags": 0,
+    "bridges_vs_parapet": 0,
+    "chains_vs_main_island": 0,
+    "chains_vs_sat_islands": 0,
+    "sw_stair_vs_main_island": 0,
+    "sw_stair_vs_main_crags": 0,
+    "sw_stair_vs_pier": 0,
+    "sw_pier_vs_main_island": 0,
+    "sw_pier_vs_main_crags": 0,
+    "airship_vs_pier": 0,
+    "airship_vs_stair": 0,
+    "airship_vs_main_island": 0,
+    "airship_vs_main_crags": 0,
+    "bonsais_vs_bridges": 0,
+    "arm_cradle_vs_tower": 0,
+    "crystal_vs_arm_rings": 0,
+    "crystal_vs_arm_horizon": 0,
+    "crystal_vs_polar_arrow": 0
+  },
+  "balustrade_height_m": 0.88,
+  "islands": {
+    "smooth_cone_or_flat_brick_faces": 0,
+    "geological_strata_bands": 4,
+    "eroded_crag_ribs_360": 142,
+    "paved_stone_with_moss_turf": true
+  },
+  "clouds": {
+    "bank_count": 7,
+    "alpha_mode": "BLEND",
+    "hard_opaque_cloud_meshes": 0,
+    "outer_border_alpha_max": 0.0
+  },
+  "tower": {
+    "concentric_offset_m": 0.0,
+    "tiers": 2,
+    "fluted_corner_columns": 16,
+    "gilded_cornice_bands": 3,
+    "has_octagonal_rooftop_parapet": true,
+    "portal_facing_sw_dot": 1.0,
+    "portal_wooden_leaves": 2,
+    "gothic_lancet_windows": 15,
+    "lancet_has_tracery_rosette": true
+  },
+  "obelisks": {
+    "count": 4,
+    "symmetry_err_m": 0.0,
+    "carved_relief_panels": 16
+  },
+  "armillary": {
+    "double_horizon_ring": true,
+    "crossed_rings_count": 5,
+    "has_diagonal_polar_arrow": true,
+    "crystal_polyhedral_points": 8,
+    "crystal_rainbow_hues": 7,
+    "crystal_emission_strength": 0.56
+  },
+  "bridges_and_pier": {
+    "stepped_arch_bridges": 3,
+    "catenary_chain_assemblies": 6,
+    "total_3d_chain_links": 189,
+    "sw_viaduct_arch_spans": 3,
+    "stair_mid_clutter": 0,
+    "flights": {
+      "bridge_nw": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 21.51
+      },
+      "bridge_ne": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 2.63
+      },
+      "bridge_se": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 24.61
+      },
+      "stair_sw": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 35.98
+      }
+    },
+    "blocked_mouths": []
+  },
+  "bonsais": {
+    "count": 3,
+    "smooth_mushroom_caps": 0,
+    "instances": {
+      "nw": {
+        "open_edges": 0,
+        "non_manifold_edges": 0,
+        "leaf_floret_clusters": 139,
+        "support_gap_m": -0.08,
+        "has_mossy_backing_peak": true
+      },
+      "ne": {
+        "open_edges": 0,
+        "non_manifold_edges": 0,
+        "leaf_floret_clusters": 139,
+        "support_gap_m": -0.08,
+        "has_mossy_backing_peak": true
+      },
+      "se": {
+        "open_edges": 0,
+        "non_manifold_edges": 0,
+        "leaf_floret_clusters": 139,
+        "support_gap_m": -0.08,
+        "has_mossy_backing_peak": true
+      }
+    }
+  },
+  "airship": {
+    "open_edges": 0,
+    "non_manifold_edges": 0,
+    "lean_deg": 0.1987,
+    "base_offset_m": 0.0,
+    "facing_sw_dot": 1.0,
+    "min_clearance_m": 1.298
+  }
+}

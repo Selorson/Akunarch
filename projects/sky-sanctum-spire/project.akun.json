@@ -33,10 +33,10 @@
           0
         ],
         "id": "part_main_island",
-        "name_en": "Inverted Main Floating Island, Clouds & Four-Obelisk Plaza",
-        "name_vi": "Đảo chính chóp ngược, Mây nổi & Sàn 4 Obelisk",
-        "summary_en": "Inverted craggy Ø 21 m floating island plunging 17 m into six drifting cloud clusters, topped by a circular dais and four corner obelisks.",
-        "summary_vi": "Khối đảo đá chóp ngược Ø 21 m sâu 17 m phủ thảm cỏ xanh, 6 cụm mây bồng bềnh, bậc thềm tròn Ø 11 m và 4 cột đá obelisk canh giữ bốn phương."
+        "name_en": "Stratified Inverted Main Island, Feathered Clouds & Four-Obelisk Plaza",
+        "name_vi": "Đảo Chính Chóp Ngược Phân Tầng, Mây Mờ & Sân 4 Trụ Tháp Bút",
+        "summary_en": "Watertight 360° stratified reddish-brown and mossy main floating island, flagstone-moss plaza, four carved obelisks and feathered translucent clouds.",
+        "summary_vi": "Đảo chính chóp ngược 2-manifold phân tầng địa chất nâu đỏ – rêu xói mòn 360°, mặt đá lát xen cỏ rêu, 4 Trụ Tháp Bút chạm nổi và mây trắng biên mờ."
       },
       {
         "dir": [
@@ -45,10 +45,10 @@
           0
         ],
         "id": "part_satellites",
-        "name_en": "Three Satellite Floating Islands & Ivory Bonsais",
-        "name_vi": "Ba đảo vệ tinh & Cổ thụ Bonsai lá ngà",
-        "summary_en": "Three satellite floating islands at staggered elevations, each crowned with a mossy crag and an ancient ivory-leaved bonsai tree.",
-        "summary_vi": "Ba đảo đá lơ lửng ở ba hướng lệch cao độ, mỗi đảo nâng một mỏm đá rêu phong và một cội bonsai cổ thụ tán lá trắng ngà."
+        "name_en": "Three Satellite Floating Islands, Mossy Peaks & Wind-Swept Ivory Bonsais",
+        "name_vi": "Ba Đảo Bay Vệ Tinh, Mỏm Đá Rêu & Cổ Thụ Bonsai Trắng Ngà",
+        "summary_en": "Three staggered 2-manifold satellite islands (NW, NE, SE), each crowned with a mossy backing peak and a wind-swept ivory bonsai tree.",
+        "summary_vi": "Ba đảo vệ tinh (Tây Bắc, Đông Bắc, Đông Nam) 2-manifold lệch cao độ, mỗi đảo nâng mỏm đá rêu tựa lưng và cổ thụ bonsai tán trắng ngà uốn gió."
       },
       {
         "dir": [
@@ -57,10 +57,10 @@
           0
         ],
         "id": "part_bridges",
-        "name_en": "Three Chain-Hung Stone Bridges & Four-Arch Viaduct Pier",
-        "name_vi": "Ba cầu đá xích treo & Cầu cạn bến 4 nhịp vòm",
-        "summary_en": "Three stepped stone arch bridges with six catenary chains linking the satellite islands, plus front stairs descending to a four-arch viaduct pier.",
-        "summary_vi": "Ba nhịp cầu vòm đá có bậc thang cùng 6 sợi xích sắt treo nối ra đảo vệ tinh, và bậc thang trước dẫn xuống cầu cạn bến tàu 4 nhịp vòm."
+        "name_en": "Three Chain-Hung Stepped Arch Bridges & Three-Arch Southwest Viaduct Pier",
+        "name_vi": "Ba Cầu Vòm Đá Xích Treo Catenary & Cầu Cảng 3 Nhịp Vòm Tây Nam",
+        "summary_en": "Three stepped stone arch bridges with 3D catenary iron chains, plus grand stairs descending to the 3-arch Southwest viaduct pier.",
+        "summary_vi": "Ba cầu vòm đá bậc thang treo xích sắt võng catenary sang 3 đảo con, cùng thang lớn hạ xuống Cầu Cảng Vòm Đá 3 Nhịp hướng Tây Nam."
       },
       {
         "dir": [
@@ -70,9 +70,9 @@
         ],
         "id": "part_airship",
         "name_en": "Moored Winged Wooden Airship",
-        "name_vi": "Phi thuyền gỗ buồm cánh neo bến",
-        "summary_en": "Empty two-masted wooden airship with triangular sails and lateral membrane wings moored beside the sky pier.",
-        "summary_vi": "Phi thuyền gỗ hai cột buồm tam giác mang đôi cánh màng căng gió neo đậu yên bình bên cầu cạn bến mây."
+        "name_vi": "Phi Thuyền Buồm Cánh Gỗ Neo Bến Tây Nam",
+        "summary_en": "Two-masted wooden caravel airship with ribbed membrane wings moored cleanly alongside the Southwest sky pier.",
+        "summary_vi": "Phi thuyền gỗ hai cột buồm tam giác mang đôi cánh màng có gân gỗ neo đậu thoáng sát Cầu Cảng Tây Nam."
       },
       {
         "dir": [
@@ -81,10 +81,10 @@
           0
         ],
         "id": "part_tower",
-        "name_en": "Two-Tier White Octagonal Tower & Flared Brass Crown",
-        "name_vi": "Tháp bát giác trắng 2 tầng & Nắp loe viền đồng",
-        "summary_en": "Fifteen-meter white octagonal tower framed by eight brass pilasters, three cornice bands, a pointed wooden portal, and sixteen lancet windows.",
-        "summary_vi": "Tháp đá trắng bát giác cao 15 m nẹp 8 trụ góc và 3 đai đồng vàng, mở cửa gỗ vòm nhọn cùng 16 ô cửa sổ lancet có song."
+        "name_en": "Two-Tier White Marble Octagonal Tower, Double Portal & 15 Gothic Lancets",
+        "name_vi": "Tháp Bát Giác Đá Trắng 2 Tầng, Cổng Gỗ Đôi & 15 Cửa Sổ Gothic",
+        "summary_en": "Two-tier white marble octagonal tower with 16 fluted columns, gilded bronze cornices, SW wooden double portal and 15 Gothic tracery windows.",
+        "summary_vi": "Tháp bát giác 2 tầng đá trắng 16 cột góc soi rãnh viền đồng vàng cổ điển, cửa vòm đôi gỗ hướng Tây Nam và 15 cửa sổ vòm nhọn hoa văn Quatrefoil."
       },
       {
         "dir": [
@@ -93,16 +93,16 @@
           0
         ],
         "id": "part_armillary",
-        "name_en": "Five-Ring Armillary Sphere & Seven-Pointed Prismatic Crystal",
-        "name_vi": "Hỗn thiên nghi 5 vòng & Tinh thể sao bảy cánh",
-        "summary_en": "A 9.7 m brass armillary sphere with five nested rings, a polar arrow, and a central seven-pointed rainbow crystal.",
-        "summary_vi": "Hỗn thiên nghi bằng đồng đường kính 9,7 m gồm vành chân trời, 5 vòng xoay lồng nhau, mũi tên thiên cực và viên tinh thể sao bảy cánh sắc cầu vồng ở tâm."
+        "name_en": "Gilded-Bronze Armillary Sphere & Prismatic Rainbow Star Crystal",
+        "name_vi": "Đài Hỗn Thiên Nghi Đồng Vàng & Tinh Thể Sao Đa Diện 7 Sắc Cầu Vồng",
+        "summary_en": "Double-rimmed celestial horizon ring, five crossed bronze-gold bands, diagonal polar arrow and central 7-color prismatic polyhedral star crystal.",
+        "summary_vi": "Đài Hỗn Thiên Nghi gồm vành chân trời kép khắc độ, 5 vòng khuyên đồng-vàng lồng chéo, kim trục thiên văn xuyên chéo và Tinh Thể Sao Đa Diện 7 sắc cầu vồng."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\sky-sanctum-spire\\clockwork\\sky-sanctum-spire.glb",
     "intro_video_path": null,
     "pack_version": "0.1.0",
-    "preview_render_path": "E:\\Akunarch\\projects\\sky-sanctum-spire\\clockwork\\sky-sanctum-spire_preview_1080p.png",
+    "preview_render_path": "E:\\\\Akunarch\\\\projects\\\\sky-sanctum-spire\\\\clockwork\\sky-sanctum-spire_preview_1080p.png",
     "mechanism_glb_path": "E:\\Akunarch\\projects\\sky-sanctum-spire\\clockwork\\sky-sanctum-spire_mechanism.glb"
   },
   "chunks": {
@@ -131,10 +131,12 @@
     "episode_number": null,
     "duration_sec": 8.0,
     "fps": 24,
+    "mood": "golden_hour",
     "vfx_preset": "arcane_embers",
     "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
     "source_glb_path": null,
     "voice_track_path": null,
     "bgm_track_path": null,

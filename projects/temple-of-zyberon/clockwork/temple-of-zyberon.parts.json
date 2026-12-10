@@ -1,10 +1,10 @@
 [
   {
     "id": "part_base",
-    "name_vi": "Bệ sa bàn & Sân cẩm thạch khảm vàng",
-    "name_en": "Diorama Plinth & Gold-Inlaid Marble Courtyard",
-    "summary_vi": "Bệ đá bazan đen 42×42 m viền dải khảm vàng chữ X, mặt sân lát đá cẩm thạch phủ tuyết và 4 đường khảm vàng chéo.",
-    "summary_en": "42×42 m black basalt plinth with gold X-lattice inlays, snow-dusted marble courtyard and four diagonal gold paths.",
+    "name_vi": "Bệ Sa Bàn & Sân Đại Trận Đồ Mật Mã Cổ Tự",
+    "name_en": "Obsidian Plinth & Grand Cipher-Array Courtyard",
+    "summary_vi": "Khay sa bàn 48×50 m đóng kín, sân cẩm thạch vân Carrara khảm Đại Trận Đồ Ngũ Giác – Thập Phương, 2 Đài Tinh Bàn và chuỗi Bia Mật Mã Cổ Tự.",
+    "summary_en": "Closed 48×50 m plinth, Carrara snow courtyard inlaid with the Pentagonal–Decagonal Sealing Array, two Astrolabe Cipher Nodes and archaic rune conduits.",
     "dir": [
       0,
       0.0,
@@ -13,10 +13,10 @@
   },
   {
     "id": "part_fortress",
-    "name_vi": "Tường thành ngũ giác, 5 tháp góc & Cầu thang ngoài",
-    "name_en": "Pentagonal Wall, 5 Corner Towers & Grand Entrance Stair",
-    "summary_vi": "Tường ngoài ngũ giác bán kính 17 m có ô cột âm, 5 tháp góc tròn lỗ châu mai cao 7,5 m và cầu thang chính phía trước-trái.",
-    "summary_en": "17 m radius pentagonal fortress wall with recessed arcades, five 7.5 m crenellated round corner towers and the outer entrance stair.",
+    "name_vi": "Tường Tiền Thành Cổ Tự, 4 Tháp Góc & Tháp Hậu Chẩm 10,6 m",
+    "name_en": "Rune-Inscribed Curtain Walls, Bastions & 10.6 m Rear Seal-Keep",
+    "summary_vi": "Tường tiền thành đá đen khắc ô bia văn tự cổ phát sáng, 4 tháp góc bát giác khóa cứng mặt tiền và Tháp Hậu Chẩm Phong Ấn cao 10,65 m trấn hậu.",
+    "summary_en": "Battered black-basalt curtain walls with glowing rune stelae, four octagonal bastions and a towering 10.65 m Rear Seal-Keep anchoring the citadel.",
     "dir": [
       0,
       1.8,
@@ -25,49 +25,49 @@
   },
   {
     "id": "part_courtyard",
-    "name_vi": "Hành lang cột chữ L & 4 Điện lửa",
-    "name_en": "L-Shaped Classical Colonnades & Four Fire Shrines",
-    "summary_vi": "Hai hành lang cột cổ điển chữ L (trái 12 cột, phải 8 cột) mái phẳng viền vàng cùng 4 điện vuông 4 trụ có lư lửa trên nóc.",
-    "summary_en": "Two L-shaped classical colonnades (12 left, 8 right columns) with gilded flat roofs and four 4-pillar fire shrines.",
+    "name_vi": "Hành Lang Chữ L & Song Điện Trấn Ấn Chóp Tháp Bậc",
+    "name_en": "Gilded-Bronze Stoas & Twin Spire-Crowned Seal-Sanctums",
+    "summary_vi": "Hai hành lang chữ L mái đồng mạ vàng khảm cổ tự (12 + 8 cột) và 2 Điện Trấn Ấn chóp tháp bậc đá đen – kim ô mang vòng phù chú hỏa đàn.",
+    "summary_en": "Two L-shaped gilded-bronze stoas (12 + 8 columns) and two peripteral Seal-Sanctums crowned with stepped obsidian-gold spires and haloed sacred flames.",
     "dir": [
       0,
-      3.4,
+      3.5,
       0
     ]
   },
   {
     "id": "part_terraces",
-    "name_vi": "Nền bậc 3 tầng & 5 Cầu thang trục",
-    "name_en": "Three Stepped Terraces & Five Axial Stairs",
-    "summary_vi": "Ba tầng nền đá đen cột ốp tựa lưng vào núi Tabaoki cùng 5 cầu thang trục chính và chéo.",
-    "summary_en": "Three stepped black-basalt terraces with engaged pilasters backed against Mount Tabaoki, linked by five axial and diagonal stairs.",
+    "name_vi": "Thành Quách 3 Tầng Đúc Đặc Kín 360°, Trụ Vát & 4 Thang Chính",
+    "name_en": "Solid 3-Tier Rune Citadel, Buttresses & Four Axial Stairways",
+    "summary_vi": "Ba tầng thành quách T3 ⊂ T2 ⊂ T1 đúc đặc từ cốt nền bao bọc kín 360° có trụ chống vát, bia văn tự cổ ma mị, 4 thang trục chính và lan can khép kín.",
+    "summary_en": "Three grounded monolithic citadel tiers T3 ⊂ T2 ⊂ T1 enclosing 360° with battered buttresses, glowing rune stelae, four axial stairs and full balustrades.",
     "dir": [
       0,
-      5.0,
+      5.2,
       0
     ]
   },
   {
     "id": "part_mountain",
-    "name_vi": "Đỉnh tuyết đen Tabaoki & Rừng thông tuyết",
-    "name_en": "Black Snow-Peak Tabaoki & Snow-Laden Pines",
-    "summary_vi": "Khối núi đá đen Tabaoki phủ tuyết cao 20 m ở góc sau-phải cùng 6 cây thông tuyết dáng tầng, 6 cây thu vàng/đỏ và 26 lư đồng.",
-    "summary_en": "20 m snow-draped black basalt peak of Tabaoki in the rear-right with six tiered snow pines, six autumn trees and 26 bronze braziers.",
+    "name_vi": "Đỉnh Tuyết Đen Tabaoki, Rừng Tùng Tuyết & Đài Đăng Kim Ô",
+    "name_en": "Mount Tabaoki Black Snow-Peak, TRELLIS Flora & Gilded Beacons",
+    "summary_vi": "Khối núi đá đen Tabaoki tấm Voronoi đóng kín phủ tuyết, 14 cây TRELLIS chuẩn hóa lộ trọn gốc cùng 6 trụ đăng bát giác và 10 đài lửa kim ô.",
+    "summary_en": "Closed Voronoi black-basalt massif of Mount Tabaoki with snow drifts, 14 normalized TRELLIS trees with exposed roots, lantern pillars and filigree beacons.",
     "dir": [
       0,
-      6.6,
+      6.9,
       0
     ]
   },
   {
     "id": "part_tholos",
-    "name_vi": "Đền Zyberon vòm vàng & Đá phong ấn",
-    "name_en": "Golden-Domed Zyberon Sanctum & Sealing Stone",
-    "summary_vi": "Đền Zyberon gốc trên đỉnh T3: bệ ngũ giác 5 cầu thang, hàng cột cẩm thạch đầu vàng, vòm vàng, 5 lư lửa và khối đá phong ấn.",
-    "summary_en": "The original Zyberon sanctum atop T3: pentagonal podium with five stairs, gold-capped marble colonnade, golden dome, five braziers and the sealing stone.",
+    "name_vi": "Đại Đền Vòm Ngũ Giác 5 Sống Chuẩn Cột & Đá Phong Ấn",
+    "name_en": "Five-Ribbed Coaxial Golden Sanctum & Crimson Sealing Stone",
+    "summary_vi": "Đền đỉnh Zyberon trên T3: vòm vàng 5 sống gân khóa trùng khít 0,000° lên đúng 5 đầu cột cẩm thạch, bệ ngũ giác 5 thang và Đá Phong Ấn.",
+    "summary_en": "Canonical summit Zyberon sanctum atop T3: five-ribbed golden dome locked 0.000° over the five columns, pentagonal podium and the Sealing Stone.",
     "dir": [
       0,
-      8.2,
+      8.6,
       0
     ]
   }

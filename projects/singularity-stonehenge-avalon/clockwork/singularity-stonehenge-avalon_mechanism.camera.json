@@ -1,0 +1,48 @@
+{
+  "cam_loc": [
+    213.6357,
+    -213.5876,
+    150.8354
+  ],
+  "target": [
+    0.4375,
+    -0.5023,
+    12.2905
+  ],
+  "lens": 107.657,
+  "width": 1376,
+  "height": 768,
+  "samples": 64,
+  "background": "#ffffff",
+  "hdri": "E:\\Akunarch\\repos\\materialcraft\\assets\\hdr\\spiaggia_di_mondello_1k.exr",
+  "hdri_strength": 1.14,
+  "sun": {
+    "rot_deg": [
+      46.0,
+      -18.0,
+      -38.0
+    ],
+    "energy": 3.5,
+    "color": [
+      1.0,
+      0.96,
+      0.89
+    ]
+  },
+  "az_deg": -44.985,
+  "el_deg": 24.685,
+  "rms_px": 1.75,
+  "solved_params": {
+    "R_BASE": 36.0,
+    "Z_DECK": 2.04,
+    "Z_BOT": -1.7436,
+    "R_COLLAR": 32.2427,
+    "R_WAIST": 32.4189,
+    "H_DOME": 41.6656,
+    "R_HENGE_PLAT": 26.9113,
+    "SY_SANCTUM": 8.1402,
+    "Z_HENGE_PLAT": 6.7579,
+    "Z_CRYSTAL_TIP": 14.8562,
+    "Z_CRYSTAL_BOT": 10.4296
+  }
+}

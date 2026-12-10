@@ -1,0 +1,95 @@
+{
+  "schema_version": "2.0",
+  "slug": "pha",
+  "title": "Pha",
+  "title_en": "Pha",
+  "kind": "clockwork",
+  "planet": "earth",
+  "region_slug": "",
+  "era": "",
+  "era_year": null,
+  "lat": null,
+  "lng": null,
+  "biome": "temperate",
+  "chunk_x": 0,
+  "chunk_z": 0,
+  "world_size": 256.0,
+  "cowriter_entity_id": null,
+  "cowriter_key": "",
+  "unlock_chapter": 1,
+  "description_vi": "Mô hình 3D nhân vật Pha (Tripo HD v3.5 multiview, 4K PBR) để duyệt trước khi gắn xương.",
+  "description_en": "Pha character 3D model (Tripo HD v3.5 multiview) for review before rigging.",
+  "local_image_path": "E:\\Akunarch\\projects\\pha\\concepts\\front.png",
+  "concept_paths": [
+    "E:\\Akunarch\\projects\\pha\\concepts\\front.png",
+    "E:\\Akunarch\\projects\\pha\\concepts\\left.png",
+    "E:\\Akunarch\\projects\\pha\\concepts\\back.png",
+    "E:\\Akunarch\\projects\\pha\\concepts\\right.png"
+  ],
+  "bgm_audio_path": null,
+  "audio_paths": [],
+  "manga_plates": [
+    {
+      "id": "plate_01_20261208_045047",
+      "label": "Pha · Explode 0% (2048×1152)",
+      "beauty_path": "E:\\Akunarch\\projects\\pha\\manga_plates\\plate_01_20261208_045047_beauty.png",
+      "depth_path": "E:\\Akunarch\\projects\\pha\\manga_plates\\plate_01_20261208_045047_depth.png",
+      "width": 2048,
+      "height": 1152,
+      "created_at": "2026-12-08T04:50:47.923655600+00:00"
+    }
+  ],
+  "clockwork": {
+    "parts": [],
+    "glb_path": "E:\\Akunarch\\projects\\pha\\clockwork\\pha_v2_1m.glb",
+    "intro_video_path": null,
+    "pack_version": "0.1.0",
+    "preview_render_path": "E:\\Akunarch\\projects\\pha\\clockwork\\pha_v2_1m_preview_1080p.png",
+    "mechanism_glb_path": null
+  },
+  "chunks": {
+    "pack_zip_path": null,
+    "heightmap_path": null,
+    "splat_path": null,
+    "water_level": 1.6,
+    "foliage_density": 0.65,
+    "grid_resolution": 65,
+    "heightmap_values": [],
+    "placements": [],
+    "audio_zones": [],
+    "pack_version": "0.1.0",
+    "spawn_points": [],
+    "vn_triggers": []
+  },
+  "stage_vn": {
+    "episode_zip_path": null,
+    "episode_title": null,
+    "episode_json_path": null
+  },
+  "cinema": {
+    "video_path": null,
+    "thumbnail_path": null,
+    "video_type": "intro",
+    "episode_number": null,
+    "duration_sec": 8.0,
+    "fps": 24,
+    "mood": "golden_hour",
+    "vfx_preset": "rune_sparks",
+    "vfx_overlay_path": null,
+    "comfyui_enabled": false,
+    "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
+    "source_glb_path": null,
+    "voice_track_path": null,
+    "bgm_track_path": null,
+    "mastered_audio_path": null,
+    "mastered_lufs": null,
+    "mastered_true_peak_dbtp": null,
+    "keyframes": [],
+    "subtitles": []
+  },
+  "sync_policy": {
+    "source_app": "Akunarch",
+    "force_draft": true
+  }
+}

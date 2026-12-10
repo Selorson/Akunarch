@@ -1,0 +1,396 @@
+{
+  "triangles": 967964,
+  "unique_triangles": 358232,
+  "closed": {
+    "A1R_tray_base": {
+      "non_manifold_edges": 0,
+      "edges": 14
+    },
+    "A1R_outer_promenade": {
+      "non_manifold_edges": 0,
+      "edges": 14
+    },
+    "A1R_courtyard_floor": {
+      "non_manifold_edges": 0,
+      "edges": 14
+    },
+    "A1R_terrace_1": {
+      "non_manifold_edges": 0,
+      "edges": 48
+    },
+    "A1R_terrace_2": {
+      "non_manifold_edges": 0,
+      "edges": 28
+    },
+    "A1R_terrace_3": {
+      "non_manifold_edges": 0,
+      "edges": 14
+    },
+    "A1R_mountain_mass": {
+      "non_manifold_edges": 0,
+      "edges": 64024
+    }
+  },
+  "out_of_tray": [],
+  "axis_aligned": {
+    "A1R_fort_wall_0": 1.0,
+    "A1R_stoa_L": 1.0,
+    "A1R_stoa_R": 1.0,
+    "A1R_shrine_LU": 0.9719,
+    "A1R_shrine_RU": 0.9718,
+    "A1R_terrace_1": 1.0,
+    "A1R_terrace_2": 1.0,
+    "A1R_terrace_3": 1.0,
+    "A1R_stair_outer": 1.0,
+    "A1R_stair_c1": 1.0,
+    "A1R_stair_c2": 1.0,
+    "A1R_stair_c3": 1.0
+  },
+  "floating": [],
+  "overlaps": {
+    "t1_vs_t2": 0,
+    "t2_vs_t3": 0,
+    "stairs_vs_courtyard": 0,
+    "stairs_vs_fortress": 0,
+    "stairs_vs_stoas": 0,
+    "stairs_vs_shrines": 0,
+    "stairs_vs_terraces": 0,
+    "stairs_vs_balustrades": 0,
+    "stairs_vs_legacy_temple": 0,
+    "stoas_vs_shrines": 0,
+    "stoas_vs_terraces": 0,
+    "stoas_vs_fortress": 0,
+    "shrines_vs_balustrades": 0,
+    "balustrades_vs_fortress": 0,
+    "mountain_vs_terraces": 0,
+    "mountain_vs_legacy_temple": 0,
+    "mountain_vs_shrines": 0,
+    "crags_vs_terraces": 0,
+    "trees_vs_mountain": 0,
+    "trees_vs_crags": 0,
+    "trees_vs_terraces": 0,
+    "trees_vs_shrines": 0
+  },
+  "balustrade_height_m": 0.9,
+  "counts": {
+    "cipher_glyph_tablets": 76,
+    "astrolabe_nodes": 2,
+    "bastion_towers": 5,
+    "wall_rune_stelae": 111,
+    "stoa_columns": 20,
+    "side_shrines": 2,
+    "shrine_columns": 24,
+    "shrine_fire_altars": 2,
+    "citadel_buttresses": 118,
+    "stairs": 4,
+    "small_side_stairs": 0,
+    "diagonal_aux_stairs": 0,
+    "balusters": 480,
+    "crags": 133,
+    "lantern_pillars": 6,
+    "sacred_beacons": 10,
+    "courtyard_clutter_braziers": 0
+  },
+  "landmarks": {
+    "tray_left_corner": [
+      -24.0,
+      -25.14,
+      0.0
+    ],
+    "tray_right_corner": [
+      24.0,
+      25.14,
+      0.0
+    ],
+    "tower_FL_top": [
+      -13.1,
+      -21.8,
+      6.89
+    ],
+    "tower_FB_top": [
+      11.6,
+      -21.8,
+      6.89
+    ],
+    "outer_stair_bot": [
+      -2.1,
+      -24.65,
+      0.0
+    ],
+    "stair_c1_bot": [
+      -2.1,
+      -13.9,
+      2.35
+    ],
+    "tabaoki_main_peak": [
+      10.8,
+      6.35,
+      17.13
+    ],
+    "summit_dome_apex": [
+      -2.1,
+      13.55,
+      19.934
+    ]
+  },
+  "stairs": {
+    "outer": {
+      "end_piers": 4,
+      "cheek_overhang_m": 0.0,
+      "steps": 14
+    },
+    "c1": {
+      "end_piers": 4,
+      "cheek_overhang_m": 0.0,
+      "steps": 14
+    },
+    "c2": {
+      "end_piers": 4,
+      "cheek_overhang_m": 0.0,
+      "steps": 13
+    },
+    "c3": {
+      "end_piers": 4,
+      "cheek_overhang_m": 0.0,
+      "steps": 13
+    }
+  },
+  "trees": {
+    "stems": {
+      "a1r_gold_tree": {
+        "open_edges": 0,
+        "lean_deg": 0.267,
+        "base_offset_m": 0.0
+      },
+      "a1r_crimson_maple": {
+        "open_edges": 0,
+        "lean_deg": 1.209,
+        "base_offset_m": 0.0
+      },
+      "a1r_snow_pine": {
+        "open_edges": 0,
+        "lean_deg": 0.086,
+        "base_offset_m": 0.0
+      }
+    },
+    "instances": [
+      {
+        "name": "A1R_gold_tree_0",
+        "stem": "a1r_gold_tree",
+        "pos": [
+          -19.5,
+          -19.6,
+          0.37
+        ],
+        "height_m": 6.1,
+        "world_lean_deg": 0.267,
+        "support_gap": 0.008
+      },
+      {
+        "name": "A1R_gold_tree_1",
+        "stem": "a1r_gold_tree",
+        "pos": [
+          15.9,
+          -20.6,
+          0.37
+        ],
+        "height_m": 5.6,
+        "world_lean_deg": 0.267,
+        "support_gap": 0.008
+      },
+      {
+        "name": "A1R_gold_tree_2",
+        "stem": "a1r_gold_tree",
+        "pos": [
+          18.6,
+          -16.2,
+          0.37
+        ],
+        "height_m": 5.9,
+        "world_lean_deg": 0.267,
+        "support_gap": 0.008
+      },
+      {
+        "name": "A1R_gold_tree_3",
+        "stem": "a1r_gold_tree",
+        "pos": [
+          21.1,
+          11.4,
+          0.37
+        ],
+        "height_m": 5.5,
+        "world_lean_deg": 0.267,
+        "support_gap": 0.008
+      },
+      {
+        "name": "A1R_gold_tree_4",
+        "stem": "a1r_gold_tree",
+        "pos": [
+          16.4,
+          9.2,
+          6.21
+        ],
+        "height_m": 5.1,
+        "world_lean_deg": 0.267,
+        "support_gap": 0.01
+      },
+      {
+        "name": "A1R_crimson_maple_0",
+        "stem": "a1r_crimson_maple",
+        "pos": [
+          -20.2,
+          -14.8,
+          0.37
+        ],
+        "height_m": 5.2,
+        "world_lean_deg": 1.209,
+        "support_gap": 0.008
+      },
+      {
+        "name": "A1R_crimson_maple_1",
+        "stem": "a1r_crimson_maple",
+        "pos": [
+          19.6,
+          -10.8,
+          0.37
+        ],
+        "height_m": 5.3,
+        "world_lean_deg": 1.209,
+        "support_gap": 0.008
+      },
+      {
+        "name": "A1R_crimson_maple_2",
+        "stem": "a1r_crimson_maple",
+        "pos": [
+          -21.2,
+          1.2,
+          3.41
+        ],
+        "height_m": 4.7,
+        "world_lean_deg": 1.209,
+        "support_gap": 0.01
+      },
+      {
+        "name": "A1R_snow_pine_0",
+        "stem": "a1r_snow_pine",
+        "pos": [
+          20.1,
+          2.6,
+          3.41
+        ],
+        "height_m": 7.0,
+        "world_lean_deg": 0.086,
+        "support_gap": 0.01
+      },
+      {
+        "name": "A1R_snow_pine_1",
+        "stem": "a1r_snow_pine",
+        "pos": [
+          18.2,
+          7.0,
+          5.81
+        ],
+        "height_m": 7.5,
+        "world_lean_deg": 0.086,
+        "support_gap": 0.01
+      },
+      {
+        "name": "A1R_snow_pine_2",
+        "stem": "a1r_snow_pine",
+        "pos": [
+          20.8,
+          18.6,
+          2.41
+        ],
+        "height_m": 6.8,
+        "world_lean_deg": 0.086,
+        "support_gap": 0.01
+      },
+      {
+        "name": "A1R_snow_pine_3",
+        "stem": "a1r_snow_pine",
+        "pos": [
+          14.6,
+          15.2,
+          8.21
+        ],
+        "height_m": 6.8,
+        "world_lean_deg": 0.086,
+        "support_gap": 0.01
+      },
+      {
+        "name": "A1R_snow_pine_4",
+        "stem": "a1r_snow_pine",
+        "pos": [
+          -16.8,
+          14.2,
+          7.81
+        ],
+        "height_m": 6.1,
+        "world_lean_deg": 0.086,
+        "support_gap": 0.01
+      },
+      {
+        "name": "A1R_snow_pine_5",
+        "stem": "a1r_snow_pine",
+        "pos": [
+          -15.8,
+          20.6,
+          8.41
+        ],
+        "height_m": 6.2,
+        "world_lean_deg": 0.086,
+        "support_gap": 0.01
+      }
+    ],
+    "counts": {
+      "gold_trees": 5,
+      "crimson_maples": 3,
+      "snow_pines": 6
+    }
+  },
+  "legacy_temple": {
+    "x_min": -8.03,
+    "x_max": 3.83,
+    "y_min": 8.048,
+    "y_max": 19.785,
+    "z_min": 9.21,
+    "z_max": 19.934,
+    "center_x": -2.1,
+    "center_y": 13.916
+  },
+  "dome": {
+    "apex_local_xy": [
+      0.0,
+      0.0
+    ],
+    "column_angles_deg": [
+      90.0,
+      162.0,
+      -126.0,
+      -54.0,
+      18.0
+    ],
+    "rib_angles_deg": [
+      90.0,
+      162.0,
+      -126.0,
+      -54.0,
+      18.0
+    ],
+    "max_rib_vs_column_angle_err_deg": 0.0,
+    "measured_column_angles_deg": [
+      90.0,
+      162.0,
+      -126.0,
+      -54.0,
+      18.0
+    ]
+  },
+  "citadel": {
+    "t1_z_min": 0.04,
+    "t3_strictly_supported_by_t2": true,
+    "t2_strictly_supported_by_t1": true,
+    "rear_cantilever_overhang_m": 0.0
+  }
+}

@@ -1,25 +1,62 @@
-{
-  "slug": "singularity-stonehenge-avalon",
-  "parts": [
-    {
-      "id": "part_base_and_runes",
-      "label_vi": "Đĩa đế Ø 72 m, gò cỏ & 2 vòng cổ ngữ phát sáng"
-    },
-    {
-      "id": "part_stonehenge_circle",
-      "label_vi": "Vòng cự thạch Stonehenge Ø 30 m (14 trụ sarsen & 6 đá ngang cong)"
-    },
-    {
-      "id": "part_avalon_oak_and_chest",
-      "label_vi": "Đại thụ sồi Avalon cao 24 m & rương bát giác tinh thể lam"
-    },
-    {
-      "id": "part_celtic_village",
-      "label_vi": "Ngôi làng pháp sư Celtic (3 nhà tròn mái nón, 2 nhà chữ nhật, lán, giếng, xe kéo)"
-    },
-    {
-      "id": "part_glass_dome",
-      "label_vi": "Vòm kính bán cầu mỏng Ø 68 m cao 32 m"
-    }
-  ]
-}
+[
+  {
+    "id": "part_base_and_runes",
+    "name_vi": "Đế Đĩa Tròn Viền Đồng Khắc 96 Cổ Tự Ø 72 m, Đồi Cỏ Rêu & 3 Vòng Trận Đồ",
+    "name_en": "Ø 72 m Bronze-Rim Rune Base, Mossy Salisbury Mound & 3 Glowing Rune Circles",
+    "summary_vi": "Đế đĩa tròn đúc đặc 2-manifold viền đồng khắc 96 cổ tự phát sáng 360°, đồi cỏ rêu Salisbury và 3 vòng tròn trận đồ cổ tự kỷ hà.",
+    "summary_en": "Watertight 2-manifold Ø 72 m bronze-rimmed Elder Futhark base, mossy Salisbury mound and three glowing geometric rune circles.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_celtic_village",
+    "name_vi": "Làng Cổ Pháp Sư Celtic Tiền Cảnh (3+1 Nhà Tròn, 2 Nhà Dài, Giếng, Xe, Lán, Rào & Cây)",
+    "name_en": "Foreground Celtic Hamlet (3+1 Conical Roundhouses, 2 Longhouses, Well, Cart, Shed & Walls)",
+    "summary_vi": "Cụm làng cổ Celtic phía Nam gồm nhà tròn mái nón, nhà chữ nhật mái tranh rơm phủ rêu, giếng đá, xe kéo, lán củi, bờ rào đá và lùm cây cổ thụ.",
+    "summary_en": "Southern Celtic hamlet with mossy straw-thatched roundhouses, stone-and-timber longhouses, stone well, wooden cart, firewood shed, dry-stone walls and flanking oaks.",
+    "dir": [
+      0,
+      2.2,
+      0
+    ]
+  },
+  {
+    "id": "part_stonehenge_circle",
+    "name_vi": "Đại Vòng Cự Thạch Stonehenge Cổ Đại 360° (35 Trụ Sarsen, 16 Xà Đá, 15 Đá Lam & 10 Đá Đổ)",
+    "name_en": "Ancient Weathered Stonehenge 360° (35 Sarsens, 16 Lintels, 15 Bluestones & 10 Fallen Slabs)",
+    "summary_vi": "Đại vòng cự thạch Salisbury cổ đại chạy trọn 360° bao bọc Làng Cổ Celtic gồm dải xà đá liên hoàn, cổng đôi, trụ nghiêng, trụ cụt và 10 phiến đá đổ trên cỏ rêu.",
+    "summary_en": "Full 360° weathered Salisbury Stonehenge enclosing the Celtic village with linked lintel runs, leaning monoliths, broken stumps and 10 recumbent slabs.",
+    "dir": [
+      0,
+      4.6,
+      0
+    ]
+  },
+  {
+    "id": "part_avalon_oak_and_chest",
+    "name_vi": "Đại Thụ Sồi Avalon Khảm Phù Điêu Cổ Tự & Bệ Rương Bát Giác Tinh Thể Lam Ngọc",
+    "name_en": "Patriarch Avalon Oak with Rune Medallion & Root-Cradled Celtic Octagonal Crystal Chest",
+    "summary_vi": "Đại Thụ Sồi Avalon thân rễ u bướu khảm phù điêu tròn cổ tự vươn tán xanh rậm sau Bệ Rương Đá Bát Giác chạm hoa văn Celtic mở nắp lộ Tinh Thể Đa Diện Lam Ngọc.",
+    "summary_en": "Gnarled Avalon Patriarch Oak bearing a circular rune medallion behind the root-cradled carved Celtic octagonal reliquary chest opening upon a faceted ice-sapphire crystal.",
+    "dir": [
+      0,
+      7.2,
+      0
+    ]
+  },
+  {
+    "id": "part_glass_dome",
+    "name_vi": "Vòm Bán Cầu Pha Lê Kết Giới Trong Suốt & Trận Đồ Cổ Tự Đỉnh Vòm",
+    "name_en": "Crystal-Clear Ward Hemisphere & Etched Arcane Crown Circle",
+    "summary_vi": "Vòm bán cầu pha lê mỏng một lớp siêu trong suốt nhìn xuyên thấu nội cảnh, phản xạ rìa Fresnel dịu và vòng trận đồ cổ tự mờ trên chóp vòm.",
+    "summary_en": "Single-shell crystal-clear ward hemisphere with gentle Fresnel rim sheen and translucent arcane Elder Futhark magic circle etched across the upper crown.",
+    "dir": [
+      0,
+      10.2,
+      0
+    ]
+  }
+]

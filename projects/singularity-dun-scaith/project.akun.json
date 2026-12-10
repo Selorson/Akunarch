@@ -23,7 +23,17 @@
   "concept_paths": [],
   "bgm_audio_path": null,
   "audio_paths": [],
-  "manga_plates": [],
+  "manga_plates": [
+    {
+      "id": "plate_01_20261204_022939",
+      "label": "Vịnh Biển Bão, Cầu Vòm & Pháo Đài Bóng Tối Dún Scáith · Explode 0% (2048×1152)",
+      "beauty_path": "E:\\Akunarch\\projects\\singularity-dun-scaith\\manga_plates\\plate_01_20261204_022939_beauty.png",
+      "depth_path": "E:\\Akunarch\\projects\\singularity-dun-scaith\\manga_plates\\plate_01_20261204_022939_depth.png",
+      "width": 2048,
+      "height": 1152,
+      "created_at": "2026-12-04T02:29:39.929268600+00:00"
+    }
+  ],
   "clockwork": {
     "parts": [
       {
@@ -32,59 +42,71 @@
           0.0,
           0
         ],
-        "id": "part_sea_and_ship",
-        "name_en": "68×46 m Stormy Sea Base, Crashing Surf & 5 m Celtic Longship",
-        "name_vi": "Vịnh biển bão 68×46 m, Bọt sóng trắng & Thuyền dài Celtic 5 m",
-        "summary_en": "Stormy North Atlantic sea cutaway surging through the basalt gorge alongside an empty striped-sail Celtic longship.",
-        "summary_vi": "Khối biển Bắc Đại Tây Dương cuộn sóng xuyên qua hẻm vực đá bazan cùng chiến thuyền dài Celtic buồm sọc mang khiên tròn."
+        "id": "part_sea",
+        "name_en": "Storm Bay & Cutaway Base (68×46 m)",
+        "name_vi": "Vịnh Biển Bão & Bệ Mặt Cắt (68×46 m)",
+        "summary_en": "Dark teal sea block cut clean at the tray edge, white surf around the island feet, dark seabed.",
+        "summary_vi": "Khối nước biển xanh thẫm cắt thẳng ở mép sa bàn, bọt sóng trắng quanh chân đảo, đáy cát sẫm."
       },
       {
         "dir": [
           0,
-          2.2,
+          1.5,
           0
         ],
-        "id": "part_basalt_cliffs",
-        "name_en": "Twin Hexagonal Basalt Cliffs (~500 Columns), Purple Heather & 60-Step Cliff Stairway",
-        "name_vi": "Hai khối đảo cột bazan lục giác (~500 cột), Thảm thạch nam tím & Thang cong 60 bậc",
-        "summary_en": "Nearly five hundred hexagonal basalt columns forming twin sea cliffs, topped with purple heather turf and a 60-step curved cliffside stair.",
-        "summary_vi": "Gần năm trăm cột đá bazan lục giác dựng đứng hai bên eo biển, thảm cỏ thạch nam tím bên trái và sáu mươi bậc đá uốn lượn xuống biển."
+        "id": "part_islands",
+        "name_en": "Twin Fractured Basalt Cliff Islands, Weathered Rim & Nordic Heather Moor",
+        "name_vi": "Hai Đảo Vách Đá Bazan Đa Giác, Gờ Phong Hóa & Đảo Cỏ Bắc Âu",
+        "summary_en": "Natural cliff terrain with multi-scale fractured polygonal basalt ribs, massive angular black crags at the right slope toe, shattered surf rocks, weathered ochre cliff rim, mottled Nordic coastal turf and natural muted purple heather drifts.",
+        "summary_vi": "Vách đá tự nhiên kết hợp thớ đá bazan đa giác to nhỏ gãy vát nghiêng/sứt bậc, khối đá đen gãy góc lớn ở mũi dốc phải, mảnh đá bể sát mép sóng, gờ đất đá vàng nâu phong hóa và thảm cỏ hoang Bắc Âu xanh rêu trầm pha vàng úa cùng vạt hoa thạch nam tím trầm."
       },
       {
         "dir": [
           0,
-          4.5,
+          2.5,
           0
         ],
-        "id": "part_gate_and_bridge",
-        "name_en": "Twin-Tower Gatehouse, 14 m Stone Arch Bridge & Chain-Hoisted Drawbridge",
-        "name_vi": "Nhà cổng hai tháp vuông răng cưa, Cầu vòm đá 14 m & Cầu rút treo xích",
-        "summary_en": "Crenellated twin-tower gatehouse with iron portcullis linked to a 14 m stone arch bridge and a 5 m chain-hoisted drawbridge.",
-        "summary_vi": "Nhà cổng đôi tháp vuông cổng sắt nối liền nhịp cầu vòm đá mười bốn mét và nhịp cầu rút năm mét có giá gỗ treo xích."
+        "id": "part_ship",
+        "name_en": "Striped-Sail Viking Longship",
+        "name_vi": "Thuyền Dài Viking Buồm Sọc",
+        "summary_en": "Longship with curled stem and stern, 14 round shields along the gunwales and a red-white striped square sail.",
+        "summary_vi": "Thuyền dài mũi đuôi cong vút, 14 khiên tròn dọc mạn, buồm vuông sọc trắng đỏ."
       },
       {
         "dir": [
           0,
-          6.8,
+          4.0,
           0
         ],
-        "id": "part_courtyard_and_spear",
-        "name_en": "Ritual Forecourt, Crimson Gáe Bulg Spear, Blue-Violet Rune Vortex, 6 Braziers & 3 Round Towers",
-        "name_vi": "Sân lễ đài, Ngọn giáo đỏ Gáe Bulg, Xoáy cổ ngữ xanh tím, 6 Lư lửa & 3 Tháp tròn",
-        "summary_en": "Crenellated forecourt centering on the crimson spear and blue-violet rune vortex altar, flanked by six flaming braziers, four banners, and three conical round towers.",
-        "summary_vi": "Sân thành răng cưa quy tụ bàn thờ tròn cắm ngọn giáo đỏ và xoáy cổ ngữ xanh tím ở trung tâm, sáu lư lửa cháy rực, bốn cờ đuôi nheo và ba tháp tròn mái nón."
+        "id": "part_gate_bridge",
+        "name_en": "Twin-Tower Gatehouse, Twin Channel Stone Piers & Counterweight Bascule Drawbridge",
+        "name_vi": "Nhà Cổng 2 Tháp, Hai Trụ Cầu Đá Kênh Biển & Tháp Cầu Rút Đối Trọng",
+        "summary_en": "Two crenellated gate towers on the left island and two massive stone piers flanking a 7.0 m sea strait; on the right pier stands a four-post X-braced oak bastion with a slate gable roof and twin stone-counterweighted bascule beams spanning the timber deck to the left pier.",
+        "summary_vi": "Hai tháp vuông răng cưa trên đảo trái, 2 trụ cầu đá kẹp hai bờ kênh biển cách nhau 7,0 m; trên trụ cầu phải dựng tháp giàn gỗ sồi 4 trụ giằng chữ X lợp mái đá phiến cùng cặp cần vọt đối trọng đá đai sắt thả sàn cầu gỗ gác sang trụ cầu trái."
       },
       {
         "dir": [
           0,
-          9.0,
+          5.5,
           0
         ],
-        "id": "part_gothic_keep",
-        "name_en": "44 m Five-Spire Gothic Citadel Keep",
-        "name_vi": "Lâu đài chính cửa Gothic năm chóp nón cao 44 m",
-        "summary_en": "Dark stone Gothic citadel keep with flying buttresses and five conical slate spires soaring to forty-four meters.",
-        "summary_vi": "Đại lâu đài đá đen mang vòm bay và năm chóp nón nhọn vươn lên đỉnh bốn mươi bốn mét giữa sương gió Xứ Bóng Tối."
+        "id": "part_fortress",
+        "name_en": "Ritual Courtyard, Zig-Zag Stairs & Cliff-Rising Round Towers",
+        "name_vi": "Sân Lễ Đài, Thang Zíc Zắc & Tháp Tròn Mọc Từ Vách",
+        "summary_en": "Crenellated 16 m courtyard with a stone altar bearing the crimson spear; a two-flight stair from the sea landing; two cone-roofed round towers rising from the basalt cliff.",
+        "summary_vi": "Sân lễ đài 16 m có lan can răng cưa, bệ thờ đá cắm ngọn thương đỏ; thang 2 đoạn từ bến biển lên; 2 tháp tròn chóp nón mọc từ vách bazan."
+      },
+      {
+        "dir": [
+          0,
+          7.0,
+          0
+        ],
+        "id": "part_keep",
+        "name_en": "Upper Citadel & Five-Spired Gothic Keep (Spire ≈ 39.5 m)",
+        "name_vi": "Thượng Thành & Điện Gothic 5 Chóp Nón (Chóp ≈ 39,5 m)",
+        "summary_en": "19.5 m upper citadel, Gothic keep with pointed portal and lancet windows, a tall central cone-roofed tower, four corner turrets and three banners.",
+        "summary_vi": "Thượng thành 19,5 m, điện Gothic cửa vòm nhọn và cửa sổ lancet, tháp tròn giữa chóp nón cao nhất, 4 tháp góc, 3 cờ."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\singularity-dun-scaith\\clockwork\\singularity-dun-scaith.glb",
@@ -119,10 +141,12 @@
     "episode_number": null,
     "duration_sec": 8.0,
     "fps": 24,
+    "mood": "golden_hour",
     "vfx_preset": "arcane_embers",
     "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
     "source_glb_path": null,
     "voice_track_path": null,
     "bgm_track_path": null,

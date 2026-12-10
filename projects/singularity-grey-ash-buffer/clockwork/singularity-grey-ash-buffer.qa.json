@@ -1,0 +1,165 @@
+{
+  "triangles": 181404,
+  "unique_triangles": 126902,
+  "closed": {
+    "GAB_cutaway_geological_block": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 76416,
+      "z_min": 0.0,
+      "z_max": 23.6
+    },
+    "GAB_skyscraper_spire": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 1632,
+      "z_min": 21.606,
+      "z_max": 54.206
+    },
+    "GAB_skyscraper_artdeco": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 396,
+      "z_min": 22.806,
+      "z_max": 55.006
+    },
+    "GAB_railway_viaduct_deck": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 120,
+      "z_min": 14.05,
+      "z_max": 15.66
+    },
+    "GAB_diesel_train": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 1638,
+      "z_min": 15.4371,
+      "z_max": 18.79
+    },
+    "GAB_armored_core": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 376,
+      "z_min": 22.8052,
+      "z_max": 35.88
+    },
+    "GAB_radar_pedestal": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 168,
+      "z_min": 34.66,
+      "z_max": 48.95
+    },
+    "GAB_turbine_tower_1": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 470,
+      "z_min": 21.815,
+      "z_max": 50.5967
+    },
+    "GAB_turbine_tower_2": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 470,
+      "z_min": 20.215,
+      "z_max": 45.8969
+    }
+  },
+  "out_of_envelope": [],
+  "overlaps": {
+    "geo_vs_skyscrapers": 0,
+    "geo_vs_viaduct_deck": 0,
+    "geo_vs_rail_piers": 0,
+    "geo_vs_shacks": 0,
+    "geo_vs_turbines": 0,
+    "spire_vs_artdeco": 0,
+    "skyscrapers_vs_bridge": 0,
+    "skyscrapers_vs_rubble": 0,
+    "north_truss_vs_skyscrapers": 0,
+    "north_truss_vs_bastions": 0,
+    "rebar_vs_bridge": 0,
+    "bridge_vs_viaduct": 0,
+    "bridge_vs_river_boulders": 0,
+    "viaduct_deck_vs_piers": 0,
+    "train_vs_viaduct_deck": 0,
+    "train_vs_portals": 0,
+    "viaduct_vs_shacks": 0,
+    "blast_wall_vs_viaduct": 0,
+    "blast_wall_vs_shacks": 0,
+    "blast_wall_vs_vehicles": 0,
+    "bastions_vs_portals": 0,
+    "bastions_vs_armored_core": 0,
+    "construction_rig_vs_bastions": 0,
+    "construction_rig_vs_core": 0,
+    "aa_turret_vs_shacks": 0,
+    "turrets_vs_bastions": 0,
+    "turrets_vs_flak_tower": 0,
+    "flak_tower_vs_blast_and_shacks": 0,
+    "sam_vs_bastions_and_core": 0,
+    "helipad_vs_shacks": 0,
+    "pillboxes_vs_bastions": 0,
+    "pillboxes_vs_blast_wall": 0,
+    "pillboxes_vs_shacks": 0,
+    "vehicles_vs_props": 0,
+    "armored_core_vs_ramp": 0,
+    "armored_core_vs_dome": 0,
+    "armored_core_vs_helipad": 0,
+    "armored_core_vs_radar_pedestal": 0,
+    "radar_dish_vs_pedestal": 0,
+    "radar_dish_vs_masts": 0,
+    "turbines_vs_helipad": 0,
+    "turbines_vs_bastions": 0
+  },
+  "parapet_height_m": 0.9,
+  "parts_norm": {
+    "skyscraper_spire": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "lean_deg": 0.0404,
+      "base_center_err_m": 0.0
+    },
+    "skyscraper_artdeco": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "lean_deg": 0.0,
+      "base_center_err_m": 0.0
+    },
+    "e8a_rubble_pile_redo": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "lean_deg": 0.0405,
+      "base_center_err_m": 0.0
+    },
+    "diesel_train": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "lean_deg": 0.0995,
+      "base_center_err_m": 0.0
+    }
+  },
+  "fortress": {
+    "helipad_has_h_mark": true,
+    "blocked_firing_arcs": [],
+    "air_defense_units": 5
+  },
+  "traffic": {
+    "bridge_pylons": 2,
+    "bridge_suspender_pairs": 20,
+    "hazard_tunnel_portals": 3,
+    "blocked_mouths": []
+  },
+  "train": {
+    "car_count": 3
+  },
+  "grounding": {
+    "floating_items": []
+  },
+  "geology": {
+    "main_river_max_floor_z": 4.306,
+    "north_rift_max_floor_z": 6.38,
+    "sw_island_pad_z": 15.5,
+    "nw_island_pad_z": 21.6,
+    "khu9_courtyard_z": 22.8
+  }
+}

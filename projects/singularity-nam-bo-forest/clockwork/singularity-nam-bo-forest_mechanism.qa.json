@@ -1,0 +1,197 @@
+{
+  "triangles": 795660,
+  "gears_count": 56,
+  "spinners_count": 19,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 6696,
+      "faces": 13368,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_lagoon_tray_and_glass": {
+      "verts": 28,
+      "faces": 38,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_armored_karst_cliffs": {
+      "verts": 3802,
+      "faces": 7600,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_skylight_armor_crags": {
+      "verts": 372,
+      "faces": 620,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_cave_brass_floor": {
+      "verts": 642,
+      "faces": 1280,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_cave_shelter_ledge": {
+      "verts": 810,
+      "faces": 1600,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_stream_wave_0": {
+      "verts": 318,
+      "faces": 624,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_stream_wave_1": {
+      "verts": 318,
+      "faces": 624,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_stream_wave_2": {
+      "verts": 318,
+      "faces": 624,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_dau_rai_armored_trunk": {
+      "verts": 4966,
+      "faces": 9416,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_armored_karst_peak_0": {
+      "verts": 59,
+      "faces": 98,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_armored_karst_peak_1": {
+      "verts": 36,
+      "faces": 60,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_armored_karst_peak_2": {
+      "verts": 61,
+      "faces": 102,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_armored_karst_peak_3": {
+      "verts": 22,
+      "faces": 36,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_armored_karst_peak_4": {
+      "verts": 61,
+      "faces": 102,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_horn_stone_0": {
+      "verts": 672,
+      "faces": 1336,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_horn_stone_1": {
+      "verts": 672,
+      "faces": 1336,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_horn_stone_2": {
+      "verts": 672,
+      "faces": 1336,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_horn_stone_3": {
+      "verts": 672,
+      "faces": 1336,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_horn_stone_4": {
+      "verts": 672,
+      "faces": 1336,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_horn_stone_5": {
+      "verts": 672,
+      "faces": 1336,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_horn_stone_6": {
+      "verts": 672,
+      "faces": 1336,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "open_augers": [],
+  "gear_wall_overlaps": [],
+  "floating_augers": [],
+  "top_exposed_augers": [],
+  "skylight_crag_count": 31,
+  "skylight_tilt_deg": 35.31,
+  "tree_detached_islands": 0,
+  "max_root_ground_gap_m": -0.28,
+  "canopy_span_x_m": 15.985,
+  "canopy_span_y_m": 16.492,
+  "canopy_xy_aspect": 0.9693,
+  "dau_rai_apex_z_m": 24.769,
+  "horn_stones_qa": {
+    "shape_kinds": [
+      "pentagon_slab",
+      "kidney_oval",
+      "trapezoid_step",
+      "hex_table",
+      "rhomboid_block",
+      "tri_fan_slab",
+      "heptagon_slab"
+    ],
+    "stone_xy_m": [
+      [
+        3.85,
+        -0.65
+      ],
+      [
+        4.95,
+        -2.95
+      ],
+      [
+        5.65,
+        -5.25
+      ],
+      [
+        7.25,
+        -7.45
+      ],
+      [
+        8.65,
+        -9.8
+      ],
+      [
+        10.65,
+        -12.05
+      ],
+      [
+        12.65,
+        -14.35
+      ]
+    ],
+    "max_hook_rise_m": 0.0162,
+    "material": "CW_matte_horn_metal",
+    "matte_roughness_base": 0.7,
+    "matte_metallic": 0.76
+  }
+}

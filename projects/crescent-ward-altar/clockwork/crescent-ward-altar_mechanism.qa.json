@@ -1,0 +1,69 @@
+{
+  "triangles": 452424,
+  "gears_count": 35,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 4810,
+      "faces": 5048,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_crescent_armor_main": {
+      "verts": 1022,
+      "faces": 926,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_crescent_armor_right": {
+      "verts": 694,
+      "faces": 626,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_jade_lake_glass": {
+      "verts": 1152,
+      "faces": 1152,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_band_0": {
+      "verts": 464,
+      "faces": 456,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_band_1": {
+      "verts": 464,
+      "faces": 456,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_band_2": {
+      "verts": 348,
+      "faces": 342,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_crescent_stele": {
+      "verts": 18919,
+      "faces": 38150,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_center_worm_shaft": {
+      "verts": 2792,
+      "faces": 2452,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "gear_wall_overlaps": [],
+  "escalator_gear_overlaps": [],
+  "all_four_horns_curved_augers": true,
+  "horns_4fold_err_m": 0.0,
+  "open_horn_sections": [],
+  "armor_max_z": 9.472,
+  "armor_max_r_bay": 22.069,
+  "stele_front_facing_sw_dot": 1.0
+}

@@ -1,10 +1,10 @@
 [
   {
     "id": "part_base",
-    "name_vi": "Đế Sa Bàn, Gờ Đá & 40 Trụ Lục Giác",
-    "name_en": "Diorama Base, Craggy Cliffs & 40 Hex Pillars",
-    "summary_vi": "Đế sa bàn 36×36 m với vách đá tai mèo phủ rêu xanh và hàng 40 trụ lục giác thép tán đinh viền ngoài.",
-    "summary_en": "36×36 m diorama base with mossy craggy cliffs and 40 perimeter riveted hexagonal steel pillars.",
+    "name_vi": "Sa Bàn Ghềnh Đá Xói Mòn 360° & Tuyến Đường Đá Cổ Vòng Quanh Tháp",
+    "name_en": "Solid 360° Eroded Gorge Diorama & Looping Flagstone Promenade",
+    "summary_vi": "Khay sa bàn 45×45 m đúc đặc kín 360°, hai bên bờ sông xói mòn ghềnh đá rêu tự nhiên và đường lát phiến đá cổ uốn vòng quanh tòa tháp.",
+    "summary_en": "Closed 45×45 m 360° diorama with naturally eroded mossy riverbanks on both shores and a curving flagstone promenade looping around the pagoda.",
     "dir": [
       0,
       0.0,
@@ -13,10 +13,10 @@
   },
   {
     "id": "part_bridge_docks",
-    "name_vi": "Cầu Vòm Đá, Đường Lát, Nhà Thủy Tạ & Bến Gỗ",
-    "name_en": "Stone Arch Bridge, Cobble Paths, Pavilion & Wooden Docks",
-    "summary_vi": "Cầu vòm đá rêu nhịp 6 m bắc qua sông Behadona, đường đá cuội uốn lượn, nhà thủy tạ ngói lưu ly, hai bến thuyền gỗ và 8 đèn đá cổ 4 tầng.",
-    "summary_en": "6 m mossy stone arch bridge over the Behadona River, winding cobblestone paths, glazed-tile ferry pavilion, twin wooden docks and 8 four-tier stone lanterns.",
+    "name_vi": "Cầu Vòm Đá Rêu, Đình Thủy Tạ, 2 Bến Đậu Gỗ Nhô Ra Sông & 9 Đèn Đá",
+    "name_en": "Mossy Stone Arch Bridge, Ferry Pavilion, Twin River Piers & 9 Lanterns",
+    "summary_vi": "Cầu vòm đá cổ chạm mây xoắn, Đình Thủy Tạ mái lưu ly khóa cột 0,0°, bến gỗ Nam vươn 4,2 m ra sông đón đò, bến gỗ Đông và 9 đèn đá cổ.",
+    "summary_en": "Carved cloud-scroll stone arch bridge, column-locked glazed Ferry Pavilion, 4.2 m South wooden river landing pier, East pier and 9 stone lanterns.",
     "dir": [
       0,
       1.6,
@@ -25,49 +25,49 @@
   },
   {
     "id": "part_foliage_boat",
-    "name_vi": "Dòng Sông Ngọc, Thuyền Rồng & Rừng Phong Đỏ Nilanda",
-    "name_en": "Jade River, Dragon Canopy Boat & Red Maple Forest",
-    "summary_vi": "Khúc sông Behadona nước ngọc bích vờn sương mù, thuyền mui gỗ đầu rồng không người neo giữa dòng và 15 cây phong đỏ Nilanda tán tròn.",
-    "summary_en": "Jade-green Behadona River wreathed in mist, an unmanned dragon-prow wooden canopy boat mid-stream, and 15 round-crowned crimson Nilanda maples.",
+    "name_vi": "Đại Giang Behadona, Thuyền Đầu Rồng & 18 Cây Phong Nilanda",
+    "name_en": "Jade Behadona River, Dragon Canopy Boat & 18 Nilanda Maples",
+    "summary_vi": "Dòng sông Behadona xanh ngọc bích có mặt cắt kính hai rìa, thuyền đầu rồng treo đèn ngọc nổi thoáng và 18 cổ thụ phong thu Nilanda.",
+    "summary_en": "Translucent jade Behadona River with glass cutaways, lantern-hung dragon canopy boat and 18 crimson-autumn Nilanda maples.",
     "dir": [
       0,
-      3.0,
+      3.2,
       0
     ]
   },
   {
     "id": "part_plinth",
-    "name_vi": "Bệ Đá Rêu 2 Cấp, 8 Phù Điêu & Bậc Thang Đôi",
-    "name_en": "Two-Tier Mossy Plinth, 8 Medallions & Split Staircase",
-    "summary_vi": "Bệ đá xanh 2 cấp (12,4×12,4 m và 11×11 m) khảm 8 phù điêu tròn trên vách đứng, lan can đá chạm trổ và bậc thang chính tách đôi tại chiếu nghỉ.",
-    "summary_en": "Two-tier bluestone plinth (12.4×12.4 m and 11×11 m) with 8 round relief medallions, carved stone balustrades and a split main staircase.",
+    "name_vi": "Đế Bảo Lầu Tu-Di Rêu Phong 2 Cấp T2 ⊂ T1, Hốc Vòm Nước, 8 Thang & Lan Can",
+    "name_en": "Moss-Draped 2-Tier Sumeru Bastion, Water Grotto, 8 Stairs & Balustrades",
+    "summary_vi": "Đế đá rêu phong cổ kính 2 cấp T2 ⊂ T1 giật phào Tu-Di, hốc vòm đá cổ sát nước, 8 phù điêu tròn, 8 cầu thang liền mạch và lan can 0,90 m.",
+    "summary_en": "Ancient moss-draped 2-tier Sumeru stone bastion T2 ⊂ T1, waterline grotto arches, 8 medallions, 8 unbroken staircases and 0.90 m balustrades.",
     "dir": [
       0,
-      4.5,
+      4.8,
       0
     ]
   },
   {
     "id": "part_pagoda_lower",
-    "name_vi": "Thân Dưới Bảo Tháp (Tầng Trệt & Lầu 1)",
-    "name_en": "Pagoda Lower Body (Ground & First Upper Floor)",
-    "summary_vi": "Tầng trệt 10×10 m cột gỗ lim cửa vòm gỗ chạm, lầu 1 rộng 8×8 m với 4 khung cửa sổ tròn cổ điển.",
-    "summary_en": "10×10 m ironwood ground floor with arched portals and an 8×8 m first upper floor featuring 4 circular lattice windows.",
+    "name_vi": "Thân Dưới Bảo Lầu (Chính Điện, 4 Hiên Dực Lầu & Lầu 2)",
+    "name_en": "Pagoda Lower Halls, Cross Wing Porches & Second-Floor Gallery",
+    "summary_vi": "Chính điện gỗ lim Tầng 1 kèm Tiền/Hậu Hiên & Tả/Hữu Dực Lầu mái ngói lưu ly xanh cùng hành lang Lầu 2 treo hoành phi chữ vàng.",
+    "summary_en": "Ironwood Ground Hall with four cross wing/porch pavilions, cyan-jade glazed roof and cantilevered Second-Floor gallery with gilded plaque.",
     "dir": [
       0,
-      6.2,
+      6.4,
       0
     ]
   },
   {
     "id": "part_pagoda_crown",
-    "name_vi": "Thân Trên, 4 Tầng Mái Lưu Ly, 12 Đèn Lồng & Chóp Hồ Lô",
-    "name_en": "Upper Floor, 4 Glazed Roof Tiers, 12 Lanterns & Gourd Spire",
-    "summary_vi": "Lầu 2 rộng 6×6 m với 4 cửa sổ tròn, 4 tầng mái ngói lưu ly xanh 4 đao cong vút treo 12 đèn lồng gỗ và chóp đỉnh hồ lô đồng thau vươn tới 30 m.",
-    "summary_en": "6×6 m second upper floor with 4 circular windows, 4 cyan glazed roof tiers with sweeping upturned eaves, 12 hanging lanterns and a 30 m brass gourd spire.",
+    "name_vi": "Thượng Các Lầu 3, Mái Đỉnh Yết Sơn Chữ Thập, 16 Đèn Lồng & Chóp Đồng",
+    "name_en": "Third-Floor Pavilion, Cross-Gable Crown Roof, 16 Lanterns & Bronze Spire",
+    "summary_vi": "Thượng các Lầu 3, mái lưu ly Lầu 2–3 đỉnh chữ thập 4 đầu hồi khóa cột 0,000°, 16 đèn lồng lụa vàng ấm và chóp Tướng Luân 22,4 m.",
+    "summary_en": "Third-floor gallery, column-locked cross-gable Xieshan glazed crown roof, 16 warm silk hanging lanterns and 22.4 m bronze finial spire.",
     "dir": [
       0,
-      8.0,
+      8.2,
       0
     ]
   }

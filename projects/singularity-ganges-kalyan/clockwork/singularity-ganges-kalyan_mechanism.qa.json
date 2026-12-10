@@ -1,0 +1,101 @@
+{
+  "triangles": 533658,
+  "gears_count": 34,
+  "spinners_count": 6,
+  "l_house_unified": true,
+  "furnace_mouth_to_anvil_dot": 0.9082,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 456,
+      "faces": 494,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_stair_left_solid": {
+      "verts": 36,
+      "faces": 20,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_stair_right_solid": {
+      "verts": 28,
+      "faces": 16,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_quench_trough": {
+      "verts": 144,
+      "faces": 156,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_river_boat_hull": {
+      "verts": 172,
+      "faces": 180,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_ganges_wave_0": {
+      "verts": 509,
+      "faces": 457,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_ganges_wave_1": {
+      "verts": 509,
+      "faces": 457,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_ganges_wave_2": {
+      "verts": 509,
+      "faces": 457,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_l_workshop_plinth": {
+      "verts": 1932,
+      "faces": 2088,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_armored_gable_roof": {
+      "verts": 5146,
+      "faces": 5144,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_anvil_bronze_pedestal": {
+      "verts": 1334,
+      "faces": 1302,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_anvil_292bce": {
+      "verts": 36,
+      "faces": 34,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wootz_furnace_dome": {
+      "verts": 1500,
+      "faces": 1442,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_furnace_hearth": {
+      "verts": 776,
+      "faces": 786,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "open_augers": [],
+  "gear_wall_overlaps": [],
+  "tree_open_edges": 0,
+  "tree_detached_islands": 0,
+  "canopy_span_x_m": 15.69,
+  "canopy_span_y_m": 14.423,
+  "canopy_xy_aspect": 0.9193
+}

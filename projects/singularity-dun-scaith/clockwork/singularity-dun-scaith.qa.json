@@ -1,0 +1,210 @@
+{
+  "closed": {
+    "DS_sea_water": {
+      "non_manifold_edges": 0,
+      "edges": 22464
+    },
+    "DS_cliff_core_left": {
+      "non_manifold_edges": 0,
+      "edges": 5852
+    },
+    "DS_cliff_core_right": {
+      "non_manifold_edges": 0,
+      "edges": 8688
+    },
+    "DS_basalt_left": {
+      "non_manifold_edges": 0,
+      "edges": 13653
+    },
+    "DS_basalt_right": {
+      "non_manifold_edges": 0,
+      "edges": 22475
+    },
+    "DS_basalt_stumps": {
+      "non_manifold_edges": 0,
+      "edges": 2678
+    },
+    "DS_black_crags_right": {
+      "non_manifold_edges": 0,
+      "edges": 2313
+    },
+    "DS_rubble": {
+      "non_manifold_edges": 0,
+      "edges": 12273
+    },
+    "DS_grass_cap": {
+      "non_manifold_edges": 0,
+      "edges": 19156
+    },
+    "DS_longship": {
+      "non_manifold_edges": 0,
+      "edges": 1395
+    },
+    "DS_bridge": {
+      "non_manifold_edges": 0,
+      "edges": 105
+    },
+    "DS_bridge_trim": {
+      "non_manifold_edges": 0,
+      "edges": 576
+    },
+    "DS_cone_0": {
+      "non_manifold_edges": 0,
+      "edges": 168
+    },
+    "DS_cone_1": {
+      "non_manifold_edges": 0,
+      "edges": 168
+    },
+    "DS_cone_2": {
+      "non_manifold_edges": 0,
+      "edges": 168
+    },
+    "DS_cone_3": {
+      "non_manifold_edges": 0,
+      "edges": 168
+    },
+    "DS_cone_4": {
+      "non_manifold_edges": 0,
+      "edges": 168
+    },
+    "DS_cone_5": {
+      "non_manifold_edges": 0,
+      "edges": 168
+    },
+    "DS_cone_6": {
+      "non_manifold_edges": 0,
+      "edges": 168
+    },
+    "DS_cone_7": {
+      "non_manifold_edges": 0,
+      "edges": 168
+    }
+  },
+  "floating": [],
+  "triangles": 214718,
+  "out_of_tray": [],
+  "axis_aligned": {
+    "DS_gate_tower_0": 1.0,
+    "DS_gate_tower_1": 1.0,
+    "DS_gate_block": 1.0,
+    "DS_gate_road": 1.0,
+    "DS_bridge": 1.0,
+    "DS_bridge_trim": 1.0,
+    "DS_court_citadel": 1.0,
+    "DS_keep_hall": 0.929,
+    "DS_stairs": 1.0
+  },
+  "gate_passable": true,
+  "stair_clear": true,
+  "drawbridge_qa": {
+    "chasm_open": true,
+    "headroom_clear": true,
+    "gallows_fortress_side": true,
+    "leaf_spans_chasm": true
+  },
+  "counts": {
+    "surf": 247,
+    "whitecaps": 68,
+    "columns_left": 626,
+    "columns_right": 1124,
+    "columns_stumps": 125,
+    "fractured_columns": 839,
+    "rubble": 209,
+    "fallen_columns": 19,
+    "heather": 360,
+    "drawbridge_chasm_width_m": 7.0,
+    "corbels": 186,
+    "stair_steps": 54,
+    "cones": 8
+  },
+  "no_braziers_or_indigo_orb": true,
+  "basalt_qa": {
+    "flat_top_columns": 0,
+    "polygon_side_kinds": 5,
+    "polygon_sides_sorted": [
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "radius_cv": 0.309,
+    "stepped_or_slanted_columns": 1875,
+    "right_toe_black_crags": 23,
+    "right_toe_max_span_m": 7.68,
+    "surf_shards": 209
+  },
+  "left_island_qa": {
+    "interior_undulation_m": 0.819,
+    "rim_drop_m": 2.188,
+    "ochre_rim_faces": 1099,
+    "turf_material_zones": 5,
+    "wild_grass_tufts": 1395,
+    "heather_clumps": 360,
+    "heather_floating": 0,
+    "gate_road_clear": true
+  },
+  "landmarks": {
+    "ship": [
+      -7.345,
+      -11.93,
+      1.5
+    ],
+    "gate_tower_0": [
+      -23.5,
+      -4.6,
+      25.6
+    ],
+    "gate_tower_1": [
+      -23.5,
+      6.6,
+      26.4
+    ],
+    "arch_crown": [
+      -5.5,
+      -1.2,
+      15.8
+    ],
+    "cone_0": [
+      14.75,
+      17.3,
+      53.0
+    ],
+    "cone_1": [
+      10.0,
+      14.0,
+      40.5
+    ],
+    "cone_2": [
+      19.5,
+      14.0,
+      40.5
+    ],
+    "cone_3": [
+      10.0,
+      20.6,
+      40.5
+    ],
+    "cone_4": [
+      19.5,
+      20.6,
+      40.5
+    ],
+    "cone_5": [
+      26.5,
+      18.8,
+      38.5
+    ],
+    "cone_6": [
+      27.6,
+      10.5,
+      32.5
+    ],
+    "cone_7": [
+      7.6,
+      13.0,
+      34.5
+    ]
+  }
+}

@@ -1,25 +1,62 @@
-{
-  "slug": "singularity-ganges-kalyan",
-  "parts": [
-    {
-      "id": "part_embankment",
-      "label_vi": "Nền đất 17×13 m, kè đá xếp, bến sông & 2 cầu thang 8/6 bậc"
-    },
-    {
-      "id": "part_boat_trough",
-      "label_vi": "Thuyền gỗ 4,5 m trống không người, dây buộc & máng tôi đá"
-    },
-    {
-      "id": "part_sheds",
-      "label_vi": "Hai lán xưởng rèn chữ L tường đất sét nứt & mái tranh"
-    },
-    {
-      "id": "part_forge_props",
-      "label_vi": "Đe trên gốc cây, lò Ukku vòm đất, 4 giá binh khí & 14 vò đất"
-    },
-    {
-      "id": "part_tamarind_tree",
-      "label_vi": "Cây me cổ thụ thân xoắn cao 14 m, tán rộng Ø 16 m"
-    }
-  ]
-}
+[
+  {
+    "id": "part_embankment",
+    "name_vi": "Bệ Đất Bồi Kè Đá Ven Sông Hằng, Bến Nước Rải Sỏi & Sân Phiến Đá Sa Thạch",
+    "name_en": "Alluvial Ganges Embankment, Mossy Stone Retaining Walls, Pebbled River & Sandstone Courtyard",
+    "summary_vi": "Bệ đất bồi phù sa đúc đặc 2-manifold kết hợp kè đá hộc cổ rêu phong, dải nước sông Hằng trong trẻo rải sỏi cuội và mặt sân lát phiến đá sa thạch.",
+    "summary_en": "Watertight 2-manifold alluvial earth embankment with mossy stone retaining corners, clear pebbled Ganges river channel and sandstone flagstone courtyard.",
+    "dir": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  {
+    "id": "part_boat_trough",
+    "name_vi": "Thuyền Gỗ Nan Hai Đầu Nhọn, Hai Cầu Thang Đá & Bể Đá Nước Tôi Thép",
+    "name_en": "Clinker Wooden River Boat, Twin Stone Staircases & Rectangular Stone Quench Trough",
+    "summary_vi": "Thuyền gỗ nan hai đầu nhọn buộc dây neo sát bến (0 nhân vật), 2 cầu thang bậc đá sa thạch (8 bậc trái, 6 bậc phải) và bể đá chữ nhật đựng nước tôi thép.",
+    "summary_en": "Double-ended clinker wooden river boat moored by rope, 8-step left and 6-step right sandstone staircases, and carved stone quench trough.",
+    "dir": [
+      0,
+      1.8,
+      0
+    ]
+  },
+  {
+    "id": "part_sheds",
+    "name_vi": "Nhà Xưởng Chữ L Nối Liền, Ổ Rơm Góc Ngủ & Mái Tranh Đắp Đất Xơ Xác",
+    "name_en": "Unified L-Shaped Mud Workshop, Corner Straw Sleeping Pallet & Weathered Mud-Thatch Roof",
+    "summary_vi": "Ngôi nhà chữ L nối liền 1 khối khung cột gỗ chống xiên, góc trong trải ổ rơm ngủ mộc mạc, mái tranh trát bùn đất xơ xác có đôi chỗ lủng lộ mè tre.",
+    "summary_en": "Single connected L-shaped timber-and-mud house with a rustic corner straw sleeping bed and weathered mud-daubed thatch roof with worn holes exposing bamboo laths.",
+    "dir": [
+      0,
+      3.8,
+      0
+    ]
+  },
+  {
+    "id": "part_forge_props",
+    "name_vi": "Lò Bùn Đất Quay Sang Đe, Đe Sắt Gốc Gỗ, Búa Ngoài Sân & Nông Cụ Dao Rựa",
+    "name_en": "Mud-Plastered Furnace Facing Anvil, Stump Anvil, Courtyard Hammers & Village Farm Tools",
+    "summary_vi": "Lò bầu trét kín bùn đất quay cửa lửa sang trái về phía đe sắt chính, búa tạ & búa tay ngoài sân, 1 đe phụ nhỏ cùng cuốc, liềm, mai và dao rựa dân dã.",
+    "summary_en": "Mud-plastered clay furnace facing left toward the main stump anvil, courtyard sledgehammers, single small shed anvil, hoes, sickles, spades and village billhooks.",
+    "dir": [
+      0,
+      5.8,
+      0
+    ]
+  },
+  {
+    "id": "part_tamarind_tree",
+    "name_vi": "Đại Thụ Me Cổ Thụ Thân Xoắn Rễ Bạnh Tỏa Tán Che Rợp Xưởng Rèn",
+    "name_en": "Ancient Gnarled Tamarind Tree with Buttress Roots & Spreading Compound Canopy",
+    "summary_vi": "Cây me cổ thụ thân xoắn gân guốc rễ bạnh lớn bám giữa sân đá, vươn cành tỏa tán lá kép xanh mướt che rợp hai mái nhà tranh.",
+    "summary_en": "Ancient gnarled tamarind tree with wide buttress roots anchored on the courtyard stone, spreading its compound green canopy above both thatched roofs.",
+    "dir": [
+      0,
+      8.2,
+      0
+    ]
+  }
+]

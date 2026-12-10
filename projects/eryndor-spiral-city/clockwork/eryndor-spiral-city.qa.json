@@ -1,0 +1,200 @@
+{
+  "triangles": 388348,
+  "unique_triangles": 241816,
+  "closed": {
+    "ESR_plinth_solid": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 116,
+      "z_min": 0.0,
+      "z_max": 6.28
+    },
+    "ESR_plinth_snow": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 1728,
+      "z_min": 6.02,
+      "z_max": 8.2139
+    },
+    "ESR_outer_curtain_wall": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 11232,
+      "z_min": 6.29,
+      "z_max": 12.15
+    },
+    "ESR_frozen_canal": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 1024,
+      "z_min": 10.1,
+      "z_max": 11.58
+    },
+    "ESR_lower_terrace_wall": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 1024,
+      "z_min": 10.05,
+      "z_max": 12.15
+    },
+    "ESR_mountain_trail": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 1284,
+      "z_min": 12.14,
+      "z_max": 29.52
+    },
+    "ESR_summit_mountain": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 29520,
+      "z_min": 12.158,
+      "z_max": 32.6771
+    },
+    "ESR_summit_plaza": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 576,
+      "z_min": 27.1,
+      "z_max": 29.52
+    }
+  },
+  "out_of_envelope": [],
+  "overlaps": {
+    "plinth_vs_plinth_snow": 0,
+    "outer_wall_vs_plinth_snow": 0,
+    "canal_vs_outer_wall": 0,
+    "canal_vs_lower_wall": 0,
+    "ice_floes_vs_bridges": 0,
+    "ice_floes_vs_outer_wall": 0,
+    "ice_floes_vs_lower_wall": 0,
+    "bridges_vs_canal_ice": 0,
+    "bridges_vs_outer_wall": 0,
+    "bridges_vs_lower_wall": 0,
+    "houses_vs_outer_wall": 0,
+    "houses_vs_bridges": 0,
+    "houses_vs_canal": 0,
+    "houses_vs_summit_mountain": 0,
+    "houses_vs_summit_plaza": 0,
+    "houses_vs_crags": 0,
+    "pines_vs_bridges": 0,
+    "pines_vs_canal": 0,
+    "pines_vs_houses": 0,
+    "pines_vs_crags": 0,
+    "lamps_vs_houses": 0,
+    "lamps_vs_pines": 0,
+    "ladders_vs_houses": 0,
+    "ladders_vs_mountain": 0,
+    "ladders_vs_pines": 0,
+    "ladders_vs_lamps": 0,
+    "mountain_trail_vs_houses": 0,
+    "mountain_trail_vs_pines": 0,
+    "mountain_trail_vs_crags": 0,
+    "mountain_trail_vs_tower": 0,
+    "tower_vs_summit_plaza": 0,
+    "tower_vs_summit_mountain": 0,
+    "tower_vs_summit_balustrade": 0
+  },
+  "balustrade_height_m": 0.88,
+  "walls_and_canal": {
+    "outer_blind_arches": 36,
+    "ice_floes_count": 36,
+    "ice_floes_non_manifold": 0,
+    "mid_blind_arches": 0,
+    "dark_rock_crags_count": 33
+  },
+  "houses": {
+    "count": 10,
+    "guardhouse_count": 4,
+    "total_buildings": 14,
+    "max_building_center_r": 21.95,
+    "variant_count": 6,
+    "stone_chimney_count": 15,
+    "total_open_edges": 0,
+    "total_non_manifold_edges": 0,
+    "max_lean_deg": 0.0,
+    "max_base_offset_m": 0.0,
+    "window_emission_strength": 0.46,
+    "floating_houses": []
+  },
+  "pines": {
+    "count": 59,
+    "variant_count": 3,
+    "total_open_edges": 0,
+    "total_non_manifold_edges": 0,
+    "max_lean_deg": 0.0,
+    "max_base_offset_m": 0.0,
+    "floating_pines": []
+  },
+  "traffic": {
+    "flights": {
+      "outer_stair_south": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 37.71
+      },
+      "outer_stair_east": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 37.71
+      },
+      "outer_stair_north": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 37.71
+      },
+      "outer_stair_west": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 37.71
+      },
+      "bridge_south": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 10.43,
+        "center_r": 26.35
+      },
+      "bridge_east": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 10.43,
+        "center_r": 26.35
+      },
+      "bridge_north": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 10.43,
+        "center_r": 26.35
+      },
+      "bridge_west": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 10.43,
+        "center_r": 26.35
+      },
+      "mountain_trail": {
+        "end_piers": 4,
+        "cheek_overhang_m": 0.0,
+        "slope_deg": 7.5
+      }
+    },
+    "stone_bridges": 4,
+    "arched_portals": 4,
+    "guardhouses": 4,
+    "trail_railing_posts": 47,
+    "summit_railing_join_gap_m": 0.0,
+    "lamp_railing_max_offset_m": 1e-06,
+    "house_climbing_ladders": 5,
+    "blocked_mouths": [],
+    "inner_cliff_gap_samples": [],
+    "outer_under_gap_samples": [],
+    "min_road_pass_width_m": 1.43
+  },
+  "clocktower": {
+    "concentric_plaza_offset_m": 0.0,
+    "zodiac_eccentricity_m": 0.0,
+    "zodiac_medallions_radial_std_m": 0.0,
+    "clock_facing_pos_x_dot": 1.0,
+    "tower_scale": 0.8
+  }
+}

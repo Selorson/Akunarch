@@ -25,7 +25,68 @@
   "audio_paths": [],
   "manga_plates": [],
   "clockwork": {
-    "parts": [],
+    "parts": [
+      {
+        "dir": [
+          0,
+          0.0,
+          0
+        ],
+        "id": "part_embankment",
+        "name_en": "Alluvial Ganges Embankment, Mossy Stone Retaining Walls, Pebbled River & Sandstone Courtyard",
+        "name_vi": "Bệ Đất Bồi Kè Đá Ven Sông Hằng, Bến Nước Rải Sỏi & Sân Phiến Đá Sa Thạch",
+        "summary_en": "Watertight 2-manifold alluvial earth embankment with mossy stone retaining corners, clear pebbled Ganges river channel and sandstone flagstone courtyard.",
+        "summary_vi": "Bệ đất bồi phù sa đúc đặc 2-manifold kết hợp kè đá hộc cổ rêu phong, dải nước sông Hằng trong trẻo rải sỏi cuội và mặt sân lát phiến đá sa thạch."
+      },
+      {
+        "dir": [
+          0,
+          1.8,
+          0
+        ],
+        "id": "part_boat_trough",
+        "name_en": "Clinker Wooden River Boat, Twin Stone Staircases & Rectangular Stone Quench Trough",
+        "name_vi": "Thuyền Gỗ Nan Hai Đầu Nhọn, Hai Cầu Thang Đá & Bể Đá Nước Tôi Thép",
+        "summary_en": "Double-ended clinker wooden river boat moored by rope, 8-step left and 6-step right sandstone staircases, and carved stone quench trough.",
+        "summary_vi": "Thuyền gỗ nan hai đầu nhọn buộc dây neo sát bến (0 nhân vật), 2 cầu thang bậc đá sa thạch (8 bậc trái, 6 bậc phải) và bể đá chữ nhật đựng nước tôi thép."
+      },
+      {
+        "dir": [
+          0,
+          3.8,
+          0
+        ],
+        "id": "part_sheds",
+        "name_en": "Unified L-Shaped Mud Workshop, Corner Straw Sleeping Pallet & Weathered Mud-Thatch Roof",
+        "name_vi": "Nhà Xưởng Chữ L Nối Liền, Ổ Rơm Góc Ngủ & Mái Tranh Đắp Đất Xơ Xác",
+        "summary_en": "Single connected L-shaped timber-and-mud house with a rustic corner straw sleeping bed and weathered mud-daubed thatch roof with worn holes exposing bamboo laths.",
+        "summary_vi": "Ngôi nhà chữ L nối liền 1 khối khung cột gỗ chống xiên, góc trong trải ổ rơm ngủ mộc mạc, mái tranh trát bùn đất xơ xác có đôi chỗ lủng lộ mè tre."
+      },
+      {
+        "dir": [
+          0,
+          5.8,
+          0
+        ],
+        "id": "part_forge_props",
+        "name_en": "Mud-Plastered 180° Furnace, 292 BCE Flat Hand-Forged Stump Anvil, Master Hammer & Village Farm Tools",
+        "name_vi": "Lò Bùn Đất Hướng 180°, Đe Sắt Rèn Tay 292 TCN, Búa Rèn Trên Thớt Gỗ & Nông Cụ Dao Rựa",
+        "summary_en": "Seamless mud-plastered clay furnace facing 180° toward the tamarind tree, low-profile 292 BCE hand-forged iron anvil with single master hammer on the mossy stump, and village farm tools.",
+        "summary_vi": "Lò bầu trét kín bùn đất liền khối quay cửa 180° về phía cây me & đe chính, khối đe sắt rèn tay dáng dẹp thời 292 TCN kèm đúng 1 cây búa rèn trên thớt gỗ, cuốc, liềm, mai và dao rựa."
+      },
+      {
+        "dir": [
+          0,
+          8.2,
+          0
+        ],
+        "id": "part_tamarind_tree",
+        "name_en": "Ancient Gnarled Tamarind Tree with Buttress Roots & Spreading Compound Canopy",
+        "name_vi": "Đại Thụ Me Cổ Thụ Thân Xoắn Rễ Bạnh Tỏa Tán Che Rợp Xưởng Rèn",
+        "summary_en": "Ancient gnarled tamarind tree with wide buttress roots anchored on the courtyard stone, spreading its compound green canopy above both thatched roofs.",
+        "summary_vi": "Cây me cổ thụ thân xoắn gân guốc rễ bạnh lớn bám giữa sân đá, vươn cành tỏa tán lá kép xanh mướt che rợp hai mái nhà tranh."
+      }
+    ],
     "glb_path": "E:\\Akunarch\\projects\\singularity-ganges-kalyan\\clockwork\\singularity-ganges-kalyan.glb",
     "intro_video_path": null,
     "pack_version": "0.1.0",
@@ -58,10 +119,12 @@
     "episode_number": null,
     "duration_sec": 8.0,
     "fps": 24,
+    "mood": "golden_hour",
     "vfx_preset": "arcane_embers",
     "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
     "source_glb_path": null,
     "voice_track_path": null,
     "bgm_track_path": null,

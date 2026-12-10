@@ -1,0 +1,165 @@
+{
+  "closed": {
+    "E5R_sea_water": {
+      "non_manifold_edges": 0,
+      "edges": 24
+    },
+    "E5R_tray_base": {
+      "non_manifold_edges": 0,
+      "edges": 24
+    },
+    "E5R_trireme_hull": {
+      "non_manifold_edges": 0,
+      "edges": 369
+    }
+  },
+  "triangles": 338842,
+  "unique_triangles": 338842,
+  "out_of_tray": [],
+  "floating": [],
+  "axis_aligned": {
+    "E5R_stair_central": 1.0,
+    "E5R_stair_left": 1.0,
+    "E5R_stair_right": 1.0,
+    "E5R_stair_tree_side": 1.0,
+    "E5R_temple_podium": 1.0,
+    "E5R_temple_cella": 1.0,
+    "E5R_temple_entablature": 1.0
+  },
+  "falls_min_z": {
+    "E5R_fall_W1_left": 0.21,
+    "E5R_fall_W1_left_crevice": 8.56,
+    "E5R_fall_W2_front": 0.26,
+    "E5R_fall_W2_front_crevice": 4.36,
+    "E5R_fall_W3_right": 0.34,
+    "E5R_fall_W3_right_crevice": 2.49,
+    "E5R_fall_W4_far_right": 0.41,
+    "E5R_fall_W4_far_right_crevice": 10.87,
+    "E5R_fall_W5_mid": 9.72,
+    "E5R_fall_W5_mid_crevice": 12.46,
+    "E5R_fall_W6_pedestal": 13.15,
+    "E5R_fall_W6_pedestal_crevice": 21.37
+  },
+  "statue_bases": {
+    "E5R_statue_fountain": 0.0,
+    "E5R_statue_S1": 0.01,
+    "E5R_statue_S2": 0.01
+  },
+  "overlaps": {
+    "rotunda_vs_exedra": 0,
+    "rotunda_vs_stair_left": 0,
+    "rotunda_vs_fountain": 0,
+    "stair_left_vs_exedra": 0,
+    "stair_central_vs_exedra": 0,
+    "stair_right_vs_exedra": 0,
+    "gate_vs_stair": 0,
+    "tree_vs_gate": 0,
+    "ship_vs_mountain": 0,
+    "ship_vs_crags": 0,
+    "ship_vs_foam": 0,
+    "ship_vs_fountain_lobe": 0,
+    "tree_vs_temple": 0,
+    "tree_vs_stairs": 0,
+    "temple_vs_stairs": 0,
+    "balustrade_vs_statues": 0,
+    "balustrade_vs_exedra": 0
+  },
+  "counts": {
+    "rock_cells": 14878,
+    "z_max": 27.26,
+    "waterfalls": 6,
+    "fall_crevices": 6,
+    "crags": 429,
+    "foam_patches": 101,
+    "ship_oars": 22,
+    "exedra_columns": 26,
+    "statue_stems": {
+      "E5R_statue_fountain": "e5r_fountain_group",
+      "E5R_statue_S1": "e5r_goddess",
+      "E5R_statue_S2": "e5r_statue"
+    },
+    "plaza_cornice_pts": 464,
+    "E5R_stair_central_steps": 13,
+    "E5R_stair_left_steps": 47,
+    "E5R_stair_right_steps": 38,
+    "E5R_stair_tree_side_steps": 9,
+    "stairs": 3,
+    "side_stairs": 1,
+    "tree_tris": 91959,
+    "tree_height": 13.55,
+    "tree_base_radius": 3.69,
+    "tree_base_offset": 0.0,
+    "tree_lean_deg": 1.3,
+    "balusters": 196,
+    "braziers": 4,
+    "statues_gold": 3,
+    "gate_columns": 2,
+    "temple_columns": 28,
+    "frieze_ornaments": 70,
+    "antefix": 52,
+    "drum_windows": 6,
+    "temple_roof_z": 36.95
+  },
+  "landmarks": {
+    "ship_mid": [
+      9.57,
+      4.85,
+      1.0
+    ],
+    "plaza_center_floor": [
+      -0.3,
+      19.3,
+      13.0
+    ],
+    "fountain_top": [
+      -0.4,
+      9.0,
+      18.3
+    ],
+    "exedra_roof_back": [
+      -6.439,
+      27.446,
+      16.6
+    ],
+    "rotunda_dome_top": [
+      -16.4,
+      21.0,
+      28.07
+    ],
+    "tree_top": [
+      14.8,
+      43.0,
+      39.35
+    ],
+    "statue_S1": [
+      -8.35,
+      32.35,
+      28.9
+    ],
+    "statue_S2": [
+      3.75,
+      32.35,
+      28.9
+    ],
+    "dome_apex": [
+      -2.3,
+      45.93,
+      43.2
+    ],
+    "temple_col_fl": [
+      -8.05,
+      36.3,
+      26.5
+    ],
+    "temple_col_fr": [
+      3.45,
+      36.3,
+      26.5
+    ],
+    "temple_far_col": [
+      3.45,
+      44.86,
+      26.5
+    ]
+  }
+}

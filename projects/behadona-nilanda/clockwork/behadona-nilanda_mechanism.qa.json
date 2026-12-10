@@ -1,0 +1,64 @@
+{
+  "triangles": 836952,
+  "gears_count": 42,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 17390,
+      "faces": 17390,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_faceted_buttresses": {
+      "verts": 34200,
+      "faces": 29610,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_river_rack_beam": {
+      "verts": 960,
+      "faces": 720,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_bastion_t1": {
+      "verts": 184,
+      "faces": 184,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_bastion_t2": {
+      "verts": 48,
+      "faces": 46,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_layer_0": {
+      "verts": 3328,
+      "faces": 3326,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_layer_1": {
+      "verts": 3328,
+      "faces": 3326,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_layer_2": {
+      "verts": 3328,
+      "faces": 3326,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_layer_3": {
+      "verts": 3328,
+      "faces": 3326,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "gear_wall_overlaps": [],
+  "out_of_chassis_trees": [],
+  "maple_min_xy_aspect": 0.8971
+}

@@ -1,0 +1,68 @@
+{
+  "unique_triangles": 434282,
+  "instanced_triangles": 500462,
+  "gears_count": 62,
+  "augers_count": 11,
+  "lead_screws_count": 4,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 1672,
+      "faces": 1858,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_meru_metal_massif": {
+      "verts": 1386,
+      "faces": 2584,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_lower_shrine_plinth": {
+      "verts": 32,
+      "faces": 24,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_left_cluster_plinth": {
+      "verts": 40,
+      "faces": 30,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_palace_plinth": {
+      "verts": 288,
+      "faces": 216,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_main_sanctum_podium": {
+      "verts": 40,
+      "faces": 30,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "open_augers": [],
+  "open_lead_screws": [],
+  "gear_wall_overlaps": [],
+  "dynamic_bob_overlaps": [],
+  "planetary_ring_protrusions_m": {
+    "CW_g_spire_ring_LS": 0.42,
+    "CW_g_s1_podium_ring": 0.354,
+    "CW_g_s1_waist_ring": 0.346,
+    "CW_g_s1_neck_ring": 0.319,
+    "CW_g_spire_ring_S2": 0.313,
+    "CW_g_spire_ring_S3": 0.292,
+    "CW_g_spire_ring_S4": 0.313,
+    "CW_g_spire_ring_S5": 0.312,
+    "CW_g_spire_ring_S6": 0.269,
+    "CW_g_spire_ring_L1": 0.256,
+    "CW_g_spire_ring_L2": 0.279,
+    "CW_g_spire_ring_L3": 0.261,
+    "CW_g_mandapa_crown_ring": 0.26,
+    "CW_g_front_tower_ring": 0.261
+  },
+  "blocked_stair_mouths": [],
+  "out_of_tray": []
+}

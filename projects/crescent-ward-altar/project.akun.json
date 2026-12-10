@@ -33,10 +33,10 @@
           0
         ],
         "id": "part_seabed",
-        "name_en": "Submerged Seabed & Jade Water Cutaway",
-        "name_vi": "Đĩa đáy ngầm & Mặt nước ngọc bích",
-        "summary_en": "Circular Ø 44 m sedimentary seabed disc, jade-green cutaway water block, and six submerged reef boulders.",
-        "summary_vi": "Đĩa đáy tròn Ø 44 m lộ tầng đá trầm tích, mặt cắt nước ngọc bích trong vắt và 6 khối đá ngầm dưới lòng hồ."
+        "name_en": "Sandy Seabed, Translucent Jade Glass Cutaway & 11 Mossy Reef Clusters",
+        "name_vi": "Đáy Cát Lòng Vịnh, Mặt Cắt Kính Nước Ngọc & 11 Cụm Đá Ngầm Rêu",
+        "summary_en": "Watertight sandy seabed disc, translucent curved jade water glass cutaway revealing 11 submerged mossy reef clusters.",
+        "summary_vi": "Đĩa đáy cát trầm tích kín 2-manifold, mặt cắt nước vòng cung kính trong suốt nhìn xuyên 11 cụm đá ngầm phủ rêu xanh."
       },
       {
         "dir": [
@@ -45,10 +45,10 @@
           0
         ],
         "id": "part_cliff",
-        "name_en": "Crescent Cliff, Four Waterfalls & Cave Arch",
-        "name_vi": "Vách đá trăng lưỡi liềm, 4 thác nước & Hang vòm",
-        "summary_en": "Terraced crescent cliff rising 16 m along a 240° arc with a 6 m right headland, four white waterfalls, and a cliffside stair leading into an arched cave.",
-        "summary_vi": "Vách núi đá phân tầng ôm vòng cung 240° cao 16 m bên trái-sau và mỏm đá 6 m bên phải, 4 thác nước trắng xóa cùng cầu thang treo dẫn vào cửa hang vòm."
+        "name_en": "360° Eroded Twin-Horn Crescent Cliffs, Dark Cave Portal & 4 Waterfalls",
+        "name_vi": "Vách Đá Lưỡi Liềm 2 Mũi Nhọn Xói Mòn 360°, Cổng Hang Đá & 4 Thác Nước",
+        "summary_en": "360° layered mossy basalt crescent cliffs tapering to twin sharp tips, recessed dark cave portal and 4 spring-fed waterfalls.",
+        "summary_vi": "Vách đá bazan phân tầng phủ rêu 360° vuốt nhọn 2 mũi lưỡi liềm đúc đặc tới đáy, cổng hang đá tối và 4 dòng thác trắng từ khe đá."
       },
       {
         "dir": [
@@ -57,10 +57,10 @@
           0
         ],
         "id": "part_rings",
-        "name_en": "Three Outer Ward Rings, Arched Bridge & Wooden Boat",
-        "name_vi": "Ba vòng kết giới ngoài, Cầu vòm & Thuyền gỗ",
-        "summary_en": "Three concentric ward rings (Ø 30 m, Ø 24 m, Ø 18 m) with recessed colonnades, cyan rune bands, diagonal stairs to a canopy boat dock, and an arched stone bridge.",
-        "summary_vi": "Ba vòng kết giới đồng tâm Ø 30 m, Ø 24 m và Ø 18 m có hành lang cột âm, dải rune ngọc lam, 2 cầu thang chéo xuống bến thuyền gỗ mui cong và cầu đá vòm."
+        "name_en": "Open-Ended Ancient Colonnade Ring, Concentric Terraces, Cave Arch Bridge & Canopy Boat",
+        "name_vi": "Vành Hành Lang Đá Cổ Khuyết Mở, Thềm Đồng Tâm, Cầu Hang Đá & Thuyền Mui Gỗ",
+        "summary_en": "Open-ended mossy colonnade ring, concentric T1–T2 terraces, 3 radial stairs, dock stair, cave stone arch bridge and wooden canopy boat.",
+        "summary_vi": "Vành hành lang cột âm đá rêu khuyết mở hai bên, thềm tròn T1–T2, 3 thang hướng tâm, thang bến, cầu vòm nối hang đá và thuyền mui gỗ."
       },
       {
         "dir": [
@@ -69,10 +69,10 @@
           0
         ],
         "id": "part_vortex",
-        "name_en": "Fourth Ward Ring & Octagonal Vortex Basin",
-        "name_vi": "Vòng kết giới thứ 4 & Hồ xoáy bát giác",
-        "summary_en": "Central octagonal fourth ring (Ø 8–9 m) framing an eight-stepped spiral vortex basin drawing water into the depths.",
-        "summary_vi": "Bậc bát giác trung tâm Ø 8–9 m bao quanh miệng hồ xoáy 8 bậc xoắn đồng tâm hút nước xuống vực ngầm."
+        "name_en": "Emerald-Rune Octagonal Bastion & 3D Swirling Vortex Basin",
+        "name_vi": "Đài Bát Giác Khắc Cổ Tự Phát Sáng & Hồ Xoáy Nước Ngọc 3D",
+        "summary_en": "Central octagonal bastion T3 with glowing emerald-cyan rune rim framing a deep 3D swirling turquoise-emerald whirlpool.",
+        "summary_vi": "Đài bát giác trung tâm T3 viền khắc cổ tự phát sáng xanh ngọc lục bảo bao quanh phễu nước xoáy 3D hút sâu."
       },
       {
         "dir": [
@@ -81,10 +81,10 @@
           0
         ],
         "id": "part_obelisks",
-        "name_en": "Rune Pillars, Curved Rune Horns & Crescent Stele",
-        "name_vi": "Cặp trụ thẳng, Sừng đá khắc rune & Bia đá trăng lưỡi liềm",
-        "summary_en": "Two 8 m tapered rune pillars, two 9 m inward-curving rune-carved stone horns, and a 9.5 m ancient crescent-crowned stele.",
-        "summary_vi": "Hai trụ đá thẳng vát nhọn cao 8 m, hai sừng đá cong khắc rune ngọc lam cao 9 m uốn vào tâm hồ, và bia đá cổ đỉnh trăng lưỡi liềm cao 9,5 m."
+        "name_en": "Northeast Crescent Moon Stele & Four Radial Curved Rune Horns",
+        "name_vi": "Bia Đá Trăng Khuyết Đông Bắc & 4 Sừng Đá Cong Hướng Tâm Khắc Cổ Tự",
+        "summary_en": "Sculpted Crescent Moon Stele exposed on the Northeast pedestal with four symmetric inward-curving rune-carved stone horns.",
+        "summary_vi": "Đại bia trăng khuyết chạm trổ lộ trọn chân trên bệ đá Đông Bắc cùng 4 Sừng Đá Cong khắc cổ tự uốn hướng tâm vào Hồ Xoáy."
       },
       {
         "dir": [
@@ -93,10 +93,10 @@
           0
         ],
         "id": "part_pines",
-        "name_en": "Ancient Dark-Green Cliff Pines",
-        "name_vi": "Rừng thông cổ thụ trên sống núi",
-        "summary_en": "Fifteen dark-green ancient pines crowning the crescent cliff ridge and opposite headland.",
-        "summary_vi": "Mười lăm cây thông cổ thụ tán xanh thẫm bám dọc sống vách đá trăng lưỡi liềm và mỏm đá đối diện."
+        "name_en": "Dark-Green Layered Conifer Pines on the Crescent Ridge",
+        "name_vi": "Rừng Thông Cổ Thụ Xanh Sẫm Trên Đỉnh Vách Lưỡi Liềm",
+        "summary_en": "Fourteen multi-tier dark-green conifer pines crowning the crescent basalt cliff ridge and opposite headland.",
+        "summary_vi": "Mười bốn cây thông lá kim nhiều tầng nón tán xanh rừng thẫm bám dọc đỉnh vách đá lưỡi liềm và ghềnh đá đối diện."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\crescent-ward-altar\\clockwork\\crescent-ward-altar.glb",
@@ -131,10 +131,12 @@
     "episode_number": null,
     "duration_sec": 8.0,
     "fps": 24,
+    "mood": "golden_hour",
     "vfx_preset": "arcane_embers",
     "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
     "source_glb_path": null,
     "voice_track_path": null,
     "bgm_track_path": null,

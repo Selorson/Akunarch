@@ -1,0 +1,152 @@
+{
+  "triangles": 214720,
+  "unique_triangles": 214720,
+  "closed": {
+    "SSA_base_disc": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 4640,
+      "z_min": 0.0,
+      "z_max": 2.0
+    },
+    "SSA_ground_turf": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 29440,
+      "z_min": 1.91,
+      "z_max": 8.8256
+    },
+    "SSA_chest_dais": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 336,
+      "z_min": 6.05,
+      "z_max": 6.88
+    },
+    "SSA_root_pedestal": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 5976,
+      "z_min": 6.3499,
+      "z_max": 9.2792
+    },
+    "SSA_octagon_chest": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 232,
+      "z_min": 9.32,
+      "z_max": 11.28
+    },
+    "SSA_chest_lid": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 168,
+      "z_min": 11.3345,
+      "z_max": 16.9081
+    },
+    "SSA_blue_crystal": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 210,
+      "z_min": 10.98,
+      "z_max": 15.0973
+    },
+    "SSA_oak_root_buttresses": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 4976,
+      "z_min": 3.0269,
+      "z_max": 11.0171
+    },
+    "SSA_dome_base_collar": {
+      "open_edges": 0,
+      "non_manifold_edges": 0,
+      "edges": 1280,
+      "z_min": 1.9,
+      "z_max": 2.34
+    }
+  },
+  "out_of_envelope": [],
+  "overlaps": {
+    "base_vs_ground_turf": 0,
+    "base_vs_dome_collar": 0,
+    "dome_collar_vs_ground_turf": 0,
+    "dome_collar_vs_glass_dome": 0,
+    "glass_dome_vs_avalon_oak": 0,
+    "glass_dome_vs_sarsen_pillars": 0,
+    "glass_dome_vs_sarsen_lintels": 0,
+    "glass_dome_vs_flank_trees": 0,
+    "glass_dome_vs_houses": 0,
+    "sarsen_pillars_vs_lintels": 0,
+    "adjacent_lintels_even_vs_odd": 0,
+    "dome_and_collar_vs_fallen_stones": 0,
+    "sarsen_pillars_vs_bluestones": 0,
+    "standing_stones_vs_fallen_stones": 0,
+    "sarsen_pillars_vs_avalon_oak": 0,
+    "sarsen_lintels_vs_avalon_oak": 0,
+    "bluestones_vs_avalon_oak": 0,
+    "chest_dais_vs_root_pedestal": 0,
+    "root_pedestal_vs_octagon_chest": 0,
+    "octagon_chest_vs_chest_lid": 0,
+    "octagon_chest_vs_blue_crystal": 0,
+    "chest_lid_vs_blue_crystal": 0,
+    "avalon_oak_vs_chest_and_lid": 0,
+    "roundhouses_vs_rect_houses": 0,
+    "houses_vs_fences": 0,
+    "houses_vs_village_props": 0,
+    "houses_vs_sarsen_stones": 0,
+    "fences_vs_sarsen_stones": 0,
+    "flank_trees_vs_sarsen_stones": 0,
+    "houses_vs_flank_trees": 0
+  },
+  "dome": {
+    "body_mean_alpha": 0.0226,
+    "crown_rune_peak_alpha": 0.178,
+    "crown_tilt_deg": 0.0,
+    "shell_layers": 1,
+    "scene_dome_penetration_objects": []
+  },
+  "stonehenge": {
+    "sarsen_pillars": 35,
+    "sarsen_lintels": 16,
+    "bluestones": 15,
+    "fallen_stones": 10,
+    "outer_henge_r_m": 28.1,
+    "max_village_house_r_m": 24.585,
+    "ward_center_offsets_m": {
+      "SSA_rune_ring_sanctum_outer": 0.0,
+      "SSA_rune_ring_sanctum_mid": 0.0
+    },
+    "stones_open_edges": 0,
+    "stones_non_manifold_edges": 0,
+    "sanctum_rune_rings_count": 3
+  },
+  "sanctum_chest": {
+    "concentric_offset_m": 0.0,
+    "root_strands_count": 34,
+    "lid_open_deg": 104.0,
+    "crystal_tip_z_m": 15.1
+  },
+  "avalon_oak": {
+    "source_glb": "e7r_avalon_oak.glb",
+    "open_edges": 0,
+    "non_manifold_edges": 0,
+    "lean_deg": 1.1469,
+    "base_offset_xy_m": 0.0,
+    "dome_penetration_verts": 0,
+    "min_dome_clearance_m": 0.441,
+    "root_mound_fill_depth_m": 3.22
+  },
+  "village": {
+    "houses_count": 6,
+    "houses_open_edges": 0,
+    "houses_non_manifold_edges": 0,
+    "inverted_roofs": [],
+    "floating_structures": []
+  },
+  "traffic": {
+    "blocked_walk_edges": [],
+    "portal_clear_width_m": 2.564,
+    "portal_clear_height_m": 6.05
+  }
+}

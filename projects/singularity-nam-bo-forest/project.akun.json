@@ -35,8 +35,8 @@
         "id": "part_geology_base",
         "name_en": "44×34 m Geological Strata Cutaway Base & Mossy Forest Banks",
         "name_vi": "Khối sa bàn mặt cắt trầm tích 44×34 m & Bờ đất rêu rừng",
-        "summary_en": "Four-meter-thick geological cutaway base exposing Southern alluvial and laterite strata beneath mossy rainforest banks.",
-        "summary_vi": "Khối địa chất cắt lớp dày 4 m lộ vỉa đất phù sa – đá ong phương Nam và thảm rêu ẩm bao bọc lòng suối đầu nguồn."
+        "summary_en": "Watertight 2-manifold 44×34 m cutaway base exposing four Southern geological strata with rootlets and mossy boulder banks.",
+        "summary_vi": "Khối địa chất đúc đặc 2-manifold lộ 4 vỉa mùn rễ cây – phù sa – đá ong – đá gốc phương Nam và bờ ghềnh rêu ẩm."
       },
       {
         "dir": [
@@ -45,10 +45,10 @@
           0
         ],
         "id": "part_stream_horn_stones",
-        "name_en": "Emerald Stream, 1.2 m Stepped Waterfall & Seven Curved Horn Stones",
-        "name_vi": "Suối ngọc bích, Thác bậc 1,2 m & Bảy phiến đá sừng đen",
-        "summary_en": "Crystal-clear turquoise stream cascading down a 1.2 m rocky waterfall over river pebbles, crossed by seven curved black basalt horn stones.",
-        "summary_vi": "Dòng suối trong vắt đổ qua ghềnh thác bậc 1,2 m rải cuội trơn, bắc ngang bằng bảy phiến đá sừng bazan đen nhẵn cong vểnh."
+        "name_en": "Emerald Stream, Frothy Stepped Waterfall & Seven Curved Horn Stones",
+        "name_vi": "Suối ngọc bích, Thác bậc tung bọt & Bảy phiến đá sừng Nam Bộ",
+        "summary_en": "Crystal-clear turquoise stream cascading over a frothy stepped waterfall into a pebble-strewn lagoon crossed by seven curved black basalt horn stones.",
+        "summary_vi": "Dòng suối xanh ngọc trong vắt chảy từ lòng hang qua bậc thác nhỏ ra vũng cạn rải cuội, bắc ngang bằng đúng 7 phiến đá sừng đen bóng."
       },
       {
         "dir": [
@@ -57,10 +57,10 @@
           0
         ],
         "id": "part_cavern_cliffs",
-        "name_en": "Mossy Karst Cliffs, Stepped Flat Cavern, 14 Stalactites & 4 Karst Peaks",
-        "name_vi": "Vách đá vôi rêu, Lòng hang sàn phẳng bậc đá, 14 Nhũ đá & 4 Đỉnh núi nền",
-        "summary_en": "Eighteen-meter mossy karst cliffs housing a 12 m arched cavern with a flat stone floor, natural steps, 14 stalactites, and four 32 m rear karst peaks.",
-        "summary_vi": "Vách đá vôi cao 18 m khoét vòm hang rộng 12 m có sàn đá phẳng ấm áp cùng bậc đá tự nhiên, 14 nhũ đá rủ và 4 ngọn núi đá vôi cao 32 m."
+        "name_en": "Mossy Karst Cliffs, Sunlit Sanctuary Cavern (Stalactites, Stalagmites, God-Rays) & 5 Karst Peaks",
+        "name_vi": "Vách đá vôi rêu phong, Hang Đá Lớn (Nhũ đá, Măng đá, Tia nắng) & 5 Đỉnh núi nền",
+        "summary_en": "Watertight craggy karst cliffs housing a deep sunlit cavern with 20 stalactites, compact slanted skylight, 5 wall-side stalagmites, natural rock-and-leaf shelter, 5 golden sunbeams and five rear karst peaks.",
+        "summary_vi": "Hai cánh núi đá vôi gân guốc 2-manifold khoét sâu Hang Đá Lớn có 20 nhũ đá, giếng trời nghiêng gồ ghề, 5 măng đá dạt sát vách & ổ lá khô trú ẩn tự nhiên đón 5 luồng nắng vàng ấm cùng 5 chóp núi rừng già."
       },
       {
         "dir": [
@@ -69,10 +69,10 @@
           0
         ],
         "id": "part_dau_rai_tree",
-        "name_en": "30 m Ancient Dipterocarpus Tree & 9 m Buttress Roots",
-        "name_vi": "Đại thụ Dầu Rái cổ thụ cao 30 m & Bộ rễ bạnh Ø 9 m",
-        "summary_en": "Monumental 30 m Dipterocarpus alatus ancient tree spreading a 20 m emerald canopy above 9 m buttress roots gripping the stream bank.",
-        "summary_vi": "Cội dầu rái đại ngàn vươn cao 30 m tỏa tán lá xanh thẫm Ø 20 m, bộ rễ bạnh khổng lồ Ø 9 m bám chặt bờ suối trước cửa hang."
+        "name_en": "Monumental Ancient Dipterocarpus Tree & Gnarled Buttress Roots",
+        "name_vi": "Đại thụ Dầu Rái cổ thụ & Bộ rễ bạnh vè bám bờ đá – mép suối",
+        "summary_en": "Monumental Dipterocarpus alatus ancient tree rising above the karst peaks with gnarled buttress roots gripping the rocky stream bank.",
+        "summary_vi": "Cội Dầu Rái đại ngàn lệch trái cửa hang vươn tán phân tầng vượt đỉnh núi, bộ rễ bạnh vè gân guốc bám chặt bờ đá sát mép suối."
       },
       {
         "dir": [
@@ -81,10 +81,10 @@
           0
         ],
         "id": "part_tropical_flora",
-        "name_en": "Giant Taro, Ferns, Purple Orchids, Canopy Trees & Hanging Lianas",
-        "name_vi": "Thảm ráy lá to, Dương xỉ, Phong lan tím, Cây rừng nền & Dây leo rủ",
-        "summary_en": "Thirty lush clusters of elephant-ear taro, ferns, and purple wild orchids paired with twelve jungle canopy trees and twenty-two hanging lianas.",
-        "summary_vi": "Ba mươi bụi ráy lá tim, dương xỉ và phong lan tím rừng già kết hợp mười hai cây tán xanh cùng hai mươi hai dây leo buông rủ."
+        "name_en": "Giant Elephant-Ear Taro, Tropical Ferns, Purple-Pink Orchids, Ridge Canopy & Lianas",
+        "name_vi": "Bụi môn tai voi lá lớn, Dương xỉ, Phong lan tím hồng, Rừng đỉnh vách & Dây leo rủ",
+        "summary_en": "Ten giant elephant-ear taro clumps, eighteen arching fern rosettes, eight purple-pink orchid clusters, cliff-top rainforest trees and hanging lianas.",
+        "summary_vi": "Mười bụi môn tai voi gân sáng, mười tám bụi dương xỉ xòe tán, tám cụm phong lan tím hồng hai bờ, rừng nhiệt đới đỉnh vách và dây leo rủ."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\singularity-nam-bo-forest\\clockwork\\singularity-nam-bo-forest.glb",
@@ -119,10 +119,12 @@
     "episode_number": null,
     "duration_sec": 8.0,
     "fps": 24,
+    "mood": "golden_hour",
     "vfx_preset": "arcane_embers",
     "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
     "source_glb_path": null,
     "voice_track_path": null,
     "bgm_track_path": null,

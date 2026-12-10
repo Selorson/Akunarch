@@ -33,10 +33,10 @@
           0
         ],
         "id": "part_cliff_water",
-        "name_en": "Three-Tiered Cliff, Turquoise Lake & Twin Waterfalls",
-        "name_vi": "Vách đá bậc thang 3 cấp, Hồ ngọc lam & 2 Thác nước",
-        "summary_en": "40x40 m terraced cliff with cutaway turquoise lake at the front corner, 12 craggy peaks and two cascading waterfalls.",
-        "summary_vi": "Khối nền đá 40×40 m có mặt cắt hồ ngọc lam ở góc trước (+X,-Y), 12 mỏm núi đá tai mèo và 2 dòng thác đổ xuống hồ."
+        "name_en": "Granite Plateau, Turquoise Lake & Twin Waterfalls",
+        "name_vi": "Khối nền đá granite, Hồ ngọc lam & 2 Thác nước",
+        "summary_en": "40×40 m plateau of stacked rounded granite boulders with a turquoise lake cut-away on a stone slab at the front corner and a terrace stream falling in two cascades.",
+        "summary_vi": "Sa bàn 40×40 m vách đá granite khối tròn xếp chồng, mặt cắt hồ ngọc lam trên tấm đá ở góc trước, suối thềm giữa đổ thành 2 thác."
       },
       {
         "dir": [
@@ -45,10 +45,10 @@
           0
         ],
         "id": "part_paths_bridge",
-        "name_en": "Winding Cobble Path, Curved Stone Stairs, Arch Bridge & Dock",
-        "name_vi": "Đường cuội uốn, Bậc đá cong, Cầu vòm đá & Bến thuyền",
-        "summary_en": "Winding cobblestone paths linking the timber dock and rowboat, 12 curved stone steps to the portal and a single-span stone arch bridge.",
-        "summary_vi": "Hệ đường đá cuội uốn lượn nối bến gỗ thuyền neo, 12 bậc đá cong lên cổng vòm và cầu vòm đá 1 nhịp bắc ngang thác lớn."
+        "name_en": "Natural River-Cobble Paths, Hillside Stone Stairway, Arch Bridge & Timber Dock",
+        "name_vi": "Đường đá cuội suối, Cầu thang đá sườn đồi, Cầu vòm & Bến gỗ",
+        "summary_en": "Smoothly curving river-cobble paths with rounded forks, a natural hillside stone stairway, a stone arch bridge and a six-post timber dock.",
+        "summary_vi": "Đường đá cuội suối đa giác khít mạch uốn mềm có gờ đá viền và ngã ba bo tròn tự nhiên, cầu thang đá phiến sườn đồi êm ái, cầu vòm đá và bến đậu thuyền 6 cọc gỗ."
       },
       {
         "dir": [
@@ -57,10 +57,10 @@
           0
         ],
         "id": "part_village",
-        "name_en": "Sanctuary Village Timber Houses, Fences & Pines",
-        "name_vi": "Thánh thôn 4 Nhà khung gỗ mái ngói đá, Hàng rào & Thông nhỏ",
-        "summary_en": "Four timber-framed slate-roofed village houses with stone chimneys, two wooden fences, six oak barrels, four small pines and six warm lanterns.",
-        "summary_vi": "4 ngôi nhà khung gỗ mái ngói đá (N1 lớn 2 tầng có ống khói, N2 nhỏ trước-trái, N3 giữa có ống khói, N4 sau-phải), 2 hàng rào, 6 thùng gỗ, 4 cây thông nhỏ và 6 đèn lồng."
+        "name_en": "Two Balanced Timber-Framed Slate Cottages & Decorated Village Terrace",
+        "name_vi": "2 Nhà khung gỗ mái đá cân đối & Khuôn viên thềm làng thoáng đẹp",
+        "summary_en": "Two balanced timber-framed slate cottages and an airy village terrace graced with small trees, mossy boulders, wildflowers and rustic wooden fences.",
+        "summary_vi": "2 căn nhà khung gỗ mái đá phiến cân đối (nhà chính thềm làng có sảnh hiên + cửa mái, nhà gác cầu thềm đông), khuôn viên thoáng đãng với cây xanh nhỏ, đá rêu, hoa cỏ và hàng rào gỗ mộc."
       },
       {
         "dir": [
@@ -69,10 +69,10 @@
           0
         ],
         "id": "part_portal",
-        "name_en": "Stepped Dais & Mossy Stone Portal Arch",
-        "name_vi": "Bệ bậc tròn & Cổng vòm đá rêu 4 đèn lồng",
-        "summary_en": "Three-stepped circular stone dais at z=14 m supporting the mossy carved portal arch.",
-        "summary_vi": "Bệ đá tròn 3 cấp ở cao độ z=14 m nâng cổng vòm đá rêu cổ kính treo đèn lồng ấm."
+        "name_en": "Mossy Pointed Stone Arch & Center-Hung Lantern",
+        "name_vi": "Cổng vòm nhọn đá rêu & Đèn lồng treo tâm vòm",
+        "summary_en": "Pointed mossy stone arch on three round steps at z=10.5 m with a single central keystone-hung lantern.",
+        "summary_vi": "Cổng vòm nhọn 2 trụ đá khối trên 3 bậc tròn ở thềm z=10,5 m với đúng 1 đèn lồng sắt lớn treo chính giữa đỉnh vòm thả xuống."
       },
       {
         "dir": [
@@ -81,10 +81,10 @@
           0
         ],
         "id": "part_sacred_tree",
-        "name_en": "Twisted Silver Sacred Tree & Nine Turquoise Crystal Canopy Clusters",
-        "name_vi": "Cổ thụ bạc xoắn vân ngọc & 9 Cụm tán hoa pha lê ngọc lam",
-        "summary_en": "Ancient twisted silver-bark sacred tree with sprawling 16 m roots and nine spherical foliage clusters studded with turquoise crystal flowers reaching z=50 m.",
-        "summary_vi": "Cổ thụ thần mộc vỏ bạc xoắn vân ngọc lam (rễ trải Ø 16 m, thân Ø 3,5 m) vươn lên đỉnh z=50 m với 9 cụm tán cầu đính hoa pha lê ngọc lam."
+        "name_en": "Sacred Tree of Light, 360° Root Boulders & Rear Crags",
+        "name_vi": "Đại Cổ Thụ Ánh Sáng, Quần thể đá rêu gốc 360° & Núi đá sau",
+        "summary_en": "Ancient braided silver-bark tree veined in turquoise to z≈44 m with seamless 360° roots gripping mossy base boulders and draping down the cliff, backed by eight granite crags.",
+        "summary_vi": "Đại Cổ Thụ thân bện bạc vân ngọc lam vươn tới z≈44 m, bộ rễ liền mạch 360° bám chặt quần thể đá rêu gốc cây và rủ xuống vách trước lẫn lưng núi sau; 8 mỏm granite phía sau."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\eldarin-sanctuary-village\\clockwork\\eldarin-sanctuary-village.glb",
@@ -119,10 +119,12 @@
     "episode_number": null,
     "duration_sec": 8.0,
     "fps": 24,
+    "mood": "golden_hour",
     "vfx_preset": "arcane_embers",
     "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
     "source_glb_path": null,
     "voice_track_path": null,
     "bgm_track_path": null,

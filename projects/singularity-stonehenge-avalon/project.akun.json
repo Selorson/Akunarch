@@ -37,71 +37,59 @@
           0.0,
           0
         ],
-        "id": "salisbury_earth_mound_cutaway",
-        "name_en": "Natural Brown Earth Cutaway & Salisbury Grassy Mound",
-        "name_vi": "Đế Đất Nâu Tự Nhiên & Đồi Cỏ Xanh Salisbury",
-        "summary_en": "Natural brown soil cross-section cradling the smooth green grassy hill rising to the sanctuary.",
-        "summary_vi": "Lát cắt đất nâu tự nhiên nâng đỡ quả đồi cỏ xanh thoải dần lên đỉnh thánh địa cổ."
+        "id": "part_base_and_runes",
+        "name_en": "Ø 72 m Bronze-Rim Rune Base, Mossy Salisbury Mound & 3 Glowing Rune Circles",
+        "name_vi": "Đế Đĩa Tròn Viền Đồng Khắc 96 Cổ Tự Ø 72 m, Đồi Cỏ Rêu & 3 Vòng Trận Đồ",
+        "summary_en": "Watertight 2-manifold Ø 72 m bronze-rimmed Elder Futhark base, mossy Salisbury mound and three glowing geometric rune circles.",
+        "summary_vi": "Đế đĩa tròn đúc đặc 2-manifold viền đồng khắc 96 cổ tự phát sáng 360°, đồi cỏ rêu Salisbury và 3 vòng tròn trận đồ cổ tự kỷ hà."
       },
       {
         "dir": [
           0,
-          2.64,
+          2.2,
           0
         ],
-        "id": "celtic_foothill_village_and_dry_wall",
-        "name_en": "Celtic Foothill Hamlet: 4 Roundhouses, 2 Longhouses, Dry-Stone Wall, Well & Carts",
-        "name_vi": "Xóm Làng Cổ Celtic: 4 Nhà Tròn, 2 Nhà Dài, Bờ Đá Cuội, Giếng & Xe Kéo",
-        "summary_en": "Four conical-thatched roundhouses, two mossy stone longhouses, curved dry-stone wall, well, carts, and wood shed.",
-        "summary_vi": "Bốn nhà tròn mái rơm chóp gỗ, hai nhà dài đá rêu, bờ tường đá cuội mở lối, giếng nước, xe kéo và lán củi."
+        "id": "part_celtic_village",
+        "name_en": "Foreground Celtic Hamlet (3+1 Conical Roundhouses, 2 Longhouses, Well, Cart, Shed & Walls)",
+        "name_vi": "Làng Cổ Pháp Sư Celtic Tiền Cảnh (3+1 Nhà Tròn, 2 Nhà Dài, Giếng, Xe, Lán, Rào & Cây)",
+        "summary_en": "Southern Celtic hamlet with mossy straw-thatched roundhouses, stone-and-timber longhouses, stone well, wooden cart, firewood shed, dry-stone walls and flanking oaks.",
+        "summary_vi": "Cụm làng cổ Celtic phía Nam gồm nhà tròn mái nón, nhà chữ nhật mái tranh rơm phủ rêu, giếng đá, xe kéo, lán củi, bờ rào đá và lùm cây cổ thụ."
       },
       {
         "dir": [
           0,
-          5.67,
+          4.6,
           0
         ],
-        "id": "flanking_ancient_hillside_oaks",
-        "name_en": "Twin Gnarled Ancient Oaks Flanking the Hillside Slopes",
-        "name_vi": "Đôi Cây Sồi Cổ Thụ Tán Xanh Nơi Sườn Đồi Hai Bên",
-        "summary_en": "Two lush gnarled patriarchal oak trees rooted firmly on the left and right grassy slopes.",
-        "summary_vi": "Hai cội sồi già vươn cành lá sum suê trấn giữ hai bên sườn đồi cỏ trên xóm làng."
+        "id": "part_stonehenge_circle",
+        "name_en": "Ancient Weathered Stonehenge 360° (35 Sarsens, 16 Lintels, 15 Bluestones & 10 Fallen Slabs)",
+        "name_vi": "Đại Vòng Cự Thạch Stonehenge Cổ Đại 360° (35 Trụ Sarsen, 16 Xà Đá, 15 Đá Lam & 10 Đá Đổ)",
+        "summary_en": "Full 360° weathered Salisbury Stonehenge enclosing the Celtic village with linked lintel runs, leaning monoliths, broken stumps and 10 recumbent slabs.",
+        "summary_vi": "Đại vòng cự thạch Salisbury cổ đại chạy trọn 360° bao bọc Làng Cổ Celtic gồm dải xà đá liên hoàn, cổng đôi, trụ nghiêng, trụ cụt và 10 phiến đá đổ trên cỏ rêu."
       },
       {
         "dir": [
           0,
-          8.58,
+          7.2,
           0
         ],
-        "id": "bluestone_circle_and_fallen_slabs",
-        "name_en": "Inner Bluestone Ring, Slope Portal & Weathered Fallen Slabs",
-        "name_vi": "Vòng Đá Lam Cổ, Cổng Đá Sườn Trước & Các Phiến Đá Ngã Nghiêng",
-        "summary_en": "Weathered front-slope portal, inner bluestone ring, and naturally toppled ancient stone slabs.",
-        "summary_vi": "Cổng đá cổ nơi triền cỏ trước mặt cùng vòng trụ đá nhỏ và những phiến đá xưa nằm nghiêng theo năm tháng."
+        "id": "part_avalon_oak_and_chest",
+        "name_en": "Patriarch Avalon Oak with Rune Medallion & Root-Cradled Celtic Octagonal Crystal Chest",
+        "name_vi": "Đại Thụ Sồi Avalon Khảm Phù Điêu Cổ Tự & Bệ Rương Bát Giác Tinh Thể Lam Ngọc",
+        "summary_en": "Gnarled Avalon Patriarch Oak bearing a circular rune medallion behind the root-cradled carved Celtic octagonal reliquary chest opening upon a faceted ice-sapphire crystal.",
+        "summary_vi": "Đại Thụ Sồi Avalon thân rễ u bướu khảm phù điêu tròn cổ tự vươn tán xanh rậm sau Bệ Rương Đá Bát Giác chạm hoa văn Celtic mở nắp lộ Tinh Thể Đa Diện Lam Ngọc."
       },
       {
         "dir": [
           0,
-          11.43,
+          10.2,
           0
         ],
-        "id": "outer_sarsen_circle_and_lintels",
-        "name_en": "Outer Sarsen Megalith Circle & Curved Interlocking Lintels",
-        "name_vi": "Vòng Cự Thạch Sa Thạch Ngoài & Các Phiến Xà Ngang Uốn Cung",
-        "summary_en": "Rugged grey sarsen uprights supporting heavy curved stone lintels around the hilltop perimeter.",
-        "summary_vi": "Vòng trụ cự thạch xám sần sùi đội những thanh dầm đá cong nối liền cung tròn trên đỉnh đồi."
-      },
-      {
-        "dir": [
-          0,
-          14.59,
-          0
-        ],
-        "id": "great_trilithon_horseshoe_crown",
-        "name_en": "Central Horseshoe of Five Towering Sarsen Trilithons",
-        "name_vi": "Vòng Móng Ngựa 5 Cổng Đá Đôi Khổng Lồ Giữa Tâm Đồi",
-        "summary_en": "Five monumental sarsen trilithons arranged in a central horseshoe crowning the grass mound.",
-        "summary_vi": "Năm cụm cổng đá đôi sừng sững xếp hình móng ngựa ở chính tâm đỉnh đồi gió lộng."
+        "id": "part_glass_dome",
+        "name_en": "Crystal-Clear Ward Hemisphere & Etched Arcane Crown Circle",
+        "name_vi": "Vòm Bán Cầu Pha Lê Kết Giới Trong Suốt & Trận Đồ Cổ Tự Đỉnh Vòm",
+        "summary_en": "Single-shell crystal-clear ward hemisphere with gentle Fresnel rim sheen and translucent arcane Elder Futhark magic circle etched across the upper crown.",
+        "summary_vi": "Vòm bán cầu pha lê mỏng một lớp siêu trong suốt nhìn xuyên thấu nội cảnh, phản xạ rìa Fresnel dịu và vòng trận đồ cổ tự mờ trên chóp vòm."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\singularity-stonehenge-avalon\\clockwork\\singularity-stonehenge-avalon.glb",
@@ -136,10 +124,12 @@
     "episode_number": null,
     "duration_sec": 8.0,
     "fps": 24,
+    "mood": "golden_hour",
     "vfx_preset": "arcane_embers",
     "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
     "source_glb_path": null,
     "voice_track_path": null,
     "bgm_track_path": null,

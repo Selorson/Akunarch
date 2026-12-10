@@ -39,10 +39,10 @@
           0
         ],
         "id": "part_sea_cliff",
-        "name_en": "Hexagonal Aegean Sea Base, 40 m Marble Cliff, 6 Waterfalls & Empty Trireme",
-        "name_vi": "Bệ nước lục giác Ø 60 m, Vách cẩm thạch 40 m, 6 Thác & Thuyền Trireme",
-        "summary_en": "60 m hexagonal Aegean sea basin with golden Greek-key trim, 40 m faceted Pentelic marble cliffs, six turquoise waterfalls and an empty 14 m wooden trireme.",
-        "summary_vi": "Bệ biển lục giác Ø 60 m khắc diềm vàng Hy Lạp, núi vách đá cẩm thạch trắng Pentelic cao 40 m, 6 dòng thác ngọc lam và thuyền gỗ Trireme 14 m trống."
+        "name_en": "Octagonal Tray, Aegean Sea & Pentelic Marble Massif",
+        "name_vi": "Khay Bát Giác, Biển Egee & Núi Cẩm Thạch Pentelic",
+        "summary_en": "46×70 m octagonal tray with a Greek-key rim, a clear turquoise sea block, cream-white Pentelic marble cliffs, six waterfalls and an empty trireme.",
+        "summary_vi": "Khay bát giác 46×70 m khắc diềm chìa khoá Hy Lạp, khối nước ngọc lam trong vắt, núi đá cẩm thạch trắng kem vách đứng, 6 dòng thác và thuyền Trireme trống."
       },
       {
         "dir": [
@@ -51,10 +51,10 @@
           0
         ],
         "id": "part_exedra",
-        "name_en": "U-Shaped Exedra Colonnade, 16-Ray Sunburst Mosaic & Fountain",
-        "name_vi": "Exedra vòng cột chữ U Ø 23 m, Sàn khảm Mặt Trời 16 tia & Đài phun",
-        "summary_en": "23 m semicircular plaza inlaid with a 16-ray gilded Helios sunburst mosaic, 26 fluted classical columns and a 4 m projecting fountain with an anonymous golden deity.",
-        "summary_vi": "Quảng trường bán nguyệt Ø 23 m lát cẩm thạch khảm Mặt Trời Helios 16 tia, 26 cột rãnh Hy Lạp cổ điển và đài phun Ø 4 m gắn tượng thần vàng vô danh."
+        "name_en": "C-Shaped Exedra Colonnade, 16-Ray Sunburst Mosaic Plaza & Fountain",
+        "name_vi": "Exedra Vòng Cột Hình C, Sân Khảm Mặt Trời 16 Tia & Đài Phun",
+        "summary_en": "23 m circular plaza inlaid with a 16-ray gilded Helios sunburst, a 26-column C-shaped colonnade open to the front and a fountain lobe with an anonymous golden deity.",
+        "summary_vi": "Sân tròn Ø 23 m lát cẩm thạch khảm Mặt Trời Helios 16 tia, vòng 26 cột rãnh mở về phía trước, thùy đài phun có tượng thần vàng vô danh."
       },
       {
         "dir": [
@@ -63,10 +63,10 @@
           0
         ],
         "id": "part_rotunda",
-        "name_en": "Left Pierced-Arch Rotunda & Ribbed Silver Dome",
-        "name_vi": "Rotunda trái Ø 9 m cửa vòm cuốn & Vòm bạc",
-        "summary_en": "9 m circular tholos on the left terrace featuring a two-tier pierced round-arch drum and a ribbed silver dome.",
-        "summary_vi": "Đền tròn Ø 9 m bên cánh trái với hệ vòm cuốn xuyên thủng 2 tầng và mái vòm bạc có sườn nổi."
+        "name_en": "Left Two-Tier Arched Rotunda & Ribbed Silver Dome",
+        "name_vi": "Rotunda Trái 2 Tầng Cửa Vòm & Vòm Bạc Có Sườn",
+        "summary_en": "Two-tier circular tholos: gold-latticed round-arch doors below, arched windows above, a 16-rib silver dome and a small lantern.",
+        "summary_vi": "Đền tròn 2 tầng: tầng dưới cửa vòm cuốn lưới vàng, tầng trên cửa sổ vòm, mái vòm bạc 16 sườn và chòi đỉnh."
       },
       {
         "dir": [
@@ -74,11 +74,11 @@
           6.6,
           0
         ],
-        "id": "part_stairs_olive",
-        "name_en": "Grand Stairways, 10 Bronze Fire Braziers & Purple-Blossom Olive Tree",
-        "name_vi": "Hai cầu thang lớn, 10 Lư lửa đồng & Cây ô liu cổ thụ hoa tím",
-        "summary_en": "Central and long right marble stairways lined with ten bronze tripod fire braziers, ascending to a 6 m Greek-key pedestal crowned by an ancient purple-blossom olive tree.",
-        "summary_vi": "Thang lớn giữa và thang phải dài kèm 10 lư đồng ba chân rực lửa vàng ấm, dẫn lên bệ tròn Ø 6 m khắc vân chìa khoá Hy Lạp nâng cây ô liu cổ thụ hoa tím."
+        "id": "part_stairs_tree",
+        "name_en": "Three Marble Stairways, Bronze Braziers & Purple-Blossom Tree",
+        "name_vi": "Ba Thang Đá, Lư Lửa Đồng & Cổ Thụ Hoa Tím",
+        "summary_en": "Central, left and long right stairways lined with bronze tripod braziers; a Greek-key drum carrying the purple-blossom tree on its rock.",
+        "summary_vi": "Thang giữa, thang trái, thang phải dài thắp lư lửa đồng ba chân; bệ tròn khắc chìa khoá nâng cổ thụ hoa tím trên mỏm đá."
       },
       {
         "dir": [
@@ -87,10 +87,10 @@
           0
         ],
         "id": "part_grand_temple",
-        "name_en": "Summit Peristyle Temple, Pediment Relief & 10 m Golden Dome",
-        "name_vi": "Đại điện Peristyle 18 × 28 m, Phù điêu trán tường & Vòm Vàng Ø 10 m",
-        "summary_en": "18 × 28 m summit peripteral temple with 32 nine-meter fluted columns, gilded triangular pediment relief, three anonymous golden statues and a 10 m coffered golden dome reaching z ≈ 64 m.",
-        "summary_vi": "Đại điện đỉnh núi 18 × 28 m với 32 cột rãnh cao 9 m, phù điêu trán tường tam giác mạ vàng, 3 tượng thần vàng vô danh và vòm đồng mạ vàng Ø 10 m vươn tới z ≈ 64 m."
+        "name_en": "Summit Peripteral Temple 6×10, Pediment Relief & Golden Dome",
+        "name_vi": "Đại Điện Peristyle 6×10 Cột, Phù Điêu Trán Tường & Vòm Vàng",
+        "summary_en": "Summit peripteral temple of 6×10 fluted columns, gilded pediment relief, marble roof, anonymous golden statues and a ribbed golden dome.",
+        "summary_vi": "Đại điện đỉnh núi 6×10 cột rãnh, trán tường phù điêu mạ vàng, mái ngói cẩm thạch, tượng thần vàng vô danh và vòm vàng có sườn."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\clockwork\\singularity-samos-olympus.glb",
@@ -125,10 +125,12 @@
     "episode_number": 1,
     "duration_sec": 5.0,
     "fps": 24,
+    "mood": "golden_hour",
     "vfx_preset": "rune_sparks",
     "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
     "source_glb_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\clockwork\\singularity-samos-olympus.glb",
     "voice_track_path": null,
     "bgm_track_path": "E:\\Akunarch\\projects\\singularity-samos-olympus\\audio\\olympus_dorian_lyre.wav",

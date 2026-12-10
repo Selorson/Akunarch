@@ -1,0 +1,116 @@
+{
+  "unique_triangles": 603744,
+  "instanced_triangles": 603744,
+  "gears_count": 81,
+  "lead_screws_count": 10,
+  "closed": {
+    "CW_base_chassis": {
+      "verts": 5890,
+      "faces": 6336,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_sanctum_turntable_deck": {
+      "verts": 1922,
+      "faces": 2048,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_chest_dais": {
+      "verts": 162,
+      "faces": 176,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_copper_pipe_pedestal": {
+      "verts": 6718,
+      "faces": 7080,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_octagon_chest": {
+      "verts": 98,
+      "faces": 104,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_chest_lid": {
+      "verts": 82,
+      "faces": 88,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_blue_crystal": {
+      "verts": 98,
+      "faces": 126,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_oak_bronze_buttresses": {
+      "verts": 1640,
+      "faces": 1832,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_gear_housings_and_arbors": {
+      "verts": 1122,
+      "faces": 1446,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_dome_base_collar": {
+      "verts": 576,
+      "faces": 576,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "open_lead_screws": [],
+  "open_megaliths": [],
+  "open_houses": [],
+  "gear_wall_overlaps": [],
+  "dynamic_bob_overlaps": [],
+  "out_of_envelope": [],
+  "stonehenge": {
+    "sarsen_pillars": 18,
+    "outer_sarsen_pillars": 21,
+    "outer_bluestones": 5,
+    "lintels": 10,
+    "outer_lintels": 10,
+    "linked_lintel_runs_3plus": 6,
+    "fallen_megaliths": 11,
+    "screw_lifting_monoliths": 10,
+    "outer_henge_r_m": 28.05,
+    "giant_ring_outer_diam_m": 38.22,
+    "giant_ring_protrusion_m": 1.46,
+    "outer_master_ring_diam_m": 62.4
+  },
+  "village": {
+    "houses_count": 17,
+    "inverted_roofs": [],
+    "floating_structures": [],
+    "max_village_house_r_m": 25.515
+  },
+  "avalon_oak": {
+    "source_glb": "e7c_avalon_bronze_oak.glb",
+    "open_edges": 0,
+    "non_manifold_edges": 0,
+    "lean_deg": 0.0842,
+    "aux_branch_tubes": 0,
+    "detached_islands": 0,
+    "canopy_span_x_m": 24.11,
+    "canopy_span_y_m": 23.041,
+    "canopy_xy_aspect": 1.0464,
+    "max_root_gap_m": -0.005,
+    "dome_penetration_verts": 0,
+    "min_dome_clearance_m": 1.143
+  },
+  "dome": {
+    "shell_layers": 1,
+    "body_mean_alpha": 0.0261,
+    "crown_rune_peak_alpha": 0.1679,
+    "crown_tilt_deg": 0.0,
+    "scene_dome_penetration_objects": []
+  }
+}

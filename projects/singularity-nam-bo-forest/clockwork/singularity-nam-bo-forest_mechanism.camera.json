@@ -1,0 +1,142 @@
+{
+  "cam_loc": [
+    131.6019,
+    -186.9947,
+    78.9608
+  ],
+  "target": [
+    3.252,
+    -4.6199,
+    7.5994
+  ],
+  "lens": 132.256,
+  "width": 1376,
+  "height": 768,
+  "samples": 64,
+  "background": "#ffffff",
+  "hdri": "E:\\Akunarch\\repos\\materialcraft\\assets\\hdr\\spiaggia_di_mondello_1k.exr",
+  "hdri_strength": 1.08,
+  "sun": {
+    "rot_deg": [
+      46.0,
+      -24.0,
+      48.0
+    ],
+    "energy": 3.5,
+    "color": [
+      1.0,
+      0.96,
+      0.87
+    ]
+  },
+  "az_deg": -54.863,
+  "el_deg": 17.744,
+  "rms_px": 5.2,
+  "solved_params": {
+    "z_bot": -2.7733,
+    "z_deck_left": -0.2695,
+    "z_deck_right": 0.711,
+    "z_left_tray_lip": -1.5079,
+    "z_right_tray_lip": 0.8125,
+    "z_cliff_left": 13.2884,
+    "z_arch_apex": 14.8406,
+    "z_tree_apex": 23.8656,
+    "z_peak_L": 21.0365,
+    "z_peak_C": 20.0603,
+    "x_left_cut_hi": -1.3728,
+    "x_left_cut_lo": 1.1337,
+    "y_right_cut_hi": -0.8444,
+    "y_right_cut_lo": -5.2194,
+    "z_peak_R": 22.1257
+  },
+  "backprojected_probes": {
+    "g_left_bay0_wheel": {
+      "center_m": [
+        -19.06,
+        -16.35,
+        -2.222
+      ],
+      "radius_m": 1.73
+    },
+    "g_left_bay1_a": {
+      "center_m": [
+        -14.115,
+        -16.35,
+        -2.099
+      ],
+      "radius_m": 1.253
+    },
+    "g_left_bay1_b": {
+      "center_m": [
+        -11.443,
+        -16.35,
+        -2.037
+      ],
+      "radius_m": 1.483
+    },
+    "g_left_bay1_c": {
+      "center_m": [
+        -8.445,
+        -16.35,
+        -1.9
+      ],
+      "radius_m": 1.704
+    },
+    "g_left_bay1_d": {
+      "center_m": [
+        -6.297,
+        -16.35,
+        -1.152
+      ],
+      "radius_m": 1.564
+    },
+    "g_left_bay1_big": {
+      "center_m": [
+        -3.964,
+        -16.35,
+        -1.441
+      ],
+      "radius_m": 2.021
+    },
+    "g_prow_corner_flat": {
+      "center_m": [
+        19.818,
+        -16.898,
+        -1.923
+      ],
+      "radius_m": 2.247
+    },
+    "g_right_bay1_wheel": {
+      "center_m": [
+        21.35,
+        1.49,
+        -0.57
+      ],
+      "radius_m": 1.481
+    },
+    "g_right_bay1_horiz": {
+      "center_m": [
+        21.35,
+        4.956,
+        -1.36
+      ],
+      "radius_m": 2.735
+    },
+    "g_right_bay2_horiz": {
+      "center_m": [
+        21.35,
+        11.101,
+        -1.329
+      ],
+      "radius_m": 3.056
+    },
+    "g_left_cliff_alcove": {
+      "center_m": [
+        -12.347,
+        -2.151,
+        6.726
+      ],
+      "radius_m": 1.625
+    }
+  }
+}

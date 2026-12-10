@@ -1,0 +1,151 @@
+{
+  "unique_triangles": 343998,
+  "instanced_triangles": 343998,
+  "gears_count": 67,
+  "meshed_pairs_count": 25,
+  "augers_count": 8,
+  "waves_count": 14,
+  "piston_basalts_count": 12,
+  "colossal_hex_columns_count": 75,
+  "median_hex_radius_m": 2.165,
+  "donjon_tip_z_m": 53.0,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 56,
+      "faces": 42,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_basalt_cliff_left": {
+      "verts": 4644,
+      "faces": 3502,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_basalt_cliff_right": {
+      "verts": 2682,
+      "faces": 2030,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_piston_guide_collars": {
+      "verts": 288,
+      "faces": 288,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_left_shutter_cabinet": {
+      "verts": 184,
+      "faces": 166,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_right_shutter_cabinet": {
+      "verts": 200,
+      "faces": 182,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_gatehouse": {
+      "verts": 1124,
+      "faces": 834,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_twin_channel_piers": {
+      "verts": 184,
+      "faces": 138,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_bascule_tower": {
+      "verts": 446,
+      "faces": 335,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_bascule_beams": {
+      "verts": 136,
+      "faces": 102,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_drawbridge_leaf": {
+      "verts": 400,
+      "faces": 300,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_hoist_tackle": {
+      "verts": 636,
+      "faces": 528,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_bascule_counterweights": {
+      "verts": 368,
+      "faces": 276,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_zigzag_stairs": {
+      "verts": 2976,
+      "faces": 2442,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_court_citadel": {
+      "verts": 944,
+      "faces": 800,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_keep_hall": {
+      "verts": 552,
+      "faces": 464,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_altar": {
+      "verts": 62,
+      "faces": 66,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_gae_bulg_spear": {
+      "verts": 142,
+      "faces": 144,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_longship": {
+      "verts": 787,
+      "faces": 898,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "open_augers": [],
+  "open_waves": [],
+  "open_pistons": [],
+  "gear_wall_overlaps": [],
+  "dynamic_bob_overlaps": [],
+  "planetary_ring_protrusions_m": {
+    "CW_g_tower_ring_0": 0.46,
+    "CW_g_tower_ring_1": 0.451,
+    "CW_g_tower_ring_2": 0.451,
+    "CW_g_tower_ring_3": 0.451,
+    "CW_g_tower_ring_4": 0.451,
+    "CW_g_tower_ring_5": 0.468,
+    "CW_g_tower_ring_6": 0.476,
+    "CW_g_tower_ring_7": 0.429,
+    "CW_g_donjon_waist_ring": 0.638
+  },
+  "blocked_stair_mouths": [],
+  "gate_passable": true,
+  "strait_7m_open": true,
+  "clean_altar_only_gae_bulg": true,
+  "curved_viaduct_stairs": true,
+  "out_of_tray": []
+}

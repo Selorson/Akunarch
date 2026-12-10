@@ -1,0 +1,184 @@
+{
+  "cam_loc": [
+    120.1691,
+    -160.3158,
+    64.9031
+  ],
+  "target": [
+    2.9087,
+    -4.1151,
+    7.5746
+  ],
+  "lens": 115,
+  "width": 1376,
+  "height": 768,
+  "samples": 64,
+  "background": "#ffffff",
+  "sun": {
+    "rot_deg": [
+      46,
+      -24,
+      48
+    ],
+    "energy": 3.5,
+    "color": [
+      1,
+      0.96,
+      0.86
+    ]
+  },
+  "az_deg": -53.104,
+  "el_deg": 16.358,
+  "rms_px": 4.04,
+  "box_params": {
+    "z_bot": -2.589,
+    "z_front_top": -0.016,
+    "z_left_top": 0.083,
+    "z_right_top": 0.538,
+    "z_cliff_left": 14.464
+  },
+  "backprojected": {
+    "horn_stone_0": [
+      0.481,
+      -7.845,
+      0.18
+    ],
+    "horn_stone_1": [
+      3.223,
+      -7.607,
+      0.18
+    ],
+    "horn_stone_2": [
+      5.462,
+      -7.364,
+      0.18
+    ],
+    "horn_stone_3": [
+      8.293,
+      -7.191,
+      0.18
+    ],
+    "horn_stone_4": [
+      11.126,
+      -7.16,
+      0.18
+    ],
+    "horn_stone_5": [
+      14.279,
+      -7.027,
+      0.18
+    ],
+    "horn_stone_6": [
+      17.504,
+      -7.635,
+      0.18
+    ],
+    "stream_cut_left": [
+      2.558,
+      -16.875,
+      0
+    ],
+    "stream_cut_right": [
+      21.296,
+      -3.648,
+      0
+    ],
+    "waterfall_center": [
+      4.032,
+      2.091,
+      0.95
+    ],
+    "dau_rai_trunk_base": [
+      -4.639,
+      -2.844,
+      1.05
+    ],
+    "dau_rai_root_tip_stream": [
+      3.229,
+      -1.397,
+      0.55
+    ],
+    "taro_left_1": [
+      -17.63,
+      -10.388,
+      1.35
+    ],
+    "taro_left_2": [
+      -11.923,
+      -6.31,
+      1.25
+    ],
+    "orchid_left": [
+      -3.541,
+      -12.646,
+      0.85
+    ],
+    "orchid_right": [
+      16.604,
+      1.931,
+      0.85
+    ],
+    "fern_right_main": [
+      16.018,
+      9.336,
+      1.25
+    ],
+    "taro_right": [
+      18.102,
+      15.031,
+      1.35
+    ],
+    "cave_floor_center": [
+      -0.053,
+      7.771,
+      1.65
+    ],
+    "stalagmite_tall_1": [
+      -3.976,
+      9.803,
+      2
+    ],
+    "stalagmite_tall_2": [
+      -2.095,
+      12.331,
+      2.1
+    ],
+    "dau_rai_apex": [
+      -2.785,
+      -1.41,
+      23.672
+    ],
+    "cave_arch_apex": [
+      5.721,
+      0.015,
+      12.319
+    ],
+    "peak_0_left": [
+      -21.667,
+      -6.419,
+      21.284
+    ],
+    "peak_1_left_rear": [
+      -22.571,
+      2.293,
+      18.18
+    ],
+    "peak_2_center": [
+      -2.09,
+      11.242,
+      20.688
+    ],
+    "peak_3_right_mid": [
+      7.291,
+      12.957,
+      19.923
+    ],
+    "peak_4_right": [
+      12.396,
+      12.186,
+      22.499
+    ]
+  },
+  "hdri": "E:\\Akunarch\\repos\\materialcraft\\assets\\hdr\\spiaggia_di_mondello_1k.exr",
+  "hdri_strength": 0.92
+}

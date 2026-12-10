@@ -1,0 +1,89 @@
+{
+  "unique_triangles": 601607,
+  "instanced_triangles": 839256,
+  "gears_count": 59,
+  "augers_count": 25,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 72,
+      "faces": 70,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_outer_promenade": {
+      "verts": 8,
+      "faces": 8,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_courtyard_deck": {
+      "verts": 488,
+      "faces": 490,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_terrace_1": {
+      "verts": 238,
+      "faces": 236,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_terrace_2": {
+      "verts": 120,
+      "faces": 118,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_terrace_3": {
+      "verts": 34,
+      "faces": 32,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_tabaoki_metal_mass": {
+      "verts": 9680,
+      "faces": 19074,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "open_augers": [],
+  "gear_wall_overlaps": [],
+  "arch_overlaps": {
+    "mountain_vs_terraces": 0,
+    "mountain_vs_legacy_temple": 0,
+    "mountain_vs_shrines": 0,
+    "trees_vs_terraces": 0,
+    "trees_vs_shrines": 0
+  },
+  "out_of_tray": [],
+  "dome": {
+    "apex_local_xy": [
+      0.0,
+      0.0
+    ],
+    "column_angles_deg": [
+      90.0,
+      162.0,
+      -126.0,
+      -54.0,
+      18.0
+    ],
+    "rib_angles_deg": [
+      90.0,
+      162.0,
+      -126.0,
+      -54.0,
+      18.0
+    ],
+    "max_rib_vs_column_angle_err_deg": 0.0,
+    "measured_column_angles_deg": [
+      90.0,
+      162.0,
+      -126.0,
+      -54.0,
+      18.0
+    ]
+  }
+}

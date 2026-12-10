@@ -1,627 +1,601 @@
 {
-  "name": "Đại Giang Behadona, Bến Đò Sương Mù & Rừng Phong Nilanda — Bản Cơ Khí (A3)",
-  "_note": "Đơn vị mm, hệ toạ độ Blender Z-up (chùa gỗ tại X=2500, Y=6800; sông chạy dọc X tại Y=-4200; cầu vòm tại X=-6800).",
-  "beats_total": 48,
-  "shafts": [
-    {
-      "id": "s_esc",
-      "axis": [0, 1, 0],
-      "origin": [2500, 4800, 2200],
-      "length_mm": 900,
-      "radius_mm": 55
-    },
-    {
-      "id": "s_t1",
-      "axis": [0, 1, 0],
-      "origin": [2500, 4800, 3400],
-      "length_mm": 900,
-      "radius_mm": 55
-    },
-    {
-      "id": "s_main_h",
-      "axis": [0, 1, 0],
-      "origin": [2500, 5600, 4360],
-      "length_mm": 2200,
-      "radius_mm": 65
-    },
-    {
-      "id": "s_main",
-      "axis": [0, 0, 1],
-      "origin": [2500, 6800, 12000],
-      "length_mm": 17500,
-      "radius_mm": 140
-    },
-    {
-      "id": "s_win1",
-      "axis": [0, 1, 0],
-      "origin": [900, 3350, 14350],
-      "length_mm": 600,
-      "radius_mm": 40
-    },
-    {
-      "id": "s_win2",
-      "axis": [0, 1, 0],
-      "origin": [4100, 3350, 14350],
-      "length_mm": 600,
-      "radius_mm": 40
-    },
-    {
-      "id": "s_win3",
-      "axis": [1, 0, 0],
-      "origin": [5950, 5200, 14350],
-      "length_mm": 600,
-      "radius_mm": 40
-    },
-    {
-      "id": "s_win4",
-      "axis": [1, 0, 0],
-      "origin": [5950, 8400, 14350],
-      "length_mm": 600,
-      "radius_mm": 40
-    },
-    {
-      "id": "s_win5",
-      "axis": [0, 1, 0],
-      "origin": [1300, 4150, 19550],
-      "length_mm": 500,
-      "radius_mm": 38
-    },
-    {
-      "id": "s_win6",
-      "axis": [0, 1, 0],
-      "origin": [3700, 4150, 19550],
-      "length_mm": 500,
-      "radius_mm": 38
-    },
-    {
-      "id": "s_win7",
-      "axis": [1, 0, 0],
-      "origin": [5150, 5600, 19550],
-      "length_mm": 500,
-      "radius_mm": 38
-    },
-    {
-      "id": "s_win8",
-      "axis": [1, 0, 0],
-      "origin": [5150, 8000, 19550],
-      "length_mm": 500,
-      "radius_mm": 38
-    },
-    {
-      "id": "s_pond_rel",
-      "axis": [1, 0, 0],
-      "origin": [4400, 2500, 1400],
-      "length_mm": 3800,
-      "radius_mm": 55
-    },
-    {
-      "id": "s_pond",
-      "axis": [0, 0, 1],
-      "origin": [6200, -1800, 450],
-      "length_mm": 700,
-      "radius_mm": 75
-    },
-    {
-      "id": "s_river",
-      "axis": [0, 1, 0],
-      "origin": [0, -3400, 900],
-      "length_mm": 5600,
-      "radius_mm": 75
-    },
-    {
-      "id": "s_br_link",
-      "axis": [1, 0, 0],
-      "origin": [-2800, -3400, 2100],
-      "length_mm": 4400,
-      "radius_mm": 55
-    },
-    {
-      "id": "s_br3",
-      "axis": [0, 1, 0],
-      "origin": [-4880, -3400, 2100],
-      "length_mm": 700,
-      "radius_mm": 50
-    },
-    {
-      "id": "s_br2",
-      "axis": [0, 1, 0],
-      "origin": [-5720, -3400, 2100],
-      "length_mm": 700,
-      "radius_mm": 50
-    },
-    {
-      "id": "s_br1",
-      "axis": [0, 1, 0],
-      "origin": [-6800, -3400, 2100],
-      "length_mm": 700,
-      "radius_mm": 50
-    },
-    {
-      "id": "s_head_rel",
-      "axis": [1, 0, 0],
-      "origin": [3600, -4200, 1100],
-      "length_mm": 7200,
-      "radius_mm": 60
-    },
-    {
-      "id": "s_head",
-      "axis": [0, 1, 0],
-      "origin": [7200, -4200, 1100],
-      "length_mm": 900,
-      "radius_mm": 85
-    }
-  ],
+  "name": "Đại Giang Behadona, Bến Đò Sương Mù & Rừng Phong Nilanda — Bản Cơ Khí Chuyển Động Chậm Liền Mạch (A3 Chế độ C v4)",
+  "slug": "behadona-nilanda",
+  "mode": "horological_idle",
+  "idle_duration_sec": 24.0,
+  "fps": 24,
   "gears": [
     {
-      "id": "g_esc",
-      "module": 40.0,
-      "teeth": 20,
-      "shaft": "s_esc",
-      "z_mm": -200,
-      "thickness": 80,
-      "material": "brass"
+      "id": "g_river_drive_head",
+      "zone": "river_drive",
+      "style": "sprocket_drum",
+      "module": 38.0,
+      "teeth": 36,
+      "thickness_mm": 360.0,
+      "axis": [0.0, 1.0, 0.0],
+      "center_m": [21.25, -12.40, 0.40],
+      "turns_per_idle": 1,
+      "phase_deg": 0.0
     },
     {
-      "id": "g_e2",
-      "module": 40.0,
+      "id": "g_river_drive_tail",
+      "zone": "river_drive",
+      "style": "sprocket_drum",
+      "module": 34.0,
+      "teeth": 34,
+      "thickness_mm": 300.0,
+      "axis": [0.0, 1.0, 0.0],
+      "center_m": [-21.85, -12.40, 0.34],
+      "turns_per_idle": -1,
+      "phase_deg": 10.0
+    },
+    {
+      "id": "g_rack_sub_south",
+      "zone": "river_drive",
+      "style": "floral_6",
+      "module": 54.0,
+      "teeth": 34,
+      "thickness_mm": 150.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [9.25, -13.60, 0.34],
+      "turns_per_idle": -1,
+      "phase_deg": 6.0
+    },
+    {
+      "id": "g_cove_water_0",
+      "zone": "river_drive",
+      "style": "disc_recessed",
+      "module": 58.0,
+      "teeth": 36,
+      "thickness_mm": 190.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [9.15, -1.25, 0.56],
+      "turns_per_idle": 1,
+      "phase_deg": 8.0
+    },
+    {
+      "id": "g_east_dock_water",
+      "zone": "river_drive",
+      "style": "floral_6",
+      "module": 68.0,
       "teeth": 40,
-      "shaft": "s_esc",
-      "z_mm": 100,
-      "thickness": 95,
-      "material": "brass"
+      "thickness_mm": 190.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [11.85, -4.15, 0.50],
+      "turns_per_idle": -1,
+      "phase_deg": 16.0
     },
     {
-      "id": "g_t1",
-      "module": 40.0,
+      "id": "g_south_dock_water",
+      "zone": "river_drive",
+      "style": "floral_6",
+      "module": 62.0,
+      "teeth": 36,
+      "thickness_mm": 180.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [12.85, -16.85, 0.48],
+      "turns_per_idle": 1,
+      "phase_deg": 5.0
+    },
+    {
+      "id": "g_nw_pool_water",
+      "zone": "river_drive",
+      "style": "disc_recessed",
+      "module": 54.0,
+      "teeth": 34,
+      "thickness_mm": 180.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [-14.85, -6.55, 0.48],
+      "turns_per_idle": -1,
+      "phase_deg": 20.0
+    },
+    {
+      "id": "g_bridge_east_s1",
+      "zone": "arch_bridge",
+      "style": "floral_6",
+      "module": 38.0,
+      "teeth": 26,
+      "thickness_mm": 120.0,
+      "axis": [1.0, 0.0, 0.0],
+      "center_m": [-4.42, -17.55, 1.75],
+      "turns_per_idle": 1,
+      "phase_deg": 10.0
+    },
+    {
+      "id": "g_bridge_east_s2",
+      "zone": "arch_bridge",
+      "style": "spoked_6",
+      "module": 30.0,
+      "teeth": 22,
+      "thickness_mm": 120.0,
+      "axis": [1.0, 0.0, 0.0],
+      "center_m": [-4.42, -16.45, 3.00],
+      "turns_per_idle": -2,
+      "phase_deg": 4.0
+    },
+    {
+      "id": "g_bridge_east_n1",
+      "zone": "arch_bridge",
+      "style": "floral_6",
+      "module": 38.0,
+      "teeth": 26,
+      "thickness_mm": 120.0,
+      "axis": [1.0, 0.0, 0.0],
+      "center_m": [-4.42, -7.35, 2.15],
+      "turns_per_idle": -1,
+      "phase_deg": 4.0
+    },
+    {
+      "id": "g_bridge_east_n2",
+      "zone": "arch_bridge",
+      "style": "spoked_8",
+      "module": 30.0,
+      "teeth": 22,
+      "thickness_mm": 120.0,
+      "axis": [1.0, 0.0, 0.0],
+      "center_m": [-4.42, -8.40, 3.24],
+      "turns_per_idle": 2,
+      "phase_deg": 18.0
+    },
+    {
+      "id": "g_bridge_east_n3",
+      "zone": "arch_bridge",
+      "style": "disc_recessed",
+      "module": 26.0,
       "teeth": 20,
-      "shaft": "s_t1",
-      "z_mm": 100,
-      "thickness": 95,
-      "material": "brass"
+      "thickness_mm": 120.0,
+      "axis": [1.0, 0.0, 0.0],
+      "center_m": [-4.42, -6.15, 1.85],
+      "turns_per_idle": 2,
+      "phase_deg": 11.0
     },
     {
-      "id": "g_t1b",
-      "module": 40.0,
-      "teeth": 16,
-      "shaft": "s_t1",
-      "z_mm": 320,
-      "thickness": 105,
-      "material": "steel",
-      "clutch": [0, 48]
+      "id": "g_bridge_west_s1",
+      "zone": "arch_bridge",
+      "style": "floral_6",
+      "module": 38.0,
+      "teeth": 26,
+      "thickness_mm": 120.0,
+      "axis": [-1.0, 0.0, 0.0],
+      "center_m": [-7.98, -17.55, 1.75],
+      "turns_per_idle": -1,
+      "phase_deg": 10.0
     },
     {
-      "id": "g_main_h",
-      "module": 40.0,
+      "id": "g_bridge_west_s2",
+      "zone": "arch_bridge",
+      "style": "spoked_6",
+      "module": 30.0,
+      "teeth": 22,
+      "thickness_mm": 120.0,
+      "axis": [-1.0, 0.0, 0.0],
+      "center_m": [-7.98, -16.45, 3.00],
+      "turns_per_idle": 2,
+      "phase_deg": 4.0
+    },
+    {
+      "id": "g_bridge_west_n1",
+      "zone": "arch_bridge",
+      "style": "floral_6",
+      "module": 38.0,
+      "teeth": 26,
+      "thickness_mm": 120.0,
+      "axis": [-1.0, 0.0, 0.0],
+      "center_m": [-7.98, -7.35, 2.15],
+      "turns_per_idle": 1,
+      "phase_deg": 4.0
+    },
+    {
+      "id": "g_bridge_west_n2",
+      "zone": "arch_bridge",
+      "style": "spoked_8",
+      "module": 30.0,
+      "teeth": 22,
+      "thickness_mm": 120.0,
+      "axis": [-1.0, 0.0, 0.0],
+      "center_m": [-7.98, -8.40, 3.24],
+      "turns_per_idle": -2,
+      "phase_deg": 18.0
+    },
+    {
+      "id": "g_bridge_west_n3",
+      "zone": "arch_bridge",
+      "style": "disc_recessed",
+      "module": 26.0,
+      "teeth": 20,
+      "thickness_mm": 120.0,
+      "axis": [-1.0, 0.0, 0.0],
+      "center_m": [-7.98, -6.15, 1.85],
+      "turns_per_idle": -2,
+      "phase_deg": 11.0
+    },
+    {
+      "id": "g_nw_pit_main",
+      "zone": "terrace_chassis",
+      "style": "floral_6",
+      "module": 38.0,
+      "teeth": 28,
+      "thickness_mm": 170.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [-4.85, 1.55, 2.74],
+      "turns_per_idle": 1,
+      "phase_deg": 0.0
+    },
+    {
+      "id": "g_nw_pit_idler",
+      "zone": "terrace_chassis",
+      "style": "spoked_6",
+      "module": 30.0,
+      "teeth": 22,
+      "thickness_mm": 165.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [-4.15, 0.72, 2.76],
+      "turns_per_idle": -2,
+      "phase_deg": 14.0
+    },
+    {
+      "id": "g_nw_pit_pinion",
+      "zone": "terrace_chassis",
+      "style": "disc_recessed",
+      "module": 28.0,
+      "teeth": 20,
+      "thickness_mm": 160.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [-5.58, 2.22, 2.76],
+      "turns_per_idle": -2,
+      "phase_deg": 7.0
+    },
+    {
+      "id": "g_nw_pit_sub",
+      "zone": "terrace_chassis",
+      "style": "spoked_6",
+      "module": 26.0,
+      "teeth": 20,
+      "thickness_mm": 160.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [-3.98, 2.18, 2.76],
+      "turns_per_idle": 2,
+      "phase_deg": 12.0
+    },
+    {
+      "id": "g_rear_pit_main",
+      "zone": "terrace_chassis",
+      "style": "floral_6",
+      "module": 38.0,
+      "teeth": 28,
+      "thickness_mm": 170.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [9.85, 11.45, 2.74],
+      "turns_per_idle": -1,
+      "phase_deg": 9.0
+    },
+    {
+      "id": "g_rear_pit_pinion",
+      "zone": "terrace_chassis",
+      "style": "spoked_6",
+      "module": 30.0,
+      "teeth": 22,
+      "thickness_mm": 165.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [10.68, 10.62, 2.76],
+      "turns_per_idle": 2,
+      "phase_deg": 18.0
+    },
+    {
+      "id": "g_bastion_front_esc",
+      "zone": "terrace_chassis",
+      "style": "floral_6",
+      "module": 38.0,
+      "teeth": 24,
+      "thickness_mm": 150.0,
+      "axis": [0.0, -1.0, 0.0],
+      "center_m": [6.15, -0.32, 1.52],
+      "turns_per_idle": 2,
+      "phase_deg": 0.0
+    },
+    {
+      "id": "g_pagoda_l2_front_a",
+      "zone": "pagoda_galleries",
+      "style": "floral_6",
+      "module": 46.0,
+      "teeth": 26,
+      "thickness_mm": 150.0,
+      "axis": [0.0, -1.0, 0.0],
+      "center_m": [1.78, 3.96, 10.22],
+      "turns_per_idle": 1,
+      "phase_deg": 8.0
+    },
+    {
+      "id": "g_pagoda_l2_front_b",
+      "zone": "pagoda_galleries",
+      "style": "spoked_6",
+      "module": 42.0,
+      "teeth": 24,
+      "thickness_mm": 150.0,
+      "axis": [0.0, -1.0, 0.0],
+      "center_m": [2.74, 3.96, 9.42],
+      "turns_per_idle": -1,
+      "phase_deg": 16.0
+    },
+    {
+      "id": "g_pagoda_l2_east_a",
+      "zone": "pagoda_galleries",
+      "style": "floral_6",
+      "module": 46.0,
+      "teeth": 26,
+      "thickness_mm": 150.0,
+      "axis": [1.0, 0.0, 0.0],
+      "center_m": [4.74, 5.98, 10.22],
+      "turns_per_idle": -1,
+      "phase_deg": 12.0
+    },
+    {
+      "id": "g_pagoda_l2_east_b",
+      "zone": "pagoda_galleries",
+      "style": "spoked_6",
+      "module": 42.0,
+      "teeth": 24,
+      "thickness_mm": 150.0,
+      "axis": [1.0, 0.0, 0.0],
+      "center_m": [4.74, 6.94, 9.42],
+      "turns_per_idle": 1,
+      "phase_deg": 4.0
+    },
+    {
+      "id": "g_pagoda_l2_west_a",
+      "zone": "pagoda_galleries",
+      "style": "floral_6",
+      "module": 46.0,
+      "teeth": 26,
+      "thickness_mm": 150.0,
+      "axis": [-1.0, 0.0, 0.0],
+      "center_m": [-0.24, 5.98, 10.22],
+      "turns_per_idle": 1,
+      "phase_deg": 12.0
+    },
+    {
+      "id": "g_pagoda_l2_west_b",
+      "zone": "pagoda_galleries",
+      "style": "spoked_6",
+      "module": 42.0,
+      "teeth": 24,
+      "thickness_mm": 150.0,
+      "axis": [-1.0, 0.0, 0.0],
+      "center_m": [-0.24, 6.94, 9.42],
+      "turns_per_idle": -1,
+      "phase_deg": 4.0
+    },
+    {
+      "id": "g_pagoda_l2_rear_a",
+      "zone": "pagoda_galleries",
+      "style": "spoked_8",
+      "module": 46.0,
+      "teeth": 26,
+      "thickness_mm": 150.0,
+      "axis": [0.0, 1.0, 0.0],
+      "center_m": [1.78, 8.94, 10.22],
+      "turns_per_idle": -1,
+      "phase_deg": 5.0
+    },
+    {
+      "id": "g_pagoda_l2_rear_b",
+      "zone": "pagoda_galleries",
+      "style": "spoked_6",
+      "module": 42.0,
+      "teeth": 24,
+      "thickness_mm": 150.0,
+      "axis": [0.0, 1.0, 0.0],
+      "center_m": [2.74, 8.94, 9.42],
+      "turns_per_idle": 1,
+      "phase_deg": 15.0
+    },
+    {
+      "id": "g_pagoda_l3_front",
+      "zone": "pagoda_galleries",
+      "style": "floral_6",
+      "module": 50.0,
+      "teeth": 26,
+      "thickness_mm": 150.0,
+      "axis": [0.0, -1.0, 0.0],
+      "center_m": [2.25, 4.56, 13.06],
+      "turns_per_idle": -1,
+      "phase_deg": 6.0
+    },
+    {
+      "id": "g_pagoda_l3_east",
+      "zone": "pagoda_galleries",
+      "style": "floral_6",
+      "module": 50.0,
+      "teeth": 26,
+      "thickness_mm": 150.0,
+      "axis": [1.0, 0.0, 0.0],
+      "center_m": [4.14, 6.45, 13.06],
+      "turns_per_idle": 1,
+      "phase_deg": 14.0
+    },
+    {
+      "id": "g_pagoda_l3_west",
+      "zone": "pagoda_galleries",
+      "style": "floral_6",
+      "module": 50.0,
+      "teeth": 26,
+      "thickness_mm": 150.0,
+      "axis": [-1.0, 0.0, 0.0],
+      "center_m": [0.36, 6.45, 13.06],
+      "turns_per_idle": -1,
+      "phase_deg": 14.0
+    },
+    {
+      "id": "g_pagoda_l3_rear",
+      "zone": "pagoda_galleries",
+      "style": "floral_6",
+      "module": 50.0,
+      "teeth": 26,
+      "thickness_mm": 150.0,
+      "axis": [0.0, 1.0, 0.0],
+      "center_m": [2.25, 8.34, 13.06],
+      "turns_per_idle": 1,
+      "phase_deg": 6.0
+    },
+    {
+      "id": "g_pagoda_ring_l2",
+      "zone": "pagoda_planetary",
+      "style": "spoked_8",
+      "module": 84.0,
+      "teeth": 36,
+      "thickness_mm": 160.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [2.25, 6.45, 9.05],
+      "turns_per_idle": 1,
+      "phase_deg": 0.0
+    },
+    {
+      "id": "g_pagoda_ring_l3",
+      "zone": "pagoda_planetary",
+      "style": "spoked_8",
+      "module": 68.0,
       "teeth": 32,
-      "shaft": "s_main_h",
-      "z_mm": -480,
-      "thickness": 110,
-      "material": "brass"
+      "thickness_mm": 150.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [2.25, 6.45, 12.08],
+      "turns_per_idle": -1,
+      "phase_deg": 9.0
     },
     {
-      "id": "g_main_bev",
-      "module": 40.0,
-      "teeth": 24,
-      "shaft": "s_main_h",
-      "z_mm": 800,
-      "thickness": 95,
-      "material": "brass",
-      "kind": "bevel",
-      "style": "disc"
+      "id": "g_pavilion_under_a",
+      "zone": "pavilion_and_wings",
+      "style": "floral_6",
+      "module": 42.0,
+      "teeth": 26,
+      "thickness_mm": 140.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [12.15, -20.85, 0.72],
+      "turns_per_idle": 1,
+      "phase_deg": 10.0
     },
     {
-      "id": "g_v_bot",
-      "module": 40.0,
-      "teeth": 16,
-      "shaft": "s_main",
-      "z_mm": -7200,
-      "thickness": 110,
-      "material": "brass",
-      "kind": "bevel",
-      "style": "disc"
+      "id": "g_pavilion_under_b",
+      "zone": "pavilion_and_wings",
+      "style": "spoked_6",
+      "module": 36.0,
+      "teeth": 22,
+      "thickness_mm": 140.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [13.55, -20.85, 0.72],
+      "turns_per_idle": -1,
+      "phase_deg": 15.0
     },
     {
-      "id": "g_sun_low",
-      "module": 32.0,
-      "teeth": 48,
-      "shaft": "s_main",
-      "z_mm": 2350,
-      "thickness": 110,
-      "material": "brass",
-      "kind": "bevel",
-      "clutch": [6, 40]
+      "id": "g_east_dock_under_a",
+      "zone": "pavilion_and_wings",
+      "style": "floral_6",
+      "module": 42.0,
+      "teeth": 26,
+      "thickness_mm": 140.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [14.20, -4.45, 0.70],
+      "turns_per_idle": 1,
+      "phase_deg": 8.0
     },
     {
-      "id": "g_win1",
-      "module": 32.0,
-      "teeth": 16,
-      "shaft": "s_win1",
-      "z_mm": 0,
-      "thickness": 80,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_win2",
-      "module": 32.0,
-      "teeth": 16,
-      "shaft": "s_win2",
-      "z_mm": 0,
-      "thickness": 80,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_win3",
-      "module": 32.0,
-      "teeth": 16,
-      "shaft": "s_win3",
-      "z_mm": 0,
-      "thickness": 80,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_win4",
-      "module": 32.0,
-      "teeth": 16,
-      "shaft": "s_win4",
-      "z_mm": 0,
-      "thickness": 80,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_sun_up",
-      "module": 32.0,
-      "teeth": 48,
-      "shaft": "s_main",
-      "z_mm": 7550,
-      "thickness": 110,
-      "material": "brass",
-      "kind": "bevel",
-      "clutch": [10, 42]
-    },
-    {
-      "id": "g_win5",
-      "module": 32.0,
-      "teeth": 16,
-      "shaft": "s_win5",
-      "z_mm": 0,
-      "thickness": 80,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_win6",
-      "module": 32.0,
-      "teeth": 16,
-      "shaft": "s_win6",
-      "z_mm": 0,
-      "thickness": 80,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_win7",
-      "module": 32.0,
-      "teeth": 16,
-      "shaft": "s_win7",
-      "z_mm": 0,
-      "thickness": 80,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_win8",
-      "module": 32.0,
-      "teeth": 16,
-      "shaft": "s_win8",
-      "z_mm": 0,
-      "thickness": 80,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_v_pond",
-      "module": 40.0,
-      "teeth": 20,
-      "shaft": "s_main",
-      "z_mm": -10200,
-      "thickness": 100,
-      "material": "steel",
-      "kind": "bevel",
-      "clutch": [4, 44]
-    },
-    {
-      "id": "g_p_rel1",
-      "module": 40.0,
-      "teeth": 20,
-      "shaft": "s_pond_rel",
-      "z_mm": -1400,
-      "thickness": 95,
-      "material": "brass",
-      "kind": "bevel",
-      "style": "disc"
-    },
-    {
-      "id": "g_p_rel2",
-      "module": 45.0,
-      "teeth": 20,
-      "shaft": "s_pond_rel",
-      "z_mm": 1400,
-      "thickness": 100,
-      "material": "brass",
-      "kind": "bevel",
-      "style": "disc"
-    },
-    {
-      "id": "g_pond",
-      "module": 45.0,
-      "teeth": 40,
-      "shaft": "s_pond",
-      "z_mm": 0,
-      "thickness": 120,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_v_river",
-      "module": 40.0,
-      "teeth": 48,
-      "shaft": "s_main",
-      "z_mm": -10800,
-      "thickness": 115,
-      "material": "brass",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_rv_in",
-      "module": 40.0,
-      "teeth": 12,
-      "shaft": "s_river",
-      "z_mm": 1800,
-      "thickness": 110,
-      "material": "steel",
-      "kind": "bevel"
-    },
-    {
-      "id": "g_rp",
-      "module": 39.78873577297384,
-      "teeth": 20,
-      "shaft": "s_river",
-      "z_mm": -800,
-      "thickness": 130,
-      "material": "brass",
-      "clutch": [8, 40]
-    },
-    {
-      "id": "g_br_drv",
-      "module": 40.0,
-      "teeth": 24,
-      "shaft": "s_river",
-      "z_mm": 200,
-      "thickness": 100,
-      "material": "steel",
-      "kind": "bevel",
-      "clutch": [10, 42]
-    },
-    {
-      "id": "g_br_rel1",
-      "module": 40.0,
-      "teeth": 24,
-      "shaft": "s_br_link",
-      "z_mm": 2000,
-      "thickness": 95,
-      "material": "brass",
-      "kind": "bevel",
-      "style": "disc"
-    },
-    {
-      "id": "g_br_rel2",
-      "module": 40.0,
-      "teeth": 24,
-      "shaft": "s_br_link",
-      "z_mm": -1800,
-      "thickness": 95,
-      "material": "brass",
-      "kind": "bevel",
-      "style": "disc"
-    },
-    {
-      "id": "g_br3_in",
-      "module": 40.0,
-      "teeth": 24,
-      "shaft": "s_br3",
-      "z_mm": 220,
-      "thickness": 90,
-      "material": "steel",
-      "kind": "bevel",
-      "style": "disc"
-    },
-    {
-      "id": "g_br3",
-      "module": 40.0,
-      "teeth": 18,
-      "shaft": "s_br3",
-      "z_mm": 0,
-      "thickness": 105,
-      "material": "brass"
-    },
-    {
-      "id": "g_br2",
-      "module": 40.0,
-      "teeth": 24,
-      "shaft": "s_br2",
-      "z_mm": 0,
-      "thickness": 105,
-      "material": "brass"
-    },
-    {
-      "id": "g_br1",
-      "module": 40.0,
-      "teeth": 30,
-      "shaft": "s_br1",
-      "z_mm": 0,
-      "thickness": 105,
-      "material": "brass"
-    },
-    {
-      "id": "g_head_drv",
-      "module": 40.0,
-      "teeth": 24,
-      "shaft": "s_river",
-      "z_mm": -400,
-      "thickness": 105,
-      "material": "steel",
-      "kind": "bevel",
-      "clutch": [8, 44]
-    },
-    {
-      "id": "g_head_rel1",
-      "module": 40.0,
-      "teeth": 24,
-      "shaft": "s_head_rel",
-      "z_mm": -3200,
-      "thickness": 100,
-      "material": "brass",
-      "kind": "bevel",
-      "style": "disc"
-    },
-    {
-      "id": "g_head_rel2",
-      "module": 40.0,
-      "teeth": 24,
-      "shaft": "s_head_rel",
-      "z_mm": 3200,
-      "thickness": 100,
-      "material": "brass",
-      "kind": "bevel",
-      "style": "disc"
-    },
-    {
-      "id": "g_head",
-      "module": 40.0,
-      "teeth": 72,
-      "shaft": "s_head",
-      "z_mm": 0,
-      "thickness": 140,
-      "material": "brass",
-      "kind": "bevel"
+      "id": "g_east_dock_under_b",
+      "zone": "pavilion_and_wings",
+      "style": "spoked_6",
+      "module": 36.0,
+      "teeth": 22,
+      "thickness_mm": 140.0,
+      "axis": [0.0, 0.0, 1.0],
+      "center_m": [15.50, -4.45, 0.70],
+      "turns_per_idle": -2,
+      "phase_deg": 4.0
     }
   ],
-  "meshes": [
-    ["g_e2", "g_t1"],
-    ["g_t1b", "g_main_h"],
-    ["g_main_bev", "g_v_bot"],
-    ["g_sun_low", "g_win1"],
-    ["g_sun_low", "g_win2"],
-    ["g_sun_low", "g_win3"],
-    ["g_sun_low", "g_win4"],
-    ["g_sun_up", "g_win5"],
-    ["g_sun_up", "g_win6"],
-    ["g_sun_up", "g_win7"],
-    ["g_sun_up", "g_win8"],
-    ["g_v_pond", "g_p_rel1"],
-    ["g_p_rel2", "g_pond"],
-    ["g_v_river", "g_rv_in"],
-    ["g_br_drv", "g_br_rel1"],
-    ["g_br_rel2", "g_br3_in"],
-    ["g_br3", "g_br2"],
-    ["g_br2", "g_br1"],
-    ["g_head_drv", "g_head_rel1"],
-    ["g_head_rel2", "g_head"]
-  ],
-  "pendulum": {
-    "id": "pendulum",
-    "escape_gear": "g_esc",
-    "amplitude_deg": 8.0
-  },
-  "lead_screws": [],
-  "hinges": [],
-  "racks": [
+  "oscillations": [
     {
-      "id": "r_boat",
-      "gear": "g_rp",
-      "travel_mm": 12000.0,
-      "drives": "dragon_boat"
-    }
-  ],
-  "cam_drums": [],
-  "outputs": [
-    {"id": "o_win1", "gear": "g_win1", "drives": "win_rosettes"},
-    {"id": "o_win2", "gear": "g_win2", "drives": "win_rosettes"},
-    {"id": "o_win3", "gear": "g_win3", "drives": "win_rosettes"},
-    {"id": "o_win4", "gear": "g_win4", "drives": "win_rosettes"},
-    {"id": "o_win5", "gear": "g_win5", "drives": "win_rosettes"},
-    {"id": "o_win6", "gear": "g_win6", "drives": "win_rosettes"},
-    {"id": "o_win7", "gear": "g_win7", "drives": "win_rosettes"},
-    {"id": "o_win8", "gear": "g_win8", "drives": "win_rosettes"},
-    {"id": "o_br1", "gear": "g_br1", "drives": "bridge_gears"},
-    {"id": "o_br2", "gear": "g_br2", "drives": "bridge_gears"},
-    {"id": "o_br3", "gear": "g_br3", "drives": "bridge_gears"},
-    {"id": "o_head", "gear": "g_head", "drives": "head_wheel"},
-    {"id": "o_pond", "gear": "g_pond", "drives": "pond_disc"}
-  ],
-  "parts": [
-    "pendulum",
-    "dragon_boat",
-    "win_rosettes",
-    "bridge_gears",
-    "head_wheel",
-    "pond_disc"
-  ],
-  "motions": [
-    {
-      "part": "pendulum",
-      "by": "pendulum",
-      "type": "rotate",
-      "axis": [0, 1, 0],
-      "pivot_mm": [2500, 4600, 5200]
+      "part": "CW_pendulum",
+      "kind": "rotate",
+      "axis": [0.0, 1.0, 0.0],
+      "pivot_m": [6.15, -0.54, 1.90],
+      "amplitude_deg": 8.5,
+      "cycles_per_idle": 2,
+      "phase_rad": 0.0
     },
     {
-      "part": "dragon_boat",
-      "by": "r_boat",
-      "type": "translate",
-      "axis": [1, 0, 0]
-    }
-  ],
-  "steps": [
-    {
-      "id": "heart",
-      "beats": [0, 48],
-      "part": "pendulum",
-      "action": "Con lac 8 do trong long be da chua go dap nhip, keo banh thoat 20T"
+      "part": "CW_wave_layer_0",
+      "kind": "wave_glide",
+      "amp_x_m": 0.34,
+      "amp_z_m": 0.036,
+      "cycles_per_idle": 1,
+      "phase_rad": 0.0
     },
     {
-      "id": "pond",
-      "beats": [4, 44],
-      "part": "pond_disc",
-      "action": "Banh rang dia ngang 40T duoi mat ho chan thang quay"
+      "part": "CW_wave_layer_1",
+      "kind": "wave_glide",
+      "amp_x_m": -0.32,
+      "amp_z_m": 0.040,
+      "cycles_per_idle": 1,
+      "phase_rad": 1.04719755
     },
     {
-      "id": "windows_f1",
-      "beats": [6, 40],
-      "part": "win_rosettes",
-      "action": "8 hoa thi cua so tron tren 2 tang chua go xoay dong bo"
+      "part": "CW_wave_layer_2",
+      "kind": "wave_glide",
+      "amp_x_m": 0.34,
+      "amp_z_m": 0.036,
+      "cycles_per_idle": 1,
+      "phase_rad": 2.09439510
     },
     {
-      "id": "boat_ferry",
-      "beats": [8, 40],
-      "part": "dragon_boat",
-      "action": "Thanh rang ngam 12 m keo thuyen mui dau rong tu ben trai sang ben phai roi dung"
+      "part": "CW_wave_layer_3",
+      "kind": "wave_glide",
+      "amp_x_m": -0.30,
+      "amp_z_m": 0.034,
+      "cycles_per_idle": 1,
+      "phase_rad": 3.14159265
     },
     {
-      "id": "bridge_train",
-      "beats": [10, 42],
-      "part": "bridge_gears",
-      "action": "Chuoi 3 banh rang 30T-24T-18T trong vom cau da an khop xoay"
+      "part": "CW_dragon_canopy_boat",
+      "kind": "boat_bob",
+      "amp_x_m": 0.36,
+      "amp_z_m": 0.08,
+      "pitch_deg": 1.2,
+      "cycles_per_idle": 1,
+      "phase_rad": 0.52359878
     },
     {
-      "id": "head_drive",
-      "beats": [8, 44],
-      "part": "head_wheel",
-      "action": "Banh dai 72T lo thien o dau phai thanh rang xoay"
+      "part": "CW_boat_oar_0",
+      "kind": "rotate",
+      "axis": [1.0, 0.0, 0.45],
+      "pivot_m": [3.80, -13.70, 1.58],
+      "amplitude_deg": 11.5,
+      "cycles_per_idle": 1,
+      "phase_rad": 0.52359878
+    },
+    {
+      "part": "CW_boat_oar_1",
+      "kind": "rotate",
+      "axis": [1.0, 0.0, 0.45],
+      "pivot_m": [5.70, -13.70, 1.58],
+      "amplitude_deg": 11.5,
+      "cycles_per_idle": 1,
+      "phase_rad": 0.78539816
+    },
+    {
+      "part": "CW_boat_oar_2",
+      "kind": "rotate",
+      "axis": [-1.0, 0.0, -0.45],
+      "pivot_m": [3.80, -11.10, 1.58],
+      "amplitude_deg": 11.5,
+      "cycles_per_idle": 1,
+      "phase_rad": 0.52359878
+    },
+    {
+      "part": "CW_boat_oar_3",
+      "kind": "rotate",
+      "axis": [-1.0, 0.0, -0.45],
+      "pivot_m": [5.70, -11.10, 1.58],
+      "amplitude_deg": 11.5,
+      "cycles_per_idle": 1,
+      "phase_rad": 0.78539816
     }
   ]
 }

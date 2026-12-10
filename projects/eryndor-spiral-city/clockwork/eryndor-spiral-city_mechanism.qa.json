@@ -1,0 +1,88 @@
+{
+  "unique_triangles": 541158,
+  "instanced_triangles": 800526,
+  "gears_count": 50,
+  "augers_count": 15,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 1652,
+      "faces": 1706,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_outer_curtain_wall": {
+      "verts": 3600,
+      "faces": 3600,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_canal_trough": {
+      "verts": 1728,
+      "faces": 1728,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_canal_wave_ring_0": {
+      "verts": 900,
+      "faces": 900,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_canal_wave_ring_1": {
+      "verts": 900,
+      "faces": 900,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_canal_wave_ring_2": {
+      "verts": 900,
+      "faces": 900,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_spiral_metal_mountain": {
+      "verts": 1322,
+      "faces": 1440,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_spiral_rack_road": {
+      "verts": 1464,
+      "faces": 1458,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_summit_plaza": {
+      "verts": 194,
+      "faces": 256,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "open_augers": [],
+  "gear_wall_overlaps": [],
+  "out_of_tray": [],
+  "clocktower": {
+    "zodiac_eccentricity_m": 0.0,
+    "tower_scale": 0.742,
+    "p0_clockwork_source": "eryndor-clocktower-concept_mechanism.glb"
+  },
+  "houses": {
+    "mechanized_house_count": 14,
+    "chimney_auger_count": 14,
+    "open_edges": 0,
+    "non_manifold_edges": 0
+  },
+  "pines": {
+    "copper_pine_count": 63,
+    "open_edges": 0,
+    "min_xy_aspect": 1.0
+  },
+  "escalator": {
+    "step_count": 192,
+    "step_open_edges": 0,
+    "step_non_manifold_edges": 0,
+    "spiral_length_m": 150.22
+  }
+}

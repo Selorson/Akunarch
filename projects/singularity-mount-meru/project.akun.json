@@ -19,8 +19,10 @@
   "unlock_chapter": 1,
   "description_vi": "",
   "description_en": "",
-  "local_image_path": null,
-  "concept_paths": [],
+  "local_image_path": "E:\\Akunarch\\concepts\\great_houses_locked_3d\\concept_house_e4b_meru_sanctuary_real_hero.jpg",
+  "concept_paths": [
+    "E:\\Akunarch\\concepts\\great_houses_locked_3d\\concept_house_e4b_meru_sanctuary_real_hero.jpg"
+  ],
   "bgm_audio_path": null,
   "audio_paths": [],
   "manga_plates": [],
@@ -33,10 +35,10 @@
           0
         ],
         "id": "part_mountain",
-        "name_en": "Mount Meru Multi-Peak Snow Massif (56×56 m, Rear Peak z = 70 m)",
-        "name_vi": "Quần Phong Tuyết Sơn Meru (56×56 m, Đỉnh Sau z = 70 m)",
-        "summary_en": "56×56 m multi-peak Himalayan snow massif with exposed slate cliffs and a 70 m rear snow peak.",
-        "summary_vi": "Khối núi tuyết Himalaya 56×56 m nhiều đỉnh vách đá lộ sắc cạnh, đỉnh tuyết phía sau vươn cao 70 m."
+        "name_en": "Mount Meru Multi-Peak Snow Massif (56×56 m, Rear Peak z = 50 m)",
+        "name_vi": "Quần Phong Tuyết Sơn Meru (56×56 m, Đỉnh Sau z = 50 m)",
+        "summary_en": "56×56 m snow massif with a 50 m rear peak and a 39 m left peak: rock-ribbed ridges and snow couloirs, snow-ledged columnar granite cliffs, a low layered cut face with icicles.",
+        "summary_vi": "Khối núi tuyết 56×56 m: đỉnh sau 50 m, đỉnh trái 39 m, sống núi gân đá + khe tuyết, vách cột granite đọng tuyết, mặt cắt thấp có vỉa đá và nhũ băng."
       },
       {
         "dir": [
@@ -45,10 +47,10 @@
           0
         ],
         "id": "part_zigzag_stairs",
-        "name_en": "Four-Flight Zig-Zag Stone Staircase & 3 Landings (2.4 m Wide)",
-        "name_vi": "Cầu Thang Đá Zíc Zắc 4 Đoạn & 3 Chiếu Nghỉ (Rộng 2,4 m)",
-        "summary_en": "Four-flight zig-zag carved stone staircase with 3 landings ascending from the mountain foot to all three temple terraces.",
-        "summary_vi": "Hệ cầu thang đá chạm 4 đoạn zíc zắc và 3 chiếu nghỉ có lan can dẫn từ chân núi lên miếu thấp, cụm đền trái và cung điện đỉnh."
+        "name_en": "Six-Flight Zig-Zag Stone Staircase & 3 Landings (2.4 m Wide)",
+        "name_vi": "Cầu Thang Đá Zíc Zắc 6 Đoạn & 3 Chiếu Nghỉ (Rộng 2,4 m)",
+        "summary_en": "Grey stone steps between golden sandstone parapets with knobbed posts: mountain foot → lower shrine → left cluster → palace forecourt.",
+        "summary_vi": "Thang đá bậc xám, má lan can sa thạch có trụ búp: chân núi → miếu thấp → cụm đền trái → sân trước cung điện."
       },
       {
         "dir": [
@@ -57,10 +59,10 @@
           0
         ],
         "id": "part_lower_shrine",
-        "name_en": "Front-Right Lower Shrine (z = 18 m, 1 Shikhara & 1 Mandapa)",
-        "name_vi": "Miếu Thấp Trước-Phải (z = 18 m, 1 Shikhara & 1 Mandapa)",
-        "summary_en": "Golden sandstone shrine on the front-right crag at z = 18 m with vedika plinth, Mandapa porch and 6 m Shikhara spire.",
-        "summary_vi": "Miếu sa thạch vàng ở cao độ z = 18 m bên sườn trước-phải gồm bệ chạm vedika, tiền đường Mandapa và tháp Shikhara cao 6 m."
+        "name_en": "Front-Right Lower Shrine (z = 13.5 m, Porched Shikhara Shrine)",
+        "name_vi": "Miếu Thấp Trước-Phải (z = 13,5 m, Điện Shikhara Có Hiên)",
+        "summary_en": "Balustraded sandstone terrace at 13.5 m with a richly carved porched shikhara shrine facing the stair.",
+        "summary_vi": "Sân bệ sa thạch có lan can ở cao độ 13,5 m, điện shikhara chạm trổ có hiên cột quay ra lối thang."
       },
       {
         "dir": [
@@ -69,10 +71,10 @@
           0
         ],
         "id": "part_left_cluster",
-        "name_en": "Left Terraced Temple Cluster (12×9 m, z = 30 m, 4 Shikharas)",
-        "name_vi": "Cụm Đền Bậc Trái (12×9 m, z = 30 m, 4 Shikhara)",
-        "summary_en": "12×9 m golden sandstone temple terrace on the left shoulder at z = 30 m with 4 Shikharas, 2 Chhatris, 1 Mandapa and 2 Amalaka domes.",
-        "summary_vi": "Quần thể đền sa thạch vàng 12×9 m trên vai núi trái tại cao độ z = 30 m gồm 4 tháp Shikhara, 2 đình Chhatri, 1 Mandapa và 2 vòm Amalaka."
+        "name_en": "Left Terraced Temple Cluster (z = 23 m, 3 Shikharas, 2 Stepped-Roof Shrines, 2 Halls)",
+        "name_vi": "Cụm Đền Bậc Trái (z = 23 m, 3 Shikhara, 2 Điện Mái Bậc, 2 Sảnh Cột)",
+        "summary_en": "Sandstone terrace on the left shoulder: 3 shikharas, 2 stepped-roof shrines, a long windowed hall, a carved-roof hall and a corner kiosk.",
+        "summary_vi": "Sân sa thạch trên vai núi trái: 3 tháp shikhara, 2 điện mái tháp bậc, sảnh dài cửa sổ, sảnh mái chạm, chòi chóp góc lan can."
       },
       {
         "dir": [
@@ -81,10 +83,10 @@
           0
         ],
         "id": "part_summit_palace_base",
-        "name_en": "Summit Palace Plinth, Mandapa Halls & 6 Chhatri Pavilions (z = 48 m)",
-        "name_vi": "Bệ Cung Điện Đỉnh, Tiền Đường Mandapa & 6 Đình Chhatri (z = 48 m)",
-        "summary_en": "24×18 m golden sandstone summit terrace at z = 48 m featuring 2 pillared Mandapa halls, 6 Chhatri pavilions and 3 ribbed Amalaka domes.",
-        "summary_vi": "Bệ đá sa thạch vàng 24×18 m ở cao độ z = 48 m cùng 2 tiền đường Mandapa cột chạm, 6 đình vòm Chhatri và 3 vòm khía múi Amalaka."
+        "name_en": "Summit Palace Plinth, 2 Pillared Halls, Front Tower & 7 Chhatris (z = 34/37 m)",
+        "name_vi": "Bệ Cung Điện Đỉnh, 2 Sảnh Cột, Tháp Trước & 7 Chòi (z = 34/37 m)",
+        "summary_en": "29.5×18 m sandstone plinth: 34 m forecourt, 37 m inner court, stepped-roof pillared hall, two-storey wing, front tower, 7 chhatris with 5 ribbed domes.",
+        "summary_vi": "Bệ sa thạch 29,5×18 m: sân trước 34 m, sân trong 37 m, sảnh cột mái tháp bậc, sảnh cánh 2 tầng, tháp trước, 7 chòi với 5 vòm khía múi."
       },
       {
         "dir": [
@@ -93,10 +95,10 @@
           0
         ],
         "id": "part_summit_palace_crown",
-        "name_en": "Nagara Upper Sanctum Shikhara Crown (Grand Spire z = 72 m)",
-        "name_vi": "Quần Tháp Shikhara Thượng Điện Nagara (Đỉnh Chính z = 72 m)",
-        "summary_en": "Elevated sanctum podium crowned by the grand Nagara Shikhara spire reaching z = 72 m and 6 flanking Shikharas.",
-        "summary_vi": "Hậu cung nâng cao cùng đại tháp Shikhara Nagara chính vươn tới z = 72 m và 6 tháp Shikhara phụ bao quanh."
+        "name_en": "Upper Sanctum Shikhara Crown (Grand Spire ≈ 58.7 m)",
+        "name_vi": "Quần Tháp Shikhara Thượng Điện (Đại Tháp ≈ 58,7 m)",
+        "summary_en": "40 m sanctum podium crowned by the grand carved shikhara and five flanking shikharas around the inner court.",
+        "summary_vi": "Bệ hậu cung 40 m cùng đại tháp shikhara chạm trổ và 5 tháp phụ quanh sân trong."
       }
     ],
     "glb_path": "E:\\Akunarch\\projects\\singularity-mount-meru\\clockwork\\singularity-mount-meru.glb",
@@ -131,10 +133,12 @@
     "episode_number": null,
     "duration_sec": 8.0,
     "fps": 24,
+    "mood": "golden_hour",
     "vfx_preset": "arcane_embers",
     "vfx_overlay_path": null,
     "comfyui_enabled": false,
     "comfyui_prompt": "",
+    "comfyui_workflow_path": null,
     "source_glb_path": null,
     "voice_track_path": null,
     "bgm_track_path": null,

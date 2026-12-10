@@ -1,0 +1,106 @@
+{
+  "unique_triangles": 568768,
+  "instanced_triangles": 574492,
+  "gears_count": 56,
+  "screw_columns_count": 8,
+  "lead_screws_count": 7,
+  "augers_count": 3,
+  "bronze_waves_count": 6,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 592,
+      "faces": 674,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_samos_sea_frame": {
+      "verts": 48,
+      "faces": 56,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_samos_sea_glass": {
+      "verts": 24,
+      "faces": 28,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_olympus_metal_massif": {
+      "verts": 1290,
+      "faces": 2335,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_pantheon_podium": {
+      "verts": 24,
+      "faces": 24,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_pantheon_roof": {
+      "verts": 714,
+      "faces": 679,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_pantheon_golden_dome": {
+      "verts": 3596,
+      "faces": 3120,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_rotunda_silver_dome": {
+      "verts": 2260,
+      "faces": 1936,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_tree_meander_drum": {
+      "verts": 6748,
+      "faces": 6164,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_tree_solid_root_collar": {
+      "verts": 2978,
+      "faces": 3072,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_trireme_hull": {
+      "verts": 254,
+      "faces": 264,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "open_screw_columns": [],
+  "open_lead_screws": [],
+  "open_augers": [],
+  "open_waves": [],
+  "gear_wall_overlaps": [],
+  "ship_collisions": [],
+  "planetary_ring_protrusions_m": {
+    "CW_g_rotunda_waist_ring": 0.53,
+    "CW_g_rotunda_dome_ring": 0.398,
+    "CW_g_tree_drum_ring": 0.38,
+    "CW_g_dome_astro_lower": 0.602,
+    "CW_g_dome_astro_upper": 0.47
+  },
+  "blocked_stair_mouths": [],
+  "right_escalator_corridor_blockers": [],
+  "unsupported_support_bases": [],
+  "exedra_roof_crown_rise_cm": 150,
+  "exedra_roof_smooth_face_ratio": 1.0,
+  "tree_drum_meander_relief_faces": 3672,
+  "tree_360": {
+    "canopy_span_x_m": 15.191,
+    "canopy_span_y_m": 14.648,
+    "canopy_xy_aspect": 0.9643,
+    "base_offset_m": 0.0,
+    "root_radius_m": 2.848,
+    "drum_inner_radius_m": 3.28,
+    "meander_relief_faces": 3672
+  }
+}

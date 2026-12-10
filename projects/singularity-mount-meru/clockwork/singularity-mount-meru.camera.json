@@ -1,0 +1,34 @@
+{
+ "cam_loc": [
+  285.1578,
+  -284.7968,
+  224.892
+ ],
+ "target": [
+  -29.1736,
+  29.2094,
+  0.0
+ ],
+ "lens": 200.0,
+ "width": 1024,
+ "height": 1024,
+ "background": "#ffffff",
+ "az_deg": -44.97,
+ "el_deg": 26.847,
+ "hdri": "E:\\Akunarch\\repos\\materialcraft\\assets\\hdr\\spiaggia_di_mondello_1k.exr",
+ "hdri_strength": 1.0,
+ "sun": {
+  "rot_deg": [
+   48,
+   0,
+   -120
+  ],
+  "energy": 3.4,
+  "color": [
+   1.0,
+   0.97,
+   0.92
+  ]
+ },
+ "samples": 32
+}

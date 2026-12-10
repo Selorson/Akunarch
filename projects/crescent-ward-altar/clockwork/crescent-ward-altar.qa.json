@@ -1,0 +1,323 @@
+{
+  "triangles": 136662,
+  "unique_triangles": 130986,
+  "closed": {
+    "A4R_seabed_disc": {
+      "non_manifold_edges": 0,
+      "edges": 6216,
+      "z_min": -2.2
+    },
+    "A4R_bay_water": {
+      "non_manifold_edges": 0,
+      "edges": 4832,
+      "z_min": -0.938
+    },
+    "A4R_cliff_main": {
+      "non_manifold_edges": 0,
+      "edges": 5672,
+      "z_min": -0.942
+    },
+    "A4R_cliff_right": {
+      "non_manifold_edges": 0,
+      "edges": 3560,
+      "z_min": -0.942
+    },
+    "A4R_ring1_wnw": {
+      "non_manifold_edges": 0,
+      "edges": 1616,
+      "z_min": -0.942
+    },
+    "A4R_ring1_se": {
+      "non_manifold_edges": 0,
+      "edges": 1656,
+      "z_min": -0.942
+    },
+    "A4R_altar_t1": {
+      "non_manifold_edges": 0,
+      "edges": 4200,
+      "z_min": -0.942
+    },
+    "A4R_altar_t2": {
+      "non_manifold_edges": 0,
+      "edges": 1152,
+      "z_min": 2.956
+    },
+    "A4R_altar_t3_octagon": {
+      "non_manifold_edges": 0,
+      "edges": 64,
+      "z_min": 3.746
+    }
+  },
+  "out_of_envelope": [],
+  "floating": [],
+  "overlaps": {
+    "seabed_vs_cliffs": 0,
+    "seabed_vs_ring1": 0,
+    "seabed_vs_altar_t1": 0,
+    "seabed_vs_water": 0,
+    "water_vs_cliffs": 0,
+    "water_vs_ring1": 0,
+    "water_vs_altar_t1": 0,
+    "t1_vs_t2": 0,
+    "t2_vs_t3": 0,
+    "t1_vs_t3": 0,
+    "vortex_vs_t1": 0,
+    "vortex_vs_t2": 0,
+    "stairs_vs_t1": 0,
+    "stairs_vs_t2": 0,
+    "stairs_vs_t3": 0,
+    "stairs_vs_ring1": 0,
+    "bridges_vs_ring1": 0,
+    "bridges_vs_cliffs": 0,
+    "bridges_vs_crags": 0,
+    "bridges_vs_cave": 0,
+    "boat_vs_stairs": 0,
+    "boat_vs_ring1": 0,
+    "boat_vs_cliffs": 0,
+    "boat_vs_crags": 0,
+    "boat_vs_reefs": 0,
+    "reefs_vs_stairs": 0,
+    "reefs_vs_ring1": 0,
+    "stele_vs_horns": 0,
+    "horns_vs_t3": 0,
+    "horns_vs_stairs": 0,
+    "pines_vs_bridges": 0
+  },
+  "balustrade_height_m": 0.9,
+  "counts": {
+    "radial_stairs": 3,
+    "dock_stairs": 1,
+    "arch_bridges": 1,
+    "stair_mid_clutter": 0,
+    "balustrade_posts": 134
+  },
+  "stairs": {
+    "radial_sw": {
+      "slope_deg": 23.13,
+      "steps": 10,
+      "end_piers": 4,
+      "cheek_overhang_m": 0.0
+    },
+    "radial_nw": {
+      "slope_deg": 23.13,
+      "steps": 10,
+      "end_piers": 4,
+      "cheek_overhang_m": 0.0
+    },
+    "radial_se": {
+      "slope_deg": 23.13,
+      "steps": 10,
+      "end_piers": 4,
+      "cheek_overhang_m": 0.0
+    },
+    "dock_sw": {
+      "slope_deg": 36.57,
+      "steps": 13,
+      "end_piers": 4,
+      "cheek_overhang_m": 0.0
+    }
+  },
+  "symmetry": {
+    "altar_concentric_offset_m": 0.0,
+    "all_four_horns_curved": true,
+    "curved_horn_count": 4,
+    "horns_mirror_err_m": 0.0,
+    "ring1_open_breaks": 2
+  },
+  "altar_detail": {
+    "mossy_cornice_elements": 207,
+    "colonnade_bays": 59,
+    "glowing_rune_glyphs": 248
+  },
+  "cliffs": {
+    "brick_or_flat_wall_faces": 0,
+    "sharp_crescent_tips": 2,
+    "basalt_crag_clusters": 279,
+    "cave_recessed_into_cliff": true
+  },
+  "waterfalls": {
+    "count": 4,
+    "with_rock_spring_source": 4,
+    "flat_disc_foam_count": 0
+  },
+  "water": {
+    "cutaway_transmission": 0.89,
+    "cutaway_alpha": 0.3,
+    "submerged_reef_count": 11,
+    "max_reef_z": 0.0172,
+    "vortex_funnel_depth_m": 3.31
+  },
+  "boat": {
+    "waterline_z": 0.55,
+    "min_clearance_to_stairs_and_rocks_m": 2.41
+  },
+  "stele": {
+    "open_edges": 0,
+    "non_manifold_edges": 0,
+    "lean_deg": 0.4756,
+    "base_offset_m": 0.0,
+    "support_gap_m": -0.082,
+    "foot_cover_stones": 0,
+    "front_facing_sw_dot": 1.0,
+    "back_lum_after": 0.2875
+  },
+  "pines": {
+    "count": 14,
+    "instances": [
+      {
+        "name": "A4R_pine_P00",
+        "pos": [
+          -19.151,
+          -7.112,
+          3.559
+        ],
+        "height_m": 3.9,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0303
+      },
+      {
+        "name": "A4R_pine_P01",
+        "pos": [
+          -20.493,
+          -5.618,
+          3.809
+        ],
+        "height_m": 4.5,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0297
+      },
+      {
+        "name": "A4R_pine_P02",
+        "pos": [
+          -20.5,
+          -3.602,
+          4.731
+        ],
+        "height_m": 4.3,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0299
+      },
+      {
+        "name": "A4R_pine_P03",
+        "pos": [
+          -21.498,
+          -1.877,
+          5.63
+        ],
+        "height_m": 4.9,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0298
+      },
+      {
+        "name": "A4R_pine_P04",
+        "pos": [
+          -20.828,
+          0.123,
+          6.238
+        ],
+        "height_m": 4.6,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.03
+      },
+      {
+        "name": "A4R_pine_P05",
+        "pos": [
+          -21.518,
+          1.973,
+          6.735
+        ],
+        "height_m": 5.1,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0303
+      },
+      {
+        "name": "A4R_pine_P06",
+        "pos": [
+          -20.959,
+          3.828,
+          7.585
+        ],
+        "height_m": 4.7,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.03
+      },
+      {
+        "name": "A4R_pine_P07",
+        "pos": [
+          -21.578,
+          5.852,
+          6.666
+        ],
+        "height_m": 5.2,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0312
+      },
+      {
+        "name": "A4R_pine_P08",
+        "pos": [
+          -20.652,
+          7.788,
+          7.798
+        ],
+        "height_m": 4.9,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0295
+      },
+      {
+        "name": "A4R_pine_P09",
+        "pos": [
+          -20.481,
+          9.789,
+          7.772
+        ],
+        "height_m": 5.3,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0308
+      },
+      {
+        "name": "A4R_pine_P10",
+        "pos": [
+          -19.265,
+          11.359,
+          8.049
+        ],
+        "height_m": 4.8,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0298
+      },
+      {
+        "name": "A4R_pine_P11",
+        "pos": [
+          -18.866,
+          13.188,
+          8.701
+        ],
+        "height_m": 4.4,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0303
+      },
+      {
+        "name": "A4R_pine_P12",
+        "pos": [
+          -12.126,
+          17.612,
+          8.901
+        ],
+        "height_m": 4.6,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0296
+      },
+      {
+        "name": "A4R_pine_P13",
+        "pos": [
+          15.417,
+          -3.584,
+          4.774
+        ],
+        "height_m": 4.5,
+        "lean_deg": 0.0,
+        "support_gap_m": -0.0301
+      }
+    ]
+  }
+}

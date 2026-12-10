@@ -1,0 +1,87 @@
+{
+  "triangles": 752762,
+  "gears_count": 99,
+  "spinners_count": 20,
+  "house_count": 2,
+  "houses": [
+    "CW_house_H1",
+    "CW_house_H4"
+  ],
+  "portal_lantern_faces": 0,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 574,
+      "faces": 313,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_brass_lake_tray": {
+      "verts": 14,
+      "faces": 9,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_portal_drum_body": {
+      "verts": 836,
+      "faces": 758,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_tree_drum_moat": {
+      "verts": 416,
+      "faces": 366,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_tree_drum_upper": {
+      "verts": 480,
+      "faces": 434,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_iron_truss_bridge_arch": {
+      "verts": 116,
+      "faces": 170,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_s_stream_wave_0": {
+      "verts": 228,
+      "faces": 226,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_s_stream_wave_1": {
+      "verts": 228,
+      "faces": 226,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_upper_water_stream_0": {
+      "verts": 602,
+      "faces": 624,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_lower_water_stream_0": {
+      "verts": 602,
+      "faces": 624,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_sacred_tree_trunk": {
+      "verts": 31603,
+      "faces": 32523,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "open_augers": [],
+  "gear_wall_overlaps": [],
+  "tree_detached_islands": 0,
+  "tree_360_gap_sectors": [],
+  "canopy_span_x_m": 15.111,
+  "canopy_span_y_m": 14.858,
+  "canopy_xy_aspect": 1.0171
+}

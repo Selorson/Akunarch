@@ -1,0 +1,74 @@
+{
+  "triangles": 449858,
+  "closed": {
+    "KY_maple_root_core": {
+      "verts": 842,
+      "faces": 896,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_maple_trunk_solid": {
+      "verts": 8754,
+      "faces": 17540,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_maple_boulder_cluster": {
+      "verts": 1352,
+      "faces": 2612,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_maple_surface_roots": {
+      "verts": 784,
+      "faces": 742,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_riverbank_boulders": {
+      "verts": 4224,
+      "faces": 8328,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_riverbank_roots": {
+      "verts": 315,
+      "faces": 300,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_boat_landing_dock": {
+      "verts": 1872,
+      "faces": 1846,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_rear_hill": {
+      "verts": 3823,
+      "faces": 3709,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_upper_court": {
+      "verts": 12,
+      "faces": 8,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_river_water": {
+      "verts": 56,
+      "faces": 58,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "maple_boulder_count": 23,
+  "maple_root_vein_count": 7,
+  "riverbank_stone_count": 30,
+  "riverbank_root_count": 3,
+  "maple_stretched_poly_count": 0,
+  "boat_water_inside_hull": 0,
+  "maple_max_foot_z": 4.56,
+  "maple_360_gap_sectors": [],
+  "prop_bvh_overlaps": []
+}

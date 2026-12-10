@@ -1,0 +1,70 @@
+{
+  "triangles": 637770,
+  "gears_count": 33,
+  "closed": {
+    "CW_chassis_body": {
+      "verts": 12992,
+      "faces": 11222,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_front_stair_14": {
+      "verts": 352,
+      "faces": 376,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_pagoda_podium": {
+      "verts": 96,
+      "faces": 104,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_pagoda_stair_right": {
+      "verts": 392,
+      "faces": 414,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_layer_0": {
+      "verts": 452,
+      "faces": 450,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_layer_1": {
+      "verts": 452,
+      "faces": 450,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_wave_layer_2": {
+      "verts": 452,
+      "faces": 450,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_maple_root_core": {
+      "verts": 55,
+      "faces": 106,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_maple_trunk_solid": {
+      "verts": 25721,
+      "faces": 51442,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "KY_maple_boulder_cluster": {
+      "verts": 264,
+      "faces": 492,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "gear_wall_overlaps": [],
+  "maple_max_foot_z": 4.76,
+  "maple_360_gap_sectors": []
+}

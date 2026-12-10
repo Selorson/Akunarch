@@ -1,0 +1,210 @@
+{
+  "triangles": 363398,
+  "gears_count": 39,
+  "closed": {
+    "CW_island_main_hull": {
+      "verts": 2978,
+      "faces": 3072,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_main_island_auger": {
+      "verts": 2692,
+      "faces": 2976,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_plaza_chassis": {
+      "verts": 1666,
+      "faces": 1640,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_tower_dais_brass": {
+      "verts": 818,
+      "faces": 840,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_tower_crown_cupola": {
+      "verts": 162,
+      "faces": 200,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_tower_central_auger": {
+      "verts": 2678,
+      "faces": 2952,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_rainbow_star_crystal": {
+      "verts": 34,
+      "faces": 48,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_pier_viaduct_sw": {
+      "verts": 468,
+      "faces": 466,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_stair_sw": {
+      "verts": 216,
+      "faces": 204,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_island_nw": {
+      "verts": 1474,
+      "faces": 1536,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_island_ne": {
+      "verts": 1474,
+      "faces": 1536,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_island_se": {
+      "verts": 1474,
+      "faces": 1536,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_sat_auger_nw": {
+      "verts": 2418,
+      "faces": 2568,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_sat_auger_ne": {
+      "verts": 2418,
+      "faces": 2568,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_sat_auger_se": {
+      "verts": 2418,
+      "faces": 2568,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_bonsai_nw": {
+      "verts": 4879,
+      "faces": 6044,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_bonsai_ne": {
+      "verts": 4879,
+      "faces": 6044,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_bonsai_se": {
+      "verts": 4879,
+      "faces": 6044,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    },
+    "CW_winged_airship_hull": {
+      "verts": 14002,
+      "faces": 28520,
+      "open_edges": 0,
+      "non_manifold_edges": 0
+    }
+  },
+  "open_gears": [],
+  "gear_wall_overlaps": [],
+  "armillary_ring_overlaps": [],
+  "blocked_mouths": [],
+  "sw_viaduct_arch_spans": 3,
+  "bonsai_360_xy_aspect": {
+    "nw": 0.9305,
+    "ne": 0.9138,
+    "se": 0.7818
+  },
+  "clouds_3d": {
+    "count": 7,
+    "hard_opaque_cloud_meshes": 0,
+    "outer_border_alpha_max": 0.0,
+    "pier_legs_enveloped": true,
+    "all_cliff_or_pier_anchored": true,
+    "gear_auger_overlaps": [],
+    "banks": {
+      "CW_scroll_cloud_0": {
+        "span_xyz": [
+          15.658,
+          15.1,
+          5.333
+        ],
+        "xy_aspect": 0.9643,
+        "z_aspect": 0.3406,
+        "anchor_gap_m": 0.048
+      },
+      "CW_scroll_cloud_1": {
+        "span_xyz": [
+          10.386,
+          9.711,
+          4.257
+        ],
+        "xy_aspect": 0.935,
+        "z_aspect": 0.4098,
+        "anchor_gap_m": 0.3459
+      },
+      "CW_scroll_cloud_2": {
+        "span_xyz": [
+          8.752,
+          9.283,
+          4.02
+        ],
+        "xy_aspect": 0.9427,
+        "z_aspect": 0.4331,
+        "anchor_gap_m": 0.004
+      },
+      "CW_scroll_cloud_3": {
+        "span_xyz": [
+          8.125,
+          8.825,
+          3.805
+        ],
+        "xy_aspect": 0.9206,
+        "z_aspect": 0.4312,
+        "anchor_gap_m": 0.8714
+      },
+      "CW_scroll_cloud_4": {
+        "span_xyz": [
+          9.222,
+          9.055,
+          3.899
+        ],
+        "xy_aspect": 0.9819,
+        "z_aspect": 0.4228,
+        "anchor_gap_m": 0.7866
+      },
+      "CW_scroll_cloud_5": {
+        "span_xyz": [
+          8.107,
+          8.44,
+          3.671
+        ],
+        "xy_aspect": 0.9606,
+        "z_aspect": 0.435,
+        "anchor_gap_m": 0.203
+      },
+      "CW_scroll_cloud_6": {
+        "span_xyz": [
+          10.257,
+          9.078,
+          4.251
+        ],
+        "xy_aspect": 0.8851,
+        "z_aspect": 0.4144,
+        "anchor_gap_m": 0.0118
+      }
+    }
+  }
+}

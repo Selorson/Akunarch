@@ -1,0 +1,119 @@
+{
+  "closed": {
+    "MM_meru_massif": {
+      "non_manifold_edges": 0,
+      "edges": 102592
+    },
+    "MM_SubBase": {
+      "non_manifold_edges": 0,
+      "edges": 15984
+    },
+    "MM_SubBase_snow_lip": {
+      "non_manifold_edges": 0,
+      "edges": 5088
+    },
+    "MM_SubBase_icicles": {
+      "non_manifold_edges": 0,
+      "edges": 5100
+    },
+    "MM_crag_rocks_0": {
+      "non_manifold_edges": 0,
+      "edges": 1920
+    },
+    "MM_crag_rocks_1": {
+      "non_manifold_edges": 0,
+      "edges": 1920
+    },
+    "MM_crag_rocks_2": {
+      "non_manifold_edges": 0,
+      "edges": 1920
+    },
+    "MM_crag_rocks_3": {
+      "non_manifold_edges": 0,
+      "edges": 1920
+    },
+    "MM_crag_rocks_4": {
+      "non_manifold_edges": 0,
+      "edges": 1920
+    },
+    "MM_crag_rocks_5": {
+      "non_manifold_edges": 0,
+      "edges": 1920
+    },
+    "MM_crag_rocks_cliffcols": {
+      "non_manifold_edges": 0,
+      "edges": 2520
+    },
+    "MM_shikhara_11": {
+      "non_manifold_edges": 0,
+      "edges": 44445
+    },
+    "MM_shikhara_6": {
+      "non_manifold_edges": 0,
+      "edges": 13500
+    },
+    "MM_shikhara_7": {
+      "non_manifold_edges": 0,
+      "edges": 13500
+    },
+    "MM_shikhara_8": {
+      "non_manifold_edges": 0,
+      "edges": 13500
+    },
+    "MM_shikhara_9": {
+      "non_manifold_edges": 0,
+      "edges": 1134
+    },
+    "MM_shikhara_10": {
+      "non_manifold_edges": 0,
+      "edges": 1134
+    },
+    "MM_shikhara_0": {
+      "non_manifold_edges": 0,
+      "edges": 33000
+    },
+    "MM_shikhara_1": {
+      "non_manifold_edges": 0,
+      "edges": 13500
+    },
+    "MM_shikhara_2": {
+      "non_manifold_edges": 0,
+      "edges": 13500
+    },
+    "MM_shikhara_3": {
+      "non_manifold_edges": 0,
+      "edges": 13500
+    },
+    "MM_shikhara_4": {
+      "non_manifold_edges": 0,
+      "edges": 13500
+    },
+    "MM_shikhara_5": {
+      "non_manifold_edges": 0,
+      "edges": 13500
+    }
+  },
+  "overlaps": [],
+  "triangles": 297174,
+  "out_of_tray": [],
+  "snow_plan_frac": 0.774,
+  "peak_rear_z": 50.79,
+  "peak_left_z": 38.85,
+  "counts": {
+    "wall_frac": 0.021,
+    "rock_face_frac": 0.258,
+    "facet_cells": 282,
+    "edge_z_min": 3.2,
+    "edge_z_max": 6.93,
+    "icicles": 255,
+    "crags": 96,
+    "crag_column": 96,
+    "crag_rib": 0,
+    "crag_slab": 0,
+    "crag_snow_face_frac": 0.403,
+    "cliff_columns": 21,
+    "stair_max_support": 1.18,
+    "stair_steps": 92,
+    "domes": 5
+  }
+}
