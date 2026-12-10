@@ -119,6 +119,8 @@
 		if (got.length) {
 			options = got;
 			select(0);
+			// tệp giải bằng bản cũ (chưa có chấm luật / tiêu cự từng khung): giải lại để có số đo + vạch vi phạm
+			if (got.length === 1 && !got[0].violations) await resolveCurrent(got[0].order ? cleanOrder(got[0].order) : null, got[0].order ? null : rawSpec(got[0]));
 		}
 	}
 
@@ -351,6 +353,11 @@
 				mapMax = b.max;
 			} else if (glb) {
 				scene.background = new T.Color('#2a323c');
+				// vật liệu PBR cần ánh sáng môi trường (sân khấu PBR gốc dùng HDRI); RoomEnvironment có sẵn trong three
+				const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
+				const pmrem = new T.PMREMGenerator(renderer);
+				scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+				pmrem.dispose();
 				try {
 					model = await loadProjectModel(T, loader, glb);
 				} catch (e) {
@@ -665,7 +672,7 @@
 	function registerHandle() {
 		flycamBridge.studio = {
 			scope,
-			state: () => ({
+			state: () => $state.snapshot({
 				scope,
 				sel,
 				t,
@@ -711,7 +718,16 @@
 			setClip: (c: string | null) => (clipName = c),
 			setFilmforge: (id: string) => (ffProject = id),
 			exportDraft,
-			snapshot
+			snapshot,
+			/** Camera Three.js đúng khung tệp xuất (16:9) tại giây t — để đối chiếu với camera Blender cùng khung. */
+			cameraAt: (at: number) => {
+				const st = stage;
+				if (!st || !frames.length) return null;
+				const cam = st.camera.clone();
+				applyPose(cam, frames, fps, at, EXPORT_ASPECT);
+				cam.updateMatrixWorld(true);
+				return { fov_v: cam.fov, aspect: cam.aspect, matrixWorld: cam.matrixWorld.elements.slice(), frame: Math.round(at * fps) + 1 };
+			}
 		};
 	}
 
@@ -962,8 +978,8 @@
 		position: absolute;
 		right: 8px;
 		bottom: 8px;
-		width: 200px;
-		height: 200px;
+		width: min(200px, 24%);
+		aspect-ratio: 1;
 		z-index: 3;
 		border: 1px solid #ffffff55;
 		border-radius: 6px;
@@ -972,8 +988,7 @@
 		touch-action: none;
 	}
 	.fc-map.big {
-		width: 440px;
-		height: 440px;
+		width: min(440px, 60%);
 	}
 	.fc-timeline {
 		display: flex;

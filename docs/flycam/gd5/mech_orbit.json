@@ -1,0 +1,31 @@
+{
+ "recipe": "orbit",
+ "title": "Vòng ôm sa bàn",
+ "report": {
+  "frames": 192,
+  "framing_err_pct": 0,
+  "hard_violations": 0,
+  "hold_end_s": 0.62,
+  "hold_start_s": 0.62,
+  "lens_mm_range": [
+   35,
+   35
+  ],
+  "lift_passes": 0,
+  "max_accel_mps2": 10.7,
+  "max_horizon_roll_deg": 0,
+  "max_screen_speed_degps": 15.8,
+  "max_speed_mps": 9.5,
+  "mean_speed_mps": 6.7,
+  "min_agl_m": 22.54,
+  "min_house_gap_m": 28.03,
+  "min_tunnel_clear_m": null,
+  "occluded_frames": 0,
+  "penetrating_frames": 0,
+  "soft_violations": 0,
+  "subject_in_frame_pct": 100,
+  "tunnel_frames": 0,
+  "tunnel_violations": 0
+ },
+ "violations": []
+}

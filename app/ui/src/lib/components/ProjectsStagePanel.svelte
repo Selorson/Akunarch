@@ -729,7 +729,7 @@
 			</div>
 		{/if}
 		{#if flycamScope && selectedProject && flycamScope.split(':')[1] === selectedProject.slug}
-		<div style="flex: 1; min-height: 0; display: flex;">
+		<div class="flycam-overlay">
 			<FlycamStudio
 				scope={flycamScope}
 				title={draft?.title ?? selectedProject.slug}
@@ -1395,6 +1395,13 @@
 		flex-direction: column;
 		gap: 2px;
 		flex: 1;
+	}
+	.flycam-overlay {
+		position: fixed;
+		inset: 64px 12px 12px 236px;
+		z-index: 60;
+		display: flex;
+		box-shadow: 0 8px 40px #000a;
 	}
 	.flycam-launch {
 		display: flex;

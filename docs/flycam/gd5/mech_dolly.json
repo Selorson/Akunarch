@@ -1,0 +1,31 @@
+{
+ "recipe": "dolly_zoom",
+ "title": "Dolly zoom sa bàn",
+ "report": {
+  "frames": 192,
+  "framing_err_pct": 0,
+  "hard_violations": 0,
+  "hold_end_s": 0.58,
+  "hold_start_s": 0.58,
+  "lens_mm_range": [
+   20,
+   43.94
+  ],
+  "lift_passes": 0,
+  "max_accel_mps2": 5.6,
+  "max_horizon_roll_deg": 0,
+  "max_screen_speed_degps": 0.6,
+  "max_speed_mps": 5,
+  "mean_speed_mps": 3.5,
+  "min_agl_m": 12.1,
+  "min_house_gap_m": 16.86,
+  "min_tunnel_clear_m": null,
+  "occluded_frames": 0,
+  "penetrating_frames": 0,
+  "soft_violations": 0,
+  "subject_in_frame_pct": 100,
+  "tunnel_frames": 0,
+  "tunnel_violations": 0
+ },
+ "violations": []
+}

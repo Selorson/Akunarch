@@ -510,7 +510,8 @@ def solve_spec(spec: dict, ctx: Ctx) -> dict:
                     need[i] = max(need[i], b.z1 + min_gap - p[2])
         if need.max() <= 1e-3:
             break
-        k = max(3, fps)  # gò nâng trải ~1 giây để không giật
+        # gò nâng trải rộng theo độ cao phải nâng: gò cos cao h, rộng T có đỉnh gia tốc 2π²h/T² -> giữ ~<= 8 m/s² nếu cú máy đủ dài
+        k = max(3, fps, min(n // 3, int(fps * math.pi * math.sqrt(max(float(need.max()), 0.0) / 4.0) / 2)))
         kernel = np.hanning(2 * k + 1)
         bump = np.array([np.max(need[max(0, i - k) : i + k + 1] * kernel[max(0, k - i) : k + min(n - i, k + 1)]) for i in range(n)])
         cam[:, 2] += np.where(in_tun, 0.0, np.maximum(bump, need))

@@ -172,6 +172,18 @@ def raise_for_los(ctx: FC.Ctx, pts: list, keys: list, upto: int | None = None, s
                 up += step
 
 
+CINE = 2.39
+
+
+def fit_dist(S: "Subj", lens_mm: float, frac: float = 0.72, height: float | None = None) -> float:
+    """Khoảng cách (từ tâm chủ thể) để CẢ KHỐI lọt khung cine 2,39:1: cao chiếm <= frac chiều cao khung cine,
+    rộng không tràn mép khi đứng đường 1/3 (GĐ5: vòng ôm/dolly cũ đứng 44 m cắt mất đỉnh tháp 33 m)."""
+    th = 18.0 / lens_mm  # tan nửa góc ngang (cảm biến 36 mm)
+    tv = th / CINE  # tan nửa góc dọc của khung cine
+    h = S.H if height is None else height
+    return max(h / (2 * frac * tv), S.R / (0.6 * frac * th))
+
+
 def ranked(cands: list[tuple[float, dict]], k: int = 3) -> list[dict]:
     return [c for _, c in sorted(cands, key=lambda x: x[0])[:k]]
 
@@ -195,24 +207,26 @@ def base_spec(pts, keys, dur, curve="smooth", lens=35.0, **extra) -> dict:
 # ---------------- 10 công thức ----------------
 def b_orbit(subs, dur, p, ctx):
     S = subs[0]
-    r = p["radius_k"] * S.size + S.R
-    z = S.mid + r * math.tan(math.radians(p["elev_deg"]))
+    r = max(p["radius_k"] * S.size + S.R, fit_dist(S, p["lens_mm"]))
     dirn = 1 if p["direction"] >= 0 else -1
     nseg = max(2, math.ceil(p["arc_deg"] / 30))
     fb = S.front_bearing()
     starts = [fb + p["start_deg"]] if p["auto_start"] < 0.5 else [fb + p["start_deg"] + a for a in range(-180, 180, 20)]
+    elevs = [p["elev_deg"]] + ([e for e in (p["elev_deg"] + 12, p["elev_deg"] + 25) if e <= 60] if p["auto_start"] >= 0.5 else [])
     cands = []
-    for b0 in starts:
-        pts = [at(S, b0 + dirn * p["arc_deg"] * i / nseg, r, z) for i in range(nseg + 1)]
-        mid_b = b0 + dirn * p["arc_deg"] / 2
-        s = score_path(ctx, S, pts, dflt(ctx, "min_agl", 8), front_pref=behind_penalty(S, mid_b) + 0.002 * abs(((b0 - fb - p["start_deg"]) + 180) % 360 - 180))
-        cands.append((s, base_spec(pts, [S.key(0, (-dirn / 3, 0))], dur, "steady", p["lens_mm"])))
+    for el in elevs:  # bị đồi che thì nâng góc ngẩng (phạt nhẹ khi lệch góc đặt hàng)
+        z = S.mid + r * math.tan(math.radians(el))
+        for b0 in starts:
+            pts = [at(S, b0 + dirn * p["arc_deg"] * i / nseg, r, z) for i in range(nseg + 1)]
+            mid_b = b0 + dirn * p["arc_deg"] / 2
+            s = score_path(ctx, S, pts, dflt(ctx, "min_agl", 8), front_pref=behind_penalty(S, mid_b) + 0.002 * abs(((b0 - fb - p["start_deg"]) + 180) % 360 - 180) + 0.04 * (el - p["elev_deg"]))
+            cands.append((s, base_spec(pts, [S.key(0, (-dirn / 3, 0))], dur, "steady", p["lens_mm"])))
     return ranked(cands)
 
 
 def b_hero_reveal(subs, dur, p, ctx):
     S = subs[0]
-    D = p["dist_k"] * S.size + S.R
+    D = max(p["dist_k"] * S.size + S.R, 1.15 * fit_dist(S, p["lens_mm"]))
     agl = dflt(ctx, "min_agl", 8)
     tgt = np.array(S.point(0.6))
     cands = []
@@ -254,7 +268,7 @@ def b_symmetric_push(subs, dur, p, ctx):
     S = subs[0]
     fb = S.front_bearing()
     z = S.base + p["height_frac"] * S.H
-    d0, d1 = p["start_k"] * S.size + S.R, p["end_k"] * S.size + S.R
+    d0, d1 = max(p["start_k"] * S.size + S.R, 1.1 * fit_dist(S, p["lens_mm"])), p["end_k"] * S.size + S.R
     cands = []
     for k, b in enumerate((fb, fb + 90, fb - 90, fb + 180)):
         pts = [at(S, b, d0, z), at(S, b, (d0 + d1) / 2, z), at(S, b, d1, z)]
@@ -300,7 +314,7 @@ def b_skim_rise(subs, dur, p, ctx):
         c = at(S, b, S.R + (D - S.R) * 0.35, 0)
         c[2] = max(pts[-1][2], env_floor(ctx, pts[-1], c) + low) + 0.35 * S.H
         pts.append(c)
-        pts.append(at(S, b, S.R + 1.6 * S.size, S.top + p["rise_k"] * S.H))
+        pts.append(at(S, b, max(S.R + 1.6 * S.size, 0.8 * fit_dist(S, p["lens_mm"])), S.top + p["rise_k"] * S.H))
         wet = sum(1 for q in xy if ctx.is_water(q[0], q[1]))
         bumpy = sum(max(0.0, q[2] - pts[0][2]) for q in pts[:4]) / (4 * S.size)
         s = score_path(ctx, S, pts, low * 0.8) + bumpy - 0.25 * wet + behind_penalty(S, b, 0.4)
@@ -315,7 +329,7 @@ def b_pull_back_reveal(subs, dur, p, ctx):
     for k, b in enumerate((fb, fb + 35, fb - 35, fb + 90, fb - 90)):
         p0 = at(S, b, S.R + p["start_k"] * S.size, S.base + 0.55 * S.H)
         p1 = at(S, b, S.R + 0.5 * (p["start_k"] + p["end_k"]) * S.size, S.top + 0.4 * p["rise_k"] * S.size)
-        p2 = at(S, b, S.R + p["end_k"] * S.size, S.top + p["rise_k"] * S.size)
+        p2 = at(S, b, max(S.R + p["end_k"] * S.size, 1.3 * fit_dist(S, p["lens_mm"])), S.top + p["rise_k"] * S.size)
         pts = [p0, p1, p2]
         cands.append((score_path(ctx, S, pts, dflt(ctx, "min_agl", 8)) + 0.3 * k, base_spec(pts, [S.key(0, (0, 0))], dur, "smooth", p["lens_mm"])))
     return ranked(cands)
@@ -324,7 +338,7 @@ def b_pull_back_reveal(subs, dur, p, ctx):
 def b_dolly_zoom(subs, dur, p, ctx):
     S = subs[0]
     fb = S.front_bearing()
-    d0 = S.R + p["start_k"] * S.size
+    d0 = max(S.R + p["start_k"] * S.size, fit_dist(S, p["lens_start"]))
     d1 = d0 * p["ratio"]
     cands = []
     for k, b in enumerate((fb, fb + 45, fb - 45, fb + 90, fb - 90, fb + 180)):
@@ -338,7 +352,7 @@ def b_dolly_zoom(subs, dur, p, ctx):
 
 def b_top_down_spin(subs, dur, p, ctx):
     S = subs[0]
-    h = S.top + p["height_k"] * S.size
+    h = max(S.top + p["height_k"] * S.size, S.mid + fit_dist(S, p["lens_mm"], height=2 * S.R))
     fb = S.front_bearing()
     off = (h - S.mid) * math.tan(math.radians(90 - p["pitch_deg"]))
     p0 = at(S, fb, off, h)
@@ -440,7 +454,7 @@ def b_long_take(subs, dur, p, ctx):
 
 def b_parallax_truck(subs, dur, p, ctx):
     S = subs[0]
-    D = p["dist_k"] * S.size + S.R
+    D = max(p["dist_k"] * S.size + S.R, fit_dist(S, p["lens_mm"]))
     Lt = p["truck_k"] * D
     dirn = 1 if p["direction"] >= 0 else -1
     fg_kinds = ("village_house", "pier", "user", "fantasy", "house", "node", "waterfall")
@@ -719,5 +733,7 @@ def ai_prompt(scene: dict, text: str, seconds: float, current: dict | None = Non
         lines.append("Lần trước bộ giải báo vi phạm cứng, hãy sửa bản đặt hàng (đổi tham số, góc, chủ thể hoặc công thức) để hết lỗi:")
         lines += [f"- {v}" for v in violations]
     lines.append("Trả về đúng " + ("1 phương án đã sửa." if current else "3 phương án."))
-    return {"mode": mode, "system": system, "user": "\n".join(lines), "schema": schema()}
+    # khuôn gửi CLI không mang "$schema"/"$id": bộ kiểm của Claude CLI coi địa chỉ meta-schema là $ref lạ và từ chối
+    ai_schema = {k: v for k, v in schema().items() if k not in ("$schema", "$id")}
+    return {"mode": mode, "system": system, "user": "\n".join(lines), "schema": ai_schema}
 

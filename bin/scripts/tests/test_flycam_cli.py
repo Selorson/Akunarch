@@ -130,6 +130,9 @@ class FlycamPromptTest(unittest.TestCase):
         self.assertIn("8", d["user"])
         self.assertIn("3 công thức KHÁC nhau", d["system"])
         self.assertLess(len(d["system"]) + len(d["user"]) + len(json.dumps(d["schema"])), 20000, "agy nhận prompt qua dòng lệnh: phải gọn")
+        self.assertNotIn("$schema", d["schema"], "Claude CLI từ chối khuôn có $schema (chạy thật 2026-12-10)")
+        self.assertNotIn("$id", d["schema"])
+        self.assertIn("$defs", d["schema"])
 
     def test_prompt_revise_keeps_current_and_pins_and_violations(self):
         cur = self.tmp / "cur.json"
