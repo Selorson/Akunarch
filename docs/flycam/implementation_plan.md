@@ -70,15 +70,15 @@ Mã: `E:\FilmForge\app\src-tauri\src\store.rs`, `commands.rs`, UI `StepScenes.sv
 
 ## Giai đoạn 5 · Kiểm thu (vai "anh khó tính") → `walkthrough.md`
 
-- [ ] Chạy đủ tiêu chí 7.1–7.7 của thiết kế, ghi số đo thật: thời gian AI dựng 3 phương án (Claude Sonnet vừa, `agy`), thời gian xuất nháp 8 s, số vi phạm.
-- [ ] Soát chất điện ảnh từng công thức bằng ảnh: 4 khung (0 %, 33 %, 66 %, 100 %) mỗi công thức, xếp lưới cho anh xem.
-- [ ] Đối chiếu 1 khung app với 1 khung Blender cùng thời điểm (chỉ dựng cảnh, không render: so ma trận camera + lens).
-- [ ] 🛑 **Cổng Duyệt (anh):** anh thử tả vài cảnh thật trên bản debug, chấm cú máy. Chỗ nào chưa "điện ảnh" thì sửa công thức, ghi ledger.
+- [x] Chạy đủ tiêu chí 7.1–7.7 của thiết kế, ghi số đo thật (`walkthrough.md`; `claude` trong ô app chờ anh đăng nhập CLI, F24): thời gian AI dựng 3 phương án (Claude Sonnet vừa, `agy`), thời gian xuất nháp 8 s, số vi phạm.
+- [x] Soát chất điện ảnh từng công thức bằng ảnh (`gd5/bang-cham/`, 11 câu × 2 đường; 9/10 công thức ≥ 4/5, cú máy dài 3,6 sau 3 vòng — F35): 4 khung (0 %, 33 %, 66 %, 100 %) mỗi công thức, xếp lưới cho anh xem.
+- [x] Đối chiếu 1 khung app với 1 khung Blender cùng thời điểm (chỉ dựng cảnh, không render: so ma trận camera + lens).
+- [x] 🛑 **Cổng Duyệt (anh) — anh giao em tự chấm thay (11 câu tả, chấm 4 tiêu chí, sửa công thức F30–F37); anh xem 3 clip nháp ở `walkthrough.md`:** anh thử tả vài cảnh thật trên bản debug, chấm cú máy. Chỗ nào chưa "điện ảnh" thì sửa công thức, ghi ledger.
 
 ## Giai đoạn 6 · Đóng gói
 
-- [ ] Cập nhật `HOAN_THIEN_PHAN_MEM.md` Đợt 4 (đánh `[x]`, 1 dòng nhật ký), `AGENTS.md` nếu thêm lệnh MCP mới, `NHAT_KY_TONG.md`.
-- [ ] Nâng phiên bản + tag: Akunarch và FilmForge đang khoan phát hành tới hết Đợt 6, nên **chưa gắn tag mới ở Đợt 4**; chỉ commit. Tag gom 1 lần cuối Đợt 6 (như cách Đợt 1–3).
+- [x] Cập nhật `HOAN_THIEN_PHAN_MEM.md` Đợt 4 (đánh `[x]`, 1 dòng nhật ký), `AGENTS.md` nếu thêm lệnh MCP mới, `NHAT_KY_TONG.md`.
+- [x] Nâng phiên bản + tag: Akunarch và FilmForge đang khoan phát hành tới hết Đợt 6, nên **chưa gắn tag mới ở Đợt 4**; chỉ commit. Tag gom 1 lần cuối Đợt 6 (như cách Đợt 1–3).
 - [ ] Hot-swap exe thật: **hỏi anh trước**.
 
 ## Ước lượng

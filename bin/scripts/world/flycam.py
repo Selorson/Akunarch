@@ -327,6 +327,19 @@ def _profile(u, ramp_in: float, ramp_out: float):
 
 CURVES = {"smooth": (0.5, 0.5), "steady": (0.2, 0.2), "accelerate": (0.45, 0.5), "decelerate": (0.5, 0.45)}
 ASPECT = 16 / 9
+# gia tốc ngang a ở khoảng cách d làm hướng nhìn tới chủ thể đổi a/d rad/s²: trên màn hình "giật" là cái đó, không phải m/s².
+# 0,15 rad/s² ≈ 8,6°/s² (sườn cos lên 30°/s trong 1 s đã cần ~47°/s²) -> trần = max(trần gốc, 0,15 × d)
+JERK_ANG = 0.15
+
+
+def _accel_cap(ctx, spec: dict, dist: float) -> float:
+    base = float(spec.get("max_accel", ctx.defaults.get("max_accel", 15.0)))
+    return max(base, JERK_ANG * dist)
+
+
+def _aim_dist(pos: np.ndarray, aim: list) -> np.ndarray:
+    pts = np.array([k["point"] for k in aim], float)
+    return np.linalg.norm(pos[:, None, :] - pts[None, :, :], axis=2).min(axis=1)
 
 
 def _smooth_keys(w, keys, field):
@@ -456,6 +469,12 @@ def solve_spec(spec: dict, ctx: Ctx) -> dict:
         ri, ro = CURVES.get(timing.get("curve", "smooth"), CURVES["smooth"])
         tt = np.linspace(0, dur, n)
         move = max(dur - hs - he, 1e-6)
+        # sườn tốc quá gắt cho quãng dài (vd "steady" 128 m trong 5 s = 51 m/s²): nới sườn về phía 0,5 tới khi đỉnh gia tốc
+        # pi*L/(2*r*(1-r)*T^2) lọt trần chấm (theo khoảng cách gần nhất tới chủ thể); hết nới được thì giữ 0,5
+        cap = _accel_cap(ctx, spec, float(np.min(_aim_dist(pos, aim))) if aim else 0.0)
+        need = math.pi * cum[-1] / (2 * 0.85 * cap * move * move)  # chừa 15 % vì quãng dày đặc + khoảng cách đổi dọc đường
+        r_min = 0.5 if need >= 0.25 else (1 - math.sqrt(1 - 4 * need)) / 2
+        ri, ro = max(ri, r_min), max(ro, r_min)
         prog = _profile((tt - hs) / move, ri, ro)
         # "slow" từng điểm (vd trong hầm = 3): thời gian mỗi mét tỉ lệ độ chậm, làm mượt ~1 chặng để không giật khi đổi nhịp
         slow = np.interp(np.arange(len(dense)) / per, np.arange(nw), [float(w.get("slow", 1.0)) for w in wps])
@@ -514,7 +533,12 @@ def solve_spec(spec: dict, ctx: Ctx) -> dict:
         k = max(3, fps, min(n // 3, int(fps * math.pi * math.sqrt(max(float(need.max()), 0.0) / 4.0) / 2)))
         kernel = np.hanning(2 * k + 1)
         bump = np.array([np.max(need[max(0, i - k) : i + k + 1] * kernel[max(0, k - i) : k + min(n - i, k + 1)]) for i in range(n)])
-        cam[:, 2] += np.where(in_tun, 0.0, np.maximum(bump, need))
+        lift = np.maximum(bump, need)
+        if in_tun.any():  # GĐ5 (s07): gò nâng cắt cụt ở miệng hầm làm máy rơi 6 m trong 1 khung -> thoải về 0 trong ~2,5 s trước hầm
+            ti = np.where(in_tun)[0]
+            gap_f = np.min(np.abs(np.arange(n)[:, None] - ti[None, :]), axis=1)
+            lift = lift * np.clip(gap_f / (2.5 * fps), 0.0, 1.0)
+        cam[:, 2] += np.where(in_tun, 0.0, lift)
         lifted += 1
         in_tun = np.array([tunnel_clearance(T, p) > 0 for p in cam])
 
@@ -625,9 +649,10 @@ def solve_spec(spec: dict, ctx: Ctx) -> dict:
     if not spec.get("roll_intent"):
         for f0, f1 in _ranges(np.abs(roll) > 0.5):
             V.append(_violation("horizon", False, f0, f1, fps, f"chân trời nghiêng {_fmt(np.abs(roll[f0:f1 + 1]).max())}° ngoài ý đồ", pins_t))
-    max_acc = float(spec.get("max_accel", dflt.get("max_accel", 15.0)))
-    for f0, f1 in _ranges(accel > max_acc):
-        V.append(_violation("jerky", False, f0, f1 + 2, fps, f"giật (gia tốc {_fmt(accel[f0:f1 + 1].max())} m/s², trần {_fmt(max_acc)})", pins_t))
+    d_subj = np.linalg.norm(S - cam, axis=1)[1:-1] if check and n > 2 else np.zeros(len(accel))
+    acc_cap = np.array([_accel_cap(ctx, spec, float(x)) for x in d_subj]) if n > 2 else np.full(1, _accel_cap(ctx, spec, 0.0))
+    for f0, f1 in _ranges(accel > acc_cap):
+        V.append(_violation("jerky", False, f0, f1 + 2, fps, f"giật (gia tốc {_fmt(accel[f0:f1 + 1].max())} m/s², trần {_fmt(acc_cap[f0])} ở {_fmt(d_subj[f0] if check else 0)} m)", pins_t))
     if hold_s / fps < 0.4:
         V.append(_violation("no_hold", False, 0, hold_s, fps, f"thiếu nhịp giữ đầu cảnh ({_fmt(hold_s / fps)} s, cần ~0,5 s)"))
     if hold_e / fps < 0.4:

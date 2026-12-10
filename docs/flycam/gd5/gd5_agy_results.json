@@ -1,0 +1,1306 @@
+{
+ "s01-eryndor": {
+  "scope": "world",
+  "text": "Bay thấp từ cổng thành lướt qua mặt hồ rồi ngước lên đỉnh tháp, 8 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 41.7,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 39.6,
+   "seconds_total": 41.7
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "skim_rise",
+    "title": "Lướt mặt nước vút lên đỉnh tháp",
+    "report": {
+     "frames": 192,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.79,
+     "hold_start_s": 0.79,
+     "lens_mm_range": [
+      24,
+      24
+     ],
+     "lift_passes": 1,
+     "max_accel_mps2": 10.4,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 13.4,
+     "max_speed_mps": 20.7,
+     "mean_speed_mps": 9.5,
+     "min_agl_m": 2,
+     "min_house_gap_m": 44.75,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "low_giant",
+    "title": "Bay thấp sát chân thành ngước đỉnh",
+    "report": {
+     "frames": 192,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.62,
+     "hold_start_s": 0.62,
+     "lens_mm_range": [
+      18,
+      18
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 4.1,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 2.5,
+     "max_speed_mps": 3.7,
+     "mean_speed_mps": 2.6,
+     "min_agl_m": 2.2,
+     "min_house_gap_m": 29.09,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "symmetric_push",
+    "title": "Đẩy thẳng tầng thấp xuyên mặt hồ",
+    "report": {
+     "frames": 192,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.79,
+     "hold_start_s": 0.79,
+     "lens_mm_range": [
+      24,
+      24
+     ],
+     "lift_passes": 1,
+     "max_accel_mps2": 13,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 2.6,
+     "max_speed_mps": 26,
+     "mean_speed_mps": 12.5,
+     "min_agl_m": 8,
+     "min_house_gap_m": 75.52,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s02-kyoto": {
+  "scope": "world",
+  "text": "Mở phim: đền Thần Đạo Kyoto hiện dần sau sườn đồi phong đỏ, choáng ngợp kiểu sử thi, 10 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 31.5,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 29.4,
+   "seconds_total": 31.5
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "hero_reveal",
+    "title": "Hé lộ sử thi sau sườn đồi",
+    "report": {
+     "frames": 240,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.92,
+     "hold_start_s": 0.92,
+     "lens_mm_range": [
+      42,
+      42
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 2.2,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 2,
+     "max_speed_mps": 6.3,
+     "mean_speed_mps": 2.9,
+     "min_agl_m": 10,
+     "min_house_gap_m": 18.13,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "skim_rise",
+    "title": "Lướt sườn đồi vút mở đại cảnh",
+    "report": {
+     "frames": 240,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.92,
+     "hold_start_s": 0.88,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 6.3,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 11.6,
+     "max_speed_mps": 16.3,
+     "mean_speed_mps": 7.7,
+     "min_agl_m": 3.38,
+     "min_house_gap_m": 49.91,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "parallax_truck",
+    "title": "Lia ngang thị sai qua tán phong",
+    "report": {
+     "frames": 240,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.67,
+     "hold_start_s": 0.67,
+     "lens_mm_range": [
+      55,
+      55
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 10.6,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 4.4,
+     "max_speed_mps": 12.1,
+     "mean_speed_mps": 8.7,
+     "min_agl_m": 30.67,
+     "min_house_gap_m": 25.72,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s03-meru": {
+  "scope": "world",
+  "text": "Nhìn thẳng từ trên xuống đỉnh tuyết sơn Meru, xoay chậm như ánh mắt thần linh rồi hạ dần, 10 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 37.2,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 35.2,
+   "seconds_total": 37.2
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "top_down_spin",
+    "title": "Ánh mắt thần linh xoay hạ đỉnh Meru",
+    "report": {
+     "frames": 240,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.71,
+     "hold_start_s": 0.71,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 3.5,
+     "max_horizon_roll_deg": 45,
+     "max_screen_speed_degps": 0.2,
+     "max_speed_mps": 10,
+     "mean_speed_mps": 4.5,
+     "min_agl_m": 192.25,
+     "min_house_gap_m": 133.89,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "orbit",
+    "title": "Vòng ôm góc cao trên đỉnh tuyết",
+    "report": {
+     "frames": 240,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.67,
+     "hold_start_s": 0.67,
+     "lens_mm_range": [
+      32,
+      32
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 27.5,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 5.4,
+     "max_speed_mps": 31.4,
+     "mean_speed_mps": 22.6,
+     "min_agl_m": 280.56,
+     "min_house_gap_m": 278.98,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "symmetric_push",
+    "title": "Đẩy máy đối xứng từ trên cao vào tâm đỉnh",
+    "report": {
+     "frames": 240,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.67,
+     "hold_start_s": 0.67,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 13.3,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 1.7,
+     "max_speed_mps": 15.2,
+     "mean_speed_mps": 10.9,
+     "min_agl_m": 70.18,
+     "min_house_gap_m": 85.01,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s04-dao-bay": {
+  "scope": "world",
+  "text": "Lướt sát biển mây dưới Quần Đảo Bay rồi vút lên theo dòng Thác Dưới Đảo Bay tới đỉnh đảo, 12 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 34.6,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 31.7,
+   "seconds_total": 34.6
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "skim_rise",
+    "title": "Lướt mây vút lên đỉnh Đảo Bay",
+    "report": {
+     "frames": 288,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 1,
+     "hold_start_s": 0.96,
+     "lens_mm_range": [
+      24,
+      24
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 12.2,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 17.7,
+     "max_speed_mps": 38.2,
+     "mean_speed_mps": 18.4,
+     "min_agl_m": 3.66,
+     "min_house_gap_m": 61.36,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "long_take",
+    "title": "Cú máy liền mạch xuyên mây qua thác lên đảo",
+    "report": {
+     "frames": 288,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.83,
+     "hold_start_s": 1,
+     "lens_mm_range": [
+      24,
+      24
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 594.9,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 154.1,
+     "max_speed_mps": 249.9,
+     "mean_speed_mps": 114.4,
+     "min_agl_m": 30.42,
+     "min_house_gap_m": 12.1,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 3,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": [
+     "giây 7,0–11,0: giật (gia tốc 594,9 m/s², trần 40,3 ở 268,5 m)",
+     "giây 7,8–9,2: lia quá nhanh (154,1°/s, trần 30°/s với chủ thể cỡ này)",
+     "giây 9,5–9,5: lia quá nhanh (32,0°/s, trần 30°/s với chủ thể cỡ này)"
+    ]
+   },
+   {
+    "recipe": "hero_reveal",
+    "title": "Hé lộ sử thi Quần Đảo Bay Thiên Không",
+    "report": {
+     "frames": 288,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 1,
+     "hold_start_s": 1,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 10.5,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 10.4,
+     "max_speed_mps": 36.8,
+     "mean_speed_mps": 16.9,
+     "min_agl_m": 8.73,
+     "min_house_gap_m": 134.29,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s05-ho-cau": {
+  "scope": "world",
+  "text": "Đi ngang bờ Hồ Nguồn, cây cầu gỗ lướt qua tiền cảnh, phía xa là Thác Hồ Nguồn đổ xuống, 8 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 34.8,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 32.8,
+   "seconds_total": 34.8
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "parallax_truck",
+    "title": "Lướt ngang thị sai qua cầu gỗ",
+    "report": {
+     "frames": 192,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.62,
+     "hold_start_s": 0.62,
+     "lens_mm_range": [
+      50,
+      50
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 16.8,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 5.2,
+     "max_speed_mps": 14.9,
+     "mean_speed_mps": 10.4,
+     "min_agl_m": 17.63,
+     "min_house_gap_m": 22.2,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "orbit",
+    "title": "Vòng ôm chậm bờ hồ ngắm thác",
+    "report": {
+     "frames": 192,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.67,
+     "hold_start_s": 0.67,
+     "lens_mm_range": [
+      42,
+      42
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 17.7,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 9.1,
+     "max_speed_mps": 21.6,
+     "mean_speed_mps": 13.7,
+     "min_agl_m": 38.49,
+     "min_house_gap_m": 68.78,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "skim_rise",
+    "title": "Lướt mặt Hồ Nguồn vút lên thác",
+    "report": {
+     "frames": 192,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.79,
+     "hold_start_s": 0.79,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "lift_passes": 1,
+     "max_accel_mps2": 7.6,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 15.6,
+     "max_speed_mps": 15.2,
+     "mean_speed_mps": 7,
+     "min_agl_m": 2,
+     "min_house_gap_m": 20.4,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s06-lang": {
+  "scope": "world",
+  "text": "Vòng ôm chậm quanh Làng Đá Cao Nguyên Eryndor, thấy mái nhà nối nhau tới tận tháp, 12 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 42.4,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 39.4,
+   "seconds_total": 42.4
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "orbit",
+    "title": "Vòng ôm chậm trên mái nhà đá",
+    "report": {
+     "frames": 288,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.71,
+     "hold_start_s": 0.71,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 40.7,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 7.9,
+     "max_speed_mps": 56.8,
+     "mean_speed_mps": 41.7,
+     "min_agl_m": 214.97,
+     "min_house_gap_m": 205.29,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "long_take",
+    "title": "Cú máy dài nối làng tới tháp",
+    "report": {
+     "frames": 288,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.96,
+     "hold_start_s": 0.96,
+     "lens_mm_range": [
+      30,
+      30
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 12.8,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 30.3,
+     "max_speed_mps": 41.4,
+     "mean_speed_mps": 20.4,
+     "min_agl_m": 40.6,
+     "min_house_gap_m": 34.01,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 1,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": [
+     "giây 3,8–3,8: lia quá nhanh (30,3°/s, trần 30°/s với chủ thể cỡ này)"
+    ]
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "title": "Kéo lùi hé lộ chuỗi mái và tháp",
+    "report": {
+     "frames": 288,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 1,
+     "hold_start_s": 1,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 19.3,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 0.1,
+     "max_speed_mps": 67.4,
+     "mean_speed_mps": 30.9,
+     "min_agl_m": 35.79,
+     "min_house_gap_m": 66.98,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s07-ham": {
+  "scope": "world",
+  "text": "Từ Phế Tích Khu 9 bay xuống cửa hầm, chui dọc đường hầm tới Phòng Thí Nghiệm Ngầm, không cắt cảnh, 20 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 86.3,
+  "ai_meta": {
+   "asked_again": true,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [
+    "PA3: giây 0,0–7,0: đồi che Cửa Hầm Khu 9"
+   ],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 35.9,
+   "seconds_total": 86.3
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "long_take",
+    "title": "Một cú dài xuyên hầm Khu 9",
+    "report": {
+     "frames": 480,
+     "framing_err_pct": 0.01,
+     "hard_violations": 0,
+     "hold_end_s": 0.67,
+     "hold_start_s": 0.88,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "lift_passes": 1,
+     "max_accel_mps2": 76.6,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 27.1,
+     "max_speed_mps": 57.7,
+     "mean_speed_mps": 18.9,
+     "min_agl_m": 3.28,
+     "min_house_gap_m": 5.83,
+     "min_tunnel_clear_m": 0.86,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 2,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 293,
+     "tunnel_violations": 0
+    },
+    "violations": [
+     "giây 5,2–5,3: giật (gia tốc 76,6 m/s², trần 15,2 ở 101,3 m)",
+     "giây 6,3–7,4: giật (gia tốc 48,1 m/s², trần 15,0 ở 53,9 m)"
+    ]
+   },
+   {
+    "recipe": "orbit",
+    "title": "Vòng ôm cao trên Phế Tích Khu 9",
+    "report": {
+     "frames": 480,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.83,
+     "hold_start_s": 0.83,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 10.7,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 6,
+     "max_speed_mps": 25.7,
+     "mean_speed_mps": 19.6,
+     "min_agl_m": 137.18,
+     "min_house_gap_m": 187.33,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "top_down_spin",
+    "title": "Nhìn thẳng hạ dần xuống Cửa Hầm",
+    "report": {
+     "frames": 480,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 1.12,
+     "hold_start_s": 1.12,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 0.1,
+     "max_horizon_roll_deg": 45,
+     "max_screen_speed_degps": 0.2,
+     "max_speed_mps": 0.9,
+     "mean_speed_mps": 0.4,
+     "min_agl_m": 19.67,
+     "min_house_gap_m": 16.31,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s08-dai": {
+  "scope": "world",
+  "text": "Một cú máy dài không cắt: từ Tháp Đồng Hồ Eryndor qua Đô Thị Xoáy Ốc tới Đền Kyoto, 30 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 37.6,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 32,
+   "seconds_total": 37.1
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "long_take",
+    "title": "Xuyên tuyến Eryndor tới Kyoto",
+    "report": {
+     "frames": 720,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 1,
+     "hold_start_s": 1.04,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 9.9,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 31.8,
+     "max_speed_mps": 36.5,
+     "mean_speed_mps": 28.2,
+     "min_agl_m": 16.98,
+     "min_house_gap_m": 16.23,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 1,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": [
+     "giây 4,7–5,2: lia quá nhanh (31,8°/s, trần 30°/s với chủ thể cỡ này)"
+    ]
+   },
+   {
+    "recipe": "orbit",
+    "title": "Vòng ôm trọng tâm Đô Thị Xoáy Ốc",
+    "report": {
+     "frames": 720,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 1.04,
+     "hold_start_s": 1.04,
+     "lens_mm_range": [
+      32,
+      32
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 6.3,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 6.4,
+     "max_speed_mps": 23.3,
+     "mean_speed_mps": 18,
+     "min_agl_m": 98.86,
+     "min_house_gap_m": 92.58,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "title": "Kéo lùi từ Tháp Đồng Hồ mở đại cảnh",
+    "report": {
+     "frames": 720,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 1.79,
+     "hold_start_s": 1.79,
+     "lens_mm_range": [
+      30,
+      30
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 1.1,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 1.7,
+     "max_speed_mps": 10.6,
+     "mean_speed_mps": 5.1,
+     "min_agl_m": 13.62,
+     "min_house_gap_m": 12.83,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s09-dunscaith": {
+  "scope": "world",
+  "text": "Dolly zoom vào Pháo Đài Dún Scáith khi bão kéo tới, thế giới sụp quanh pháo đài, bất an, 6 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 27.4,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 25.4,
+   "seconds_total": 27.1
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "dolly_zoom",
+    "title": "Dolly zoom sụp không gian",
+    "report": {
+     "frames": 144,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.67,
+     "hold_start_s": 0.67,
+     "lens_mm_range": [
+      20,
+      30.14
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 13.8,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 0.2,
+     "max_speed_mps": 21.4,
+     "mean_speed_mps": 9.1,
+     "min_agl_m": 25.33,
+     "min_house_gap_m": 83.87,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "symmetric_push",
+    "title": "Đẩy trục đối xứng nghẹt thở",
+    "report": {
+     "frames": 144,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.71,
+     "hold_start_s": 0.71,
+     "lens_mm_range": [
+      24,
+      24
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 12.9,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 2.3,
+     "max_speed_mps": 20.4,
+     "mean_speed_mps": 8.5,
+     "min_agl_m": 16.63,
+     "min_house_gap_m": 75.52,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "low_giant",
+    "title": "Góc thấp ngước khối pháo đài",
+    "report": {
+     "frames": 144,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.58,
+     "hold_start_s": 0.58,
+     "lens_mm_range": [
+      18,
+      18
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 4.9,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 2.3,
+     "max_speed_mps": 3.1,
+     "mean_speed_mps": 2.1,
+     "min_agl_m": 2.48,
+     "min_house_gap_m": 6.99,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s10-thap-that": {
+  "scope": "project:eryndor-clocktower-concept",
+  "text": "Vòng ôm 360 độ trang trọng quanh Tháp Đồng Hồ, thấy rõ mặt đồng hồ thiên văn, 12 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 39.9,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 36.8,
+   "seconds_total": 39.9
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "orbit",
+    "title": "Vòng ôm 360 độ toàn tháp",
+    "report": {
+     "frames": 288,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.83,
+     "hold_start_s": 0.83,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 35.4,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 64.1,
+     "max_speed_mps": 123.3,
+     "mean_speed_mps": 56.5,
+     "min_agl_m": 39.6,
+     "min_house_gap_m": 98.27,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 3,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": [
+     "giây 1,6–4,8: giật (gia tốc 35,4 m/s², trần 21,7 ở 109,0 m)",
+     "giây 3,1–8,8: lia quá nhanh (64,1°/s, trần 30°/s với chủ thể cỡ này)",
+     "giây 7,1–10,3: giật (gia tốc 35,4 m/s², trần 21,7 ở 110,0 m)"
+    ]
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "title": "Mở từ mặt đồng hồ ra toàn cảnh",
+    "report": {
+     "frames": 288,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 1,
+     "hold_start_s": 1,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 6,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 1.1,
+     "max_speed_mps": 20.9,
+     "mean_speed_mps": 9.6,
+     "min_agl_m": 16.69,
+     "min_house_gap_m": 4.61,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "low_giant",
+    "title": "Ngước thấp trôi chậm uy nghi",
+    "report": {
+     "frames": 288,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.71,
+     "hold_start_s": 0.71,
+     "lens_mm_range": [
+      24,
+      24
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 1.7,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 3.7,
+     "max_speed_mps": 2.4,
+     "mean_speed_mps": 1.7,
+     "min_agl_m": 1.33,
+     "min_house_gap_m": 19.82,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ },
+ "s11-sa-ban": {
+  "scope": "project:eryndor-clocktower-concept:mechanism",
+  "text": "Kéo lùi từ bộ bánh răng lõi ra toàn bộ cỗ máy trong lúc các tầng lắp ráp, 10 giây",
+  "ai": {
+   "cli": "agy",
+   "model": "",
+   "effort": "medium"
+  },
+  "seconds_wall": 35.7,
+  "ai_meta": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 33.7,
+   "seconds_total": 35.7
+  },
+  "error": null,
+  "options": [
+   {
+    "recipe": "pull_back_reveal",
+    "title": "Kéo lùi hé lộ từ lõi bánh răng",
+    "report": {
+     "frames": 240,
+     "framing_err_pct": 0.01,
+     "hard_violations": 0,
+     "hold_end_s": 0.92,
+     "hold_start_s": 0.92,
+     "lens_mm_range": [
+      32,
+      32
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 6.9,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 0.6,
+     "max_speed_mps": 19.6,
+     "mean_speed_mps": 8.8,
+     "min_agl_m": 13.03,
+     "min_house_gap_m": 3.36,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "dolly_zoom",
+    "title": "Dolly zoom choáng ngợp khi lắp ráp",
+    "report": {
+     "frames": 240,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.62,
+     "hold_start_s": 0.62,
+     "lens_mm_range": [
+      20,
+      47.99
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 8.5,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 0.2,
+     "max_speed_mps": 9.7,
+     "mean_speed_mps": 7,
+     "min_agl_m": 12.1,
+     "min_house_gap_m": 43.04,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   },
+   {
+    "recipe": "orbit",
+    "title": "Vòng ôm trang trọng ngắm toàn cỗ máy",
+    "report": {
+     "frames": 240,
+     "framing_err_pct": 0,
+     "hard_violations": 0,
+     "hold_end_s": 0.67,
+     "hold_start_s": 0.67,
+     "lens_mm_range": [
+      32,
+      32
+     ],
+     "lift_passes": 0,
+     "max_accel_mps2": 12.6,
+     "max_horizon_roll_deg": 0,
+     "max_screen_speed_degps": 10.3,
+     "max_speed_mps": 14.4,
+     "mean_speed_mps": 10.4,
+     "min_agl_m": 30.31,
+     "min_house_gap_m": 72.65,
+     "min_tunnel_clear_m": null,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "tunnel_frames": 0,
+     "tunnel_violations": 0
+    },
+    "violations": []
+   }
+  ]
+ }
+}

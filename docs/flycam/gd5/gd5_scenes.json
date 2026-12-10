@@ -1,0 +1,335 @@
+[
+ {
+  "sid": "s01-eryndor",
+  "scope": "world",
+  "secs": 8,
+  "text": "Bay thấp từ cổng thành lướt qua mặt hồ rồi ngước lên đỉnh tháp, 8 giây",
+  "mcp": [
+   {
+    "recipe": "skim_rise",
+    "subject": "e1a",
+    "duration_sec": 8,
+    "title": "Lướt hồ vút lên tháp"
+   },
+   {
+    "recipe": "low_giant",
+    "subject": "e1a",
+    "duration_sec": 8,
+    "title": "Ngước nhìn tháp từ chân"
+   },
+   {
+    "recipe": "symmetric_push",
+    "subject": "e1a",
+    "duration_sec": 8,
+    "title": "Đẩy thẳng vào cổng tháp"
+   }
+  ]
+ },
+ {
+  "sid": "s02-kyoto",
+  "scope": "world",
+  "secs": 10,
+  "text": "Mở phim: đền Thần Đạo Kyoto hiện dần sau sườn đồi phong đỏ, choáng ngợp kiểu sử thi, 10 giây",
+  "mcp": [
+   {
+    "recipe": "hero_reveal",
+    "subject": "e3",
+    "duration_sec": 10,
+    "title": "Đền hiện sau sườn đồi"
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "subject": "e3",
+    "duration_sec": 10,
+    "title": "Từ mái đền kéo ra phố phong"
+   },
+   {
+    "recipe": "orbit",
+    "subject": "e3",
+    "duration_sec": 10,
+    "params": {
+     "arc_deg": 70
+    },
+    "title": "Vòng ôm chậm đền"
+   }
+  ]
+ },
+ {
+  "sid": "s03-meru",
+  "scope": "world",
+  "secs": 10,
+  "text": "Nhìn thẳng từ trên xuống đỉnh tuyết sơn Meru, xoay chậm như ánh mắt thần linh rồi hạ dần, 10 giây",
+  "mcp": [
+   {
+    "recipe": "top_down_spin",
+    "subject": "e4b",
+    "duration_sec": 10,
+    "params": {
+     "descend_frac": 0.3
+    },
+    "title": "Mắt thần trên Meru"
+   },
+   {
+    "recipe": "hero_reveal",
+    "subject": "e4b",
+    "duration_sec": 10,
+    "title": "Meru hiện sau dãy tuyết"
+   },
+   {
+    "recipe": "orbit",
+    "subject": "e4b",
+    "duration_sec": 10,
+    "params": {
+     "elev_deg": 30,
+     "arc_deg": 60
+    },
+    "title": "Vòng ôm cao quanh Meru"
+   }
+  ]
+ },
+ {
+  "sid": "s04-dao-bay",
+  "scope": "world",
+  "secs": 12,
+  "text": "Lướt sát biển mây dưới Quần Đảo Bay rồi vút lên theo dòng Thác Dưới Đảo Bay tới đỉnh đảo, 12 giây",
+  "mcp": [
+   {
+    "recipe": "skim_rise",
+    "subject": "a5",
+    "duration_sec": 12,
+    "params": {
+     "low_m": 6
+    },
+    "title": "Lướt biển mây vút lên đảo"
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "subject": "thac_f3",
+    "duration_sec": 12,
+    "title": "Từ thác kéo ra cả đảo"
+   },
+   {
+    "recipe": "parallax_truck",
+    "subject": "a5",
+    "duration_sec": 12,
+    "title": "Đi ngang đảo bay"
+   }
+  ]
+ },
+ {
+  "sid": "s05-ho-cau",
+  "scope": "world",
+  "secs": 8,
+  "text": "Đi ngang bờ Hồ Nguồn, cây cầu gỗ lướt qua tiền cảnh, phía xa là Thác Hồ Nguồn đổ xuống, 8 giây",
+  "mcp": [
+   {
+    "recipe": "parallax_truck",
+    "subject": "thac_f1",
+    "duration_sec": 8,
+    "title": "Thác sau cầu, đi ngang"
+   },
+   {
+    "recipe": "skim_rise",
+    "subject": "thac_f1",
+    "duration_sec": 8,
+    "params": {
+     "low_m": 2
+    },
+    "title": "Lướt mặt hồ tới thác"
+   },
+   {
+    "recipe": "orbit",
+    "subject": "cau_a1_e4b",
+    "duration_sec": 8,
+    "params": {
+     "arc_deg": 50,
+     "radius_k": 1.2
+    },
+    "title": "Vòng ôm cây cầu"
+   }
+  ]
+ },
+ {
+  "sid": "s06-lang",
+  "scope": "world",
+  "secs": 12,
+  "text": "Vòng ôm chậm quanh Làng Đá Cao Nguyên Eryndor, thấy mái nhà nối nhau tới tận tháp, 12 giây",
+  "mcp": [
+   {
+    "recipe": "orbit",
+    "subject": "lang_v6",
+    "duration_sec": 12,
+    "params": {
+     "elev_deg": 25,
+     "arc_deg": 120
+    },
+    "title": "Vòng ôm làng đá"
+   },
+   {
+    "recipe": "top_down_spin",
+    "subject": "lang_v6",
+    "duration_sec": 12,
+    "title": "Nhìn làng từ trên xuống"
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "subject": "lang_v6",
+    "duration_sec": 12,
+    "title": "Từ mái nhà kéo ra cả làng"
+   }
+  ]
+ },
+ {
+  "sid": "s07-ham",
+  "scope": "world",
+  "secs": 20,
+  "text": "Từ Phế Tích Khu 9 bay xuống cửa hầm, chui dọc đường hầm tới Phòng Thí Nghiệm Ngầm, không cắt cảnh, 20 giây",
+  "mcp": [
+   {
+    "recipe": "long_take",
+    "subject": [
+     "e8a",
+     "ham_khu9",
+     "e8b"
+    ],
+    "duration_sec": 20,
+    "title": "Phế tích xuống hầm tới phòng thí nghiệm"
+   },
+   {
+    "recipe": "hero_reveal",
+    "subject": "e8a",
+    "duration_sec": 20,
+    "title": "Phế tích hiện sau đồi cát"
+   },
+   {
+    "recipe": "low_giant",
+    "subject": "e8a",
+    "duration_sec": 20,
+    "title": "Ngước nhìn phế tích"
+   }
+  ]
+ },
+ {
+  "sid": "s08-dai",
+  "scope": "world",
+  "secs": 30,
+  "text": "Một cú máy dài không cắt: từ Tháp Đồng Hồ Eryndor qua Đô Thị Xoáy Ốc tới Đền Kyoto, 30 giây",
+  "mcp": [
+   {
+    "recipe": "long_take",
+    "subject": [
+     "e1a",
+     "e1b",
+     "e3"
+    ],
+    "duration_sec": 30,
+    "title": "Eryndor → Xoáy Ốc → Kyoto"
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "subject": "e1a",
+    "duration_sec": 30,
+    "params": {
+     "end_k": 14,
+     "rise_k": 4
+    },
+    "title": "Từ tháp kéo ra cả cao nguyên"
+   },
+   {
+    "recipe": "orbit",
+    "subject": "e1b",
+    "duration_sec": 30,
+    "params": {
+     "arc_deg": 180
+    },
+    "title": "Vòng ôm đô thị xoáy ốc"
+   }
+  ]
+ },
+ {
+  "sid": "s09-dunscaith",
+  "scope": "world",
+  "secs": 6,
+  "text": "Dolly zoom vào Pháo Đài Dún Scáith khi bão kéo tới, thế giới sụp quanh pháo đài, bất an, 6 giây",
+  "mcp": [
+   {
+    "recipe": "dolly_zoom",
+    "subject": "e6",
+    "duration_sec": 6,
+    "title": "Dolly zoom pháo đài"
+   },
+   {
+    "recipe": "symmetric_push",
+    "subject": "e6",
+    "duration_sec": 6,
+    "title": "Đẩy thẳng vào cổng pháo đài"
+   },
+   {
+    "recipe": "low_giant",
+    "subject": "e6",
+    "duration_sec": 6,
+    "title": "Pháo đài đè xuống"
+   }
+  ]
+ },
+ {
+  "sid": "s10-thap-that",
+  "scope": "project:eryndor-clocktower-concept",
+  "secs": 12,
+  "text": "Vòng ôm 360 độ trang trọng quanh Tháp Đồng Hồ, thấy rõ mặt đồng hồ thiên văn, 12 giây",
+  "mcp": [
+   {
+    "recipe": "orbit",
+    "subject": "model",
+    "duration_sec": 12,
+    "params": {
+     "arc_deg": 360
+    },
+    "title": "Vòng ôm 360 tháp"
+   },
+   {
+    "recipe": "dolly_zoom",
+    "subject": "model",
+    "duration_sec": 12,
+    "title": "Dolly zoom tháp"
+   },
+   {
+    "recipe": "low_giant",
+    "subject": "model",
+    "duration_sec": 12,
+    "title": "Ngước nhìn tháp"
+   }
+  ]
+ },
+ {
+  "sid": "s11-sa-ban",
+  "scope": "project:eryndor-clocktower-concept:mechanism",
+  "secs": 10,
+  "clip": "assemble",
+  "text": "Kéo lùi từ bộ bánh răng lõi ra toàn bộ cỗ máy trong lúc các tầng lắp ráp, 10 giây",
+  "mcp": [
+   {
+    "recipe": "pull_back_reveal",
+    "subject": "node:CW_g_tier1",
+    "duration_sec": 10,
+    "title": "Từ bánh răng lõi kéo ra cả cỗ máy"
+   },
+   {
+    "recipe": "top_down_spin",
+    "subject": "model",
+    "duration_sec": 10,
+    "title": "Nhìn cỗ máy từ trên xuống"
+   },
+   {
+    "recipe": "orbit",
+    "subject": "model",
+    "duration_sec": 10,
+    "params": {
+     "arc_deg": 120,
+     "elev_deg": 25
+    },
+    "title": "Vòng ôm cỗ máy"
+   }
+  ]
+ }
+]

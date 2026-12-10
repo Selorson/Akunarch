@@ -1,0 +1,1183 @@
+{
+ "s01-eryndor": {
+  "scope": "world",
+  "text": "Bay thấp từ cổng thành lướt qua mặt hồ rồi ngước lên đỉnh tháp, 8 giây",
+  "seconds_total": 4,
+  "solver_seconds": 1.81,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\world\\flycam\\gd5-s01-eryndor-mcp-pa1.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s01-eryndor-mcp-pa2.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s01-eryndor-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "skim_rise",
+    "report": {
+     "frames": 192,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 11,
+     "hold_start_s": 0.79,
+     "hold_end_s": 0.79,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "min_agl_m": 3,
+     "max_speed_mps": 12.7
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 5,
+     "low_m": 3,
+     "rise_k": 0.8,
+     "lens_mm": 28
+    },
+    "notes": []
+   },
+   {
+    "recipe": "low_giant",
+    "report": {
+     "frames": 192,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 1.9,
+     "hold_start_s": 0.62,
+     "hold_end_s": 0.62,
+     "lens_mm_range": [
+      20,
+      20
+     ],
+     "min_agl_m": 2.5,
+     "max_speed_mps": 0.9
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 0.6,
+     "low_m": 2.5,
+     "drift_deg": 12,
+     "aim_frac": 0.75,
+     "direction": 1,
+     "lens_mm": 20
+    },
+    "notes": []
+   },
+   {
+    "recipe": "symmetric_push",
+    "report": {
+     "frames": 192,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 4,
+     "hold_start_s": 0.62,
+     "hold_end_s": 0.62,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "min_agl_m": 14.03,
+     "max_speed_mps": 9.7
+    },
+    "violations": [],
+    "params": {
+     "start_k": 4,
+     "end_k": 1.6,
+     "height_frac": 0.35,
+     "lens_mm": 28
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s02-kyoto": {
+  "scope": "world",
+  "text": "Mở phim: đền Thần Đạo Kyoto hiện dần sau sườn đồi phong đỏ, choáng ngợp kiểu sử thi, 10 giây",
+  "seconds_total": 4.5,
+  "solver_seconds": 2.06,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\world\\flycam\\gd5-s02-kyoto-mcp-pa1.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s02-kyoto-mcp-pa2.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s02-kyoto-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "hero_reveal",
+    "report": {
+     "frames": 240,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 1.9,
+     "hold_start_s": 0.92,
+     "hold_end_s": 0.92,
+     "lens_mm_range": [
+      40,
+      40
+     ],
+     "min_agl_m": 10,
+     "max_speed_mps": 5.7
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 5,
+     "lens_mm": 40
+    },
+    "notes": []
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "report": {
+     "frames": 240,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 4.4,
+     "hold_start_s": 0.92,
+     "hold_end_s": 0.92,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 11.82,
+     "max_speed_mps": 29.6
+    },
+    "violations": [],
+    "params": {
+     "start_k": 0.4,
+     "end_k": 6,
+     "rise_k": 1.5,
+     "lens_mm": 35
+    },
+    "notes": []
+   },
+   {
+    "recipe": "orbit",
+    "report": {
+     "frames": 240,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 9.9,
+     "hold_start_s": 0.67,
+     "hold_end_s": 0.67,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 24.08,
+     "max_speed_mps": 17.7
+    },
+    "violations": [],
+    "params": {
+     "arc_deg": 70,
+     "radius_k": 1.8,
+     "elev_deg": 15,
+     "direction": 1,
+     "start_deg": -45,
+     "auto_start": 1,
+     "lens_mm": 35
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s03-meru": {
+  "scope": "world",
+  "text": "Nhìn thẳng từ trên xuống đỉnh tuyết sơn Meru, xoay chậm như ánh mắt thần linh rồi hạ dần, 10 giây",
+  "seconds_total": 4.87,
+  "solver_seconds": 2.23,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\world\\flycam\\gd5-s03-meru-mcp-pa1.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s03-meru-mcp-pa2.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s03-meru-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "top_down_spin",
+    "report": {
+     "frames": 240,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 0.4,
+     "hold_start_s": 0.71,
+     "hold_end_s": 0.71,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "min_agl_m": 183.33,
+     "max_speed_mps": 12
+    },
+    "violations": [],
+    "params": {
+     "height_k": 2.5,
+     "pitch_deg": 82,
+     "spin_deg": 40,
+     "descend_frac": 0.3,
+     "lens_mm": 28
+    },
+    "notes": []
+   },
+   {
+    "recipe": "hero_reveal",
+    "report": {
+     "frames": 240,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 3.4,
+     "hold_start_s": 0.92,
+     "hold_end_s": 0.92,
+     "lens_mm_range": [
+      40,
+      40
+     ],
+     "min_agl_m": 10,
+     "max_speed_mps": 19.7
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 5,
+     "lens_mm": 40
+    },
+    "notes": []
+   },
+   {
+    "recipe": "orbit",
+    "report": {
+     "frames": 240,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 7.3,
+     "hold_start_s": 0.67,
+     "hold_end_s": 0.67,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 133.23,
+     "max_speed_mps": 27.3
+    },
+    "violations": [],
+    "params": {
+     "arc_deg": 60,
+     "radius_k": 1.8,
+     "elev_deg": 30,
+     "direction": 1,
+     "start_deg": -45,
+     "auto_start": 1,
+     "lens_mm": 35
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s04-dao-bay": {
+  "scope": "world",
+  "text": "Lướt sát biển mây dưới Quần Đảo Bay rồi vút lên theo dòng Thác Dưới Đảo Bay tới đỉnh đảo, 12 giây",
+  "seconds_total": 4.82,
+  "solver_seconds": 2.21,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\world\\flycam\\gd5-s04-dao-bay-mcp-pa1.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s04-dao-bay-mcp-pa2.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s04-dao-bay-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "skim_rise",
+    "report": {
+     "frames": 288,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 16.7,
+     "hold_start_s": 0.96,
+     "hold_end_s": 1,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "min_agl_m": 6.03,
+     "max_speed_mps": 37.2
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 5,
+     "low_m": 6,
+     "rise_k": 0.8,
+     "lens_mm": 28
+    },
+    "notes": []
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "report": {
+     "frames": 288,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 2.2,
+     "hold_start_s": 1,
+     "hold_end_s": 1,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 28.66,
+     "max_speed_mps": 35.3
+    },
+    "violations": [],
+    "params": {
+     "start_k": 0.4,
+     "end_k": 6,
+     "rise_k": 1.5,
+     "lens_mm": 35
+    },
+    "notes": []
+   },
+   {
+    "recipe": "parallax_truck",
+    "report": {
+     "frames": 288,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 2.9,
+     "hold_start_s": 0.71,
+     "hold_end_s": 0.71,
+     "lens_mm_range": [
+      50,
+      50
+     ],
+     "min_agl_m": 227.82,
+     "max_speed_mps": 13
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 3,
+     "truck_k": 0.45,
+     "direction": 1,
+     "lens_mm": 50
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s05-ho-cau": {
+  "scope": "world",
+  "text": "Đi ngang bờ Hồ Nguồn, cây cầu gỗ lướt qua tiền cảnh, phía xa là Thác Hồ Nguồn đổ xuống, 8 giây",
+  "seconds_total": 4.27,
+  "solver_seconds": 1.93,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\world\\flycam\\gd5-s05-ho-cau-mcp-pa1.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s05-ho-cau-mcp-pa2.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s05-ho-cau-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "parallax_truck",
+    "report": {
+     "frames": 192,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 4.7,
+     "hold_start_s": 0.62,
+     "hold_end_s": 0.62,
+     "lens_mm_range": [
+      50,
+      50
+     ],
+     "min_agl_m": 18.68,
+     "max_speed_mps": 13.4
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 3,
+     "truck_k": 0.45,
+     "direction": 1,
+     "lens_mm": 50
+    },
+    "notes": []
+   },
+   {
+    "recipe": "skim_rise",
+    "report": {
+     "frames": 192,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 15.7,
+     "hold_start_s": 0.79,
+     "hold_end_s": 0.79,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "min_agl_m": 1.6,
+     "max_speed_mps": 15.2
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 5,
+     "low_m": 2,
+     "rise_k": 0.8,
+     "lens_mm": 28
+    },
+    "notes": []
+   },
+   {
+    "recipe": "orbit",
+    "report": {
+     "frames": 192,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 10,
+     "hold_start_s": 0.67,
+     "hold_end_s": 0.67,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 23.61,
+     "max_speed_mps": 46.2
+    },
+    "violations": [],
+    "params": {
+     "arc_deg": 50,
+     "radius_k": 1.2,
+     "elev_deg": 15,
+     "direction": 1,
+     "start_deg": -45,
+     "auto_start": 1,
+     "lens_mm": 35
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s06-lang": {
+  "scope": "world",
+  "text": "Vòng ôm chậm quanh Làng Đá Cao Nguyên Eryndor, thấy mái nhà nối nhau tới tận tháp, 12 giây",
+  "seconds_total": 6.15,
+  "solver_seconds": 2.88,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\world\\flycam\\gd5-s06-lang-mcp-pa1.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s06-lang-mcp-pa2.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s06-lang-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "orbit",
+    "report": {
+     "frames": 288,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 13.4,
+     "hold_start_s": 0.75,
+     "hold_end_s": 0.75,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 223.08,
+     "max_speed_mps": 98.2
+    },
+    "violations": [],
+    "params": {
+     "arc_deg": 120,
+     "radius_k": 1.8,
+     "elev_deg": 25,
+     "direction": 1,
+     "start_deg": -45,
+     "auto_start": 1,
+     "lens_mm": 35
+    },
+    "notes": []
+   },
+   {
+    "recipe": "top_down_spin",
+    "report": {
+     "frames": 288,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 0.1,
+     "hold_start_s": 0.79,
+     "hold_end_s": 0.79,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "min_agl_m": 377.04,
+     "max_speed_mps": 11.8
+    },
+    "violations": [],
+    "params": {
+     "height_k": 2.5,
+     "pitch_deg": 82,
+     "spin_deg": 40,
+     "descend_frac": 0.15,
+     "lens_mm": 28
+    },
+    "notes": []
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "report": {
+     "frames": 288,
+     "hard_violations": 0,
+     "soft_violations": 1,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 0.4,
+     "hold_start_s": 1,
+     "hold_end_s": 1,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 36.59,
+     "max_speed_mps": 88.8
+    },
+    "violations": [
+     "mềm: giây 2,0–3,3: giật (gia tốc 25,5 m/s², trần 19,8 ở 132,1 m)"
+    ],
+    "params": {
+     "start_k": 0.4,
+     "end_k": 6,
+     "rise_k": 1.5,
+     "lens_mm": 35
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s07-ham": {
+  "scope": "world",
+  "text": "Từ Phế Tích Khu 9 bay xuống cửa hầm, chui dọc đường hầm tới Phòng Thí Nghiệm Ngầm, không cắt cảnh, 20 giây",
+  "seconds_total": 8.15,
+  "solver_seconds": 4.01,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\world\\flycam\\gd5-s07-ham-mcp-pa1.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s07-ham-mcp-pa2.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s07-ham-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "long_take",
+    "report": {
+     "frames": 480,
+     "hard_violations": 0,
+     "soft_violations": 9,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 58.8,
+     "hold_start_s": 0.88,
+     "hold_end_s": 0.67,
+     "lens_mm_range": [
+      30,
+      30
+     ],
+     "min_agl_m": 3.32,
+     "max_speed_mps": 63.8
+    },
+    "violations": [
+     "mềm: giây 2,6–2,8: giật (gia tốc 22,1 m/s², trần 22,0 ở 146,6 m)",
+     "mềm: giây 2,8–2,9: giật (gia tốc 21,3 m/s², trần 21,0 ở 140,0 m)",
+     "mềm: giây 2,9–3,0: giật (gia tốc 20,5 m/s², trần 20,2 ở 134,5 m)",
+     "mềm: giây 3,0–3,1: giật (gia tốc 19,4 m/s², trần 19,3 ở 128,6 m)",
+     "mềm: giây 3,4–4,7: lia quá nhanh (58,8°/s, trần 30°/s với chủ thể cỡ này)",
+     "mềm: giây 5,7–5,8: giật (gia tốc 18,4 m/s², trần 15,0 ở 89,0 m)",
+     "mềm: giây 6,4–6,6: giật (gia tốc 36,6 m/s², trần 15,0 ở 86,2 m)",
+     "mềm: giây 7,0–8,2: giật (gia tốc 57,9 m/s², trần 15,0 ở 59,8 m)",
+     "mềm: giây 8,4–8,5: giật (gia tốc 18,5 m/s², trần 15,0 ở 21,4 m)"
+    ],
+    "params": {
+     "pass_k": 2.2,
+     "height_k": 0.5,
+     "side": 0,
+     "lens_mm": 30
+    },
+    "notes": []
+   },
+   {
+    "recipe": "hero_reveal",
+    "report": {
+     "frames": 480,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 1.8,
+     "hold_start_s": 1.38,
+     "hold_end_s": 1.38,
+     "lens_mm_range": [
+      40,
+      40
+     ],
+     "min_agl_m": 9,
+     "max_speed_mps": 9.7
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 5,
+     "lens_mm": 40
+    },
+    "notes": []
+   },
+   {
+    "recipe": "low_giant",
+    "report": {
+     "frames": 480,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 0.8,
+     "hold_start_s": 0.83,
+     "hold_end_s": 0.83,
+     "lens_mm_range": [
+      20,
+      20
+     ],
+     "min_agl_m": 2.45,
+     "max_speed_mps": 1.1
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 0.6,
+     "low_m": 2.5,
+     "drift_deg": 12,
+     "aim_frac": 0.75,
+     "direction": 1,
+     "lens_mm": 20
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s08-dai": {
+  "scope": "world",
+  "text": "Một cú máy dài không cắt: từ Tháp Đồng Hồ Eryndor qua Đô Thị Xoáy Ốc tới Đền Kyoto, 30 giây",
+  "seconds_total": 10.26,
+  "solver_seconds": 4.94,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\world\\flycam\\gd5-s08-dai-mcp-pa1.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s08-dai-mcp-pa2.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s08-dai-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "long_take",
+    "report": {
+     "frames": 720,
+     "hard_violations": 0,
+     "soft_violations": 1,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 30.8,
+     "hold_start_s": 1.04,
+     "hold_end_s": 1,
+     "lens_mm_range": [
+      30,
+      30
+     ],
+     "min_agl_m": 22.52,
+     "max_speed_mps": 37
+    },
+    "violations": [
+     "mềm: giây 4,7–5,1: lia quá nhanh (30,8°/s, trần 30°/s với chủ thể cỡ này)"
+    ],
+    "params": {
+     "pass_k": 2.2,
+     "height_k": 0.5,
+     "side": 0,
+     "lens_mm": 30
+    },
+    "notes": []
+   },
+   {
+    "recipe": "pull_back_reveal",
+    "report": {
+     "frames": 720,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 1.8,
+     "hold_start_s": 1.79,
+     "hold_end_s": 1.79,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 13.14,
+     "max_speed_mps": 16.7
+    },
+    "violations": [],
+    "params": {
+     "start_k": 0.4,
+     "end_k": 14,
+     "rise_k": 4,
+     "lens_mm": 35
+    },
+    "notes": []
+   },
+   {
+    "recipe": "orbit",
+    "report": {
+     "frames": 720,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 7.5,
+     "hold_start_s": 1.04,
+     "hold_end_s": 1.04,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 76.45,
+     "max_speed_mps": 28.7
+    },
+    "violations": [],
+    "params": {
+     "arc_deg": 180,
+     "radius_k": 1.8,
+     "elev_deg": 15,
+     "direction": 1,
+     "start_deg": -45,
+     "auto_start": 1,
+     "lens_mm": 35
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s09-dunscaith": {
+  "scope": "world",
+  "text": "Dolly zoom vào Pháo Đài Dún Scáith khi bão kéo tới, thế giới sụp quanh pháo đài, bất an, 6 giây",
+  "seconds_total": 3.47,
+  "solver_seconds": 1.53,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\world\\flycam\\gd5-s09-dunscaith-mcp-pa1.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s09-dunscaith-mcp-pa2.json",
+   "E:\\Akunarch\\world\\flycam\\gd5-s09-dunscaith-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "dolly_zoom",
+    "report": {
+     "frames": 144,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 0.2,
+     "hold_start_s": 0.67,
+     "hold_end_s": 0.67,
+     "lens_mm_range": [
+      20,
+      30.14
+     ],
+     "min_agl_m": 25.33,
+     "max_speed_mps": 21.4
+    },
+    "violations": [],
+    "params": {
+     "start_k": 1,
+     "ratio": 2.2,
+     "lens_start": 20
+    },
+    "notes": [
+     "ratio: 2.2 quá gắt cho 6 s, kẹp về 1.51 để không giật (muốn lùi xa hơn thì tăng số giây)"
+    ]
+   },
+   {
+    "recipe": "symmetric_push",
+    "report": {
+     "frames": 144,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 2.3,
+     "hold_start_s": 0.71,
+     "hold_end_s": 0.71,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "min_agl_m": 19.53,
+     "max_speed_mps": 20.6
+    },
+    "violations": [],
+    "params": {
+     "start_k": 4,
+     "end_k": 1.6,
+     "height_frac": 0.35,
+     "lens_mm": 28
+    },
+    "notes": [
+     "start_k: quãng đẩy 99 m quá dài cho 6 s, rút còn 54 m để không giật (muốn đẩy xa hơn thì tăng số giây)"
+    ]
+   },
+   {
+    "recipe": "low_giant",
+    "report": {
+     "frames": 144,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 2.8,
+     "hold_start_s": 0.58,
+     "hold_end_s": 0.58,
+     "lens_mm_range": [
+      20,
+      20
+     ],
+     "min_agl_m": 2.48,
+     "max_speed_mps": 3.5
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 0.6,
+     "low_m": 2.5,
+     "drift_deg": 12,
+     "aim_frac": 0.75,
+     "direction": 1,
+     "lens_mm": 20
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s10-thap-that": {
+  "scope": "project:eryndor-clocktower-concept",
+  "text": "Vòng ôm 360 độ trang trọng quanh Tháp Đồng Hồ, thấy rõ mặt đồng hồ thiên văn, 12 giây",
+  "seconds_total": 6.39,
+  "solver_seconds": 2.98,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\projects\\eryndor-clocktower-concept\\flycam\\gd5-s10-thap-that-mcp-pa1.json",
+   "E:\\Akunarch\\projects\\eryndor-clocktower-concept\\flycam\\gd5-s10-thap-that-mcp-pa2.json",
+   "E:\\Akunarch\\projects\\eryndor-clocktower-concept\\flycam\\gd5-s10-thap-that-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "orbit",
+    "report": {
+     "frames": 288,
+     "hard_violations": 0,
+     "soft_violations": 3,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 63.3,
+     "hold_start_s": 0.83,
+     "hold_end_s": 0.83,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 45.56,
+     "max_speed_mps": 123.3
+    },
+    "violations": [
+     "mềm: giây 1,6–4,8: giật (gia tốc 35,4 m/s², trần 21,7 ở 110,5 m)",
+     "mềm: giây 3,2–8,8: lia quá nhanh (63,3°/s, trần 30°/s với chủ thể cỡ này)",
+     "mềm: giây 7,1–10,3: giật (gia tốc 35,4 m/s², trần 21,7 ở 111,4 m)"
+    ],
+    "params": {
+     "arc_deg": 360,
+     "radius_k": 1.8,
+     "elev_deg": 15,
+     "direction": 1,
+     "start_deg": -45,
+     "auto_start": 1,
+     "lens_mm": 35
+    },
+    "notes": [
+     "arc_deg: vòng 360° trong 12 s lia quá nhanh cho vòng ôm trang trọng; nên ≥ 16 s hoặc giảm góc vòng"
+    ]
+   },
+   {
+    "recipe": "dolly_zoom",
+    "report": {
+     "frames": 288,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 0.2,
+     "hold_start_s": 0.67,
+     "hold_end_s": 0.67,
+     "lens_mm_range": [
+      20,
+      43.99
+     ],
+     "min_agl_m": 15.02,
+     "max_speed_mps": 8.4
+    },
+    "violations": [],
+    "params": {
+     "start_k": 1,
+     "ratio": 2.2,
+     "lens_start": 20
+    },
+    "notes": []
+   },
+   {
+    "recipe": "low_giant",
+    "report": {
+     "frames": 288,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 1.1,
+     "hold_start_s": 0.71,
+     "hold_end_s": 0.71,
+     "lens_mm_range": [
+      20,
+      20
+     ],
+     "min_agl_m": 1.33,
+     "max_speed_mps": 0.6
+    },
+    "violations": [],
+    "params": {
+     "dist_k": 0.6,
+     "low_m": 2.5,
+     "drift_deg": 12,
+     "aim_frac": 0.75,
+     "direction": 1,
+     "lens_mm": 20
+    },
+    "notes": []
+   }
+  ]
+ },
+ "s11-sa-ban": {
+  "scope": "project:eryndor-clocktower-concept:mechanism",
+  "text": "Kéo lùi từ bộ bánh răng lõi ra toàn bộ cỗ máy trong lúc các tầng lắp ráp, 10 giây",
+  "seconds_total": 4.11,
+  "solver_seconds": 1.87,
+  "retried": false,
+  "hard_first": [
+   0,
+   0,
+   0
+  ],
+  "saved": [
+   "E:\\Akunarch\\projects\\eryndor-clocktower-concept\\flycam\\gd5-s11-sa-ban-mcp-pa1.json",
+   "E:\\Akunarch\\projects\\eryndor-clocktower-concept\\flycam\\gd5-s11-sa-ban-mcp-pa2.json",
+   "E:\\Akunarch\\projects\\eryndor-clocktower-concept\\flycam\\gd5-s11-sa-ban-mcp-pa3.json"
+  ],
+  "options": [
+   {
+    "recipe": "pull_back_reveal",
+    "report": {
+     "frames": 240,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 3.1,
+     "hold_start_s": 0.83,
+     "hold_end_s": 0.92,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 1.88,
+     "max_speed_mps": 20.9
+    },
+    "violations": [],
+    "params": {
+     "start_k": 0.4,
+     "end_k": 6,
+     "rise_k": 1.5,
+     "lens_mm": 35
+    },
+    "notes": []
+   },
+   {
+    "recipe": "top_down_spin",
+    "report": {
+     "frames": 240,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 0,
+     "hold_start_s": 0.71,
+     "hold_end_s": 0.71,
+     "lens_mm_range": [
+      28,
+      28
+     ],
+     "min_agl_m": 58.34,
+     "max_speed_mps": 1.2
+    },
+    "violations": [],
+    "params": {
+     "height_k": 2.5,
+     "pitch_deg": 82,
+     "spin_deg": 40,
+     "descend_frac": 0.15,
+     "lens_mm": 28
+    },
+    "notes": []
+   },
+   {
+    "recipe": "orbit",
+    "report": {
+     "frames": 240,
+     "hard_violations": 0,
+     "soft_violations": 0,
+     "subject_in_frame_pct": 100,
+     "occluded_frames": 0,
+     "penetrating_frames": 0,
+     "max_screen_speed_degps": 22.4,
+     "hold_start_s": 0.88,
+     "hold_end_s": 0.88,
+     "lens_mm_range": [
+      35,
+      35
+     ],
+     "min_agl_m": 53.9,
+     "max_speed_mps": 37.5
+    },
+    "violations": [],
+    "params": {
+     "arc_deg": 120,
+     "radius_k": 1.8,
+     "elev_deg": 25,
+     "direction": 1,
+     "start_deg": -45,
+     "auto_start": 1,
+     "lens_mm": 35
+    },
+    "notes": []
+   }
+  ]
+ }
+}

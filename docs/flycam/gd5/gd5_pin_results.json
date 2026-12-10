@@ -1,0 +1,406 @@
+{
+ "id": "gd5-s01-eryndor-agy-pa1",
+ "k": 3,
+ "pin": [
+  -974.768,
+  264.768,
+  14.5
+ ],
+ "before": {
+  "frames": 192,
+  "recipe": "skim_rise",
+  "title": "Lướt mặt nước vút lên đỉnh tháp",
+  "report": {
+   "frames": 192,
+   "framing_err_pct": 0,
+   "hard_violations": 0,
+   "hold_end_s": 0.79,
+   "hold_start_s": 0.79,
+   "lens_mm_range": [
+    24,
+    24
+   ],
+   "lift_passes": 1,
+   "max_accel_mps2": 10.4,
+   "max_horizon_roll_deg": 0,
+   "max_screen_speed_degps": 13.4,
+   "max_speed_mps": 20.7,
+   "mean_speed_mps": 9.5,
+   "min_agl_m": 2,
+   "min_house_gap_m": 44.75,
+   "min_tunnel_clear_m": null,
+   "occluded_frames": 0,
+   "penetrating_frames": 0,
+   "soft_violations": 0,
+   "subject_in_frame_pct": 100,
+   "tunnel_frames": 0,
+   "tunnel_violations": 0
+  },
+  "violations": [],
+  "pins": [],
+  "waypoints": [
+   {
+    "pos": [
+     -1005.086,
+     280.086,
+     2.5
+    ],
+    "u": 0
+   },
+   {
+    "pos": [
+     -999.98,
+     274.98,
+     2.5
+    ],
+    "u": 0.0957
+   },
+   {
+    "pos": [
+     -994.874,
+     269.874,
+     2.5
+    ],
+    "u": 0.1915
+   },
+   {
+    "pos": [
+     -989.768,
+     264.768,
+     2.5
+    ],
+    "u": 0.2872
+   },
+   {
+    "pos": [
+     -986.705,
+     261.705,
+     21.099
+    ],
+    "u": 0.5404
+   },
+   {
+    "pos": [
+     -984.662,
+     259.662,
+     55.64
+    ],
+    "u": 1
+   }
+  ],
+  "lastAi": null,
+  "error": ""
+ },
+ "drag_s": 1.459,
+ "afterDrag": {
+  "frames": 192,
+  "recipe": "skim_rise",
+  "title": "Lướt mặt nước vút lên đỉnh tháp",
+  "report": {
+   "frames": 192,
+   "framing_err_pct": 0,
+   "hard_violations": 0,
+   "hold_end_s": 0.79,
+   "hold_start_s": 0.79,
+   "lens_mm_range": [
+    24,
+    24
+   ],
+   "lift_passes": 0,
+   "max_accel_mps2": 12.1,
+   "max_horizon_roll_deg": 0,
+   "max_screen_speed_degps": 16.6,
+   "max_speed_mps": 24.2,
+   "mean_speed_mps": 11.1,
+   "min_agl_m": 2.15,
+   "min_house_gap_m": 39.98,
+   "min_tunnel_clear_m": null,
+   "occluded_frames": 0,
+   "penetrating_frames": 0,
+   "soft_violations": 0,
+   "subject_in_frame_pct": 100,
+   "tunnel_frames": 0,
+   "tunnel_violations": 0
+  },
+  "violations": [],
+  "pins": [
+   {
+    "pos": [
+     -974.768,
+     264.768,
+     14.5
+    ],
+    "u": 0.2872
+   }
+  ],
+  "waypoints": [
+   {
+    "pos": [
+     -1005.086,
+     280.086,
+     2.5
+    ],
+    "u": 0
+   },
+   {
+    "pos": [
+     -999.98,
+     274.98,
+     2.5
+    ],
+    "u": 0.0957
+   },
+   {
+    "pos": [
+     -994.874,
+     269.874,
+     2.5
+    ],
+    "u": 0.1915
+   },
+   {
+    "pos": [
+     -974.768,
+     264.768,
+     14.5
+    ],
+    "u": 0.2872,
+    "pin": 1
+   },
+   {
+    "pos": [
+     -986.705,
+     261.705,
+     21.099
+    ],
+    "u": 0.5404
+   },
+   {
+    "pos": [
+     -984.662,
+     259.662,
+     55.64
+    ],
+    "u": 1
+   }
+  ],
+  "lastAi": null,
+  "error": ""
+ },
+ "revise_s": 29.551,
+ "afterRevise": {
+  "frames": 192,
+  "recipe": "skim_rise",
+  "title": "Lướt sát vịnh chậm rãi vút lên tháp",
+  "report": {
+   "frames": 192,
+   "framing_err_pct": 0,
+   "hard_violations": 0,
+   "hold_end_s": 0.79,
+   "hold_start_s": 0.79,
+   "lens_mm_range": [
+    26,
+    26
+   ],
+   "lift_passes": 1,
+   "max_accel_mps2": 12.8,
+   "max_horizon_roll_deg": 0,
+   "max_screen_speed_degps": 16.7,
+   "max_speed_mps": 24.4,
+   "mean_speed_mps": 11.2,
+   "min_agl_m": 1.28,
+   "min_house_gap_m": 39.98,
+   "min_tunnel_clear_m": null,
+   "occluded_frames": 0,
+   "penetrating_frames": 0,
+   "soft_violations": 0,
+   "subject_in_frame_pct": 100,
+   "tunnel_frames": 0,
+   "tunnel_violations": 0
+  },
+  "violations": [],
+  "pins": [
+   {
+    "pos": [
+     -974.768,
+     264.768,
+     14.5
+    ],
+    "u": 0.2872
+   }
+  ],
+  "waypoints": [
+   {
+    "pos": [
+     -1005.086,
+     280.086,
+     1.6
+    ],
+    "u": 0
+   },
+   {
+    "pos": [
+     -999.98,
+     274.98,
+     1.6
+    ],
+    "u": 0.0946
+   },
+   {
+    "pos": [
+     -994.874,
+     269.874,
+     1.6
+    ],
+    "u": 0.1893
+   },
+   {
+    "pos": [
+     -974.768,
+     264.768,
+     14.5
+    ],
+    "u": 0.2872,
+    "pin": 1
+   },
+   {
+    "pos": [
+     -986.705,
+     261.705,
+     20.514
+    ],
+    "u": 0.5381
+   },
+   {
+    "pos": [
+     -984.662,
+     259.662,
+     55.64
+    ],
+    "u": 1
+   }
+  ],
+  "lastAi": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 28,
+   "seconds_total": 29.5
+  },
+  "error": ""
+ },
+ "seconds_s": 1.767,
+ "afterSeconds": {
+  "frames": 156,
+  "recipe": "skim_rise",
+  "title": "Lướt sát vịnh chậm rãi vút lên tháp",
+  "report": {
+   "frames": 156,
+   "framing_err_pct": 0,
+   "hard_violations": 0,
+   "hold_end_s": 0.75,
+   "hold_start_s": 0.75,
+   "lens_mm_range": [
+    26,
+    26
+   ],
+   "lift_passes": 1,
+   "max_accel_mps2": 16,
+   "max_horizon_roll_deg": 0,
+   "max_screen_speed_degps": 19.7,
+   "max_speed_mps": 27.7,
+   "mean_speed_mps": 11.7,
+   "min_agl_m": 1.28,
+   "min_house_gap_m": 35.64,
+   "min_tunnel_clear_m": null,
+   "occluded_frames": 0,
+   "penetrating_frames": 0,
+   "soft_violations": 3,
+   "subject_in_frame_pct": 100,
+   "tunnel_frames": 0,
+   "tunnel_violations": 0
+  },
+  "violations": [
+   "giây 1,5–2,1: giật (gia tốc 16,0 m/s², trần 15,0 ở 97,8 m) (do điểm ghim số 1)",
+   "giây 2,1–2,2: giật (gia tốc 15,8 m/s², trần 15,0 ở 90,1 m) (do điểm ghim số 1)",
+   "giây 4,3–4,9: giật (gia tốc 15,9 m/s², trần 15,0 ở 76,8 m)"
+  ],
+  "pins": [
+   {
+    "pos": [
+     -974.768,
+     264.768,
+     14.5
+    ],
+    "u": 0.2872
+   }
+  ],
+  "waypoints": [
+   {
+    "pos": [
+     -994.145,
+     269.145,
+     1.6
+    ],
+    "u": 0
+   },
+   {
+    "pos": [
+     -990.133,
+     265.133,
+     1.6
+    ],
+    "u": 0.0829
+   },
+   {
+    "pos": [
+     -986.121,
+     261.121,
+     1.6
+    ],
+    "u": 0.1658
+   },
+   {
+    "pos": [
+     -974.768,
+     264.768,
+     14.5
+    ],
+    "u": 0.2872,
+    "pin": 1
+   },
+   {
+    "pos": [
+     -979.702,
+     254.702,
+     19.458
+    ],
+    "u": 0.5143
+   },
+   {
+    "pos": [
+     -978.097,
+     253.097,
+     52.623
+    ],
+    "u": 1
+   }
+  ],
+  "lastAi": {
+   "asked_again": false,
+   "cli": "agy",
+   "effort": "medium",
+   "fallback": false,
+   "first_violations": [],
+   "model": "",
+   "provider_used": "agy",
+   "seconds_first_ai": 28,
+   "seconds_total": 29.5
+  },
+  "error": ""
+ }
+}

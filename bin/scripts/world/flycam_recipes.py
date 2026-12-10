@@ -69,7 +69,10 @@ class Subj:
         self.front = np.array(it["front"], float) if it.get("front") else None
 
     def point(self, frac: float = 0.5) -> list[float]:
-        return [float(self.xy[0]), float(self.xy[1]), self.base + frac * self.H]
+        xy = self.xy
+        if self.kind == "waterfall" and self.front is not None:  # tâm hộp thác nằm trong vách đá: nhắm vào mặt nước phía trước
+            xy = xy + self.front * min(self.hx, self.hy)
+        return [float(xy[0]), float(xy[1]), self.base + frac * self.H]
 
     def key(self, w=0.0, screen=(0.0, 0.0), frac=0.5) -> dict:
         return {"w": float(w), "point": self.point(frac), "screen": [float(screen[0]), float(screen[1])], "id": self.id, "name": self.name, "radius": self.radius}
@@ -199,6 +202,12 @@ def holds(dur: float) -> list[float]:
     return [h, h]
 
 
+def max_travel(ctx: FC.Ctx, dur: float, d_near: float) -> float:
+    """Quãng thẳng dài nhất đi được trong cú máy mà không giật: sườn mượt nhất có đỉnh gia tốc 2*pi*L/T^2 (máy dolly/cẩu thật cũng vậy)."""
+    move = dur - sum(holds(dur))
+    return 0.85 * FC._accel_cap(ctx, {}, d_near) * move * move / (2 * math.pi)
+
+
 def base_spec(pts, keys, dur, curve="smooth", lens=35.0, **extra) -> dict:
     return {"waypoints": [{"pos": [round(float(v), 3) for v in p]} for p in pts], "aim": keys, "timing": {"hold": holds(dur), "curve": curve},
             "lens_mm": lens, **extra}
@@ -210,6 +219,10 @@ def b_orbit(subs, dur, p, ctx):
     r = max(p["radius_k"] * S.size + S.R, fit_dist(S, p["lens_mm"]))
     dirn = 1 if p["direction"] >= 0 else -1
     nseg = max(2, math.ceil(p["arc_deg"] / 30))
+    # GĐ5 (s10): vòng 360° trong 12 s là lia ~63°/s dù bộ giải mượt cỡ nào -> nói rõ số giây hợp với trần 30°/s
+    move = dur - sum(holds(dur))
+    need = math.ceil(1.25 * p["arc_deg"] / 30.0 + sum(holds(dur)))
+    notes = [f"arc_deg: vòng {p['arc_deg']:g}° trong {dur:g} s lia quá nhanh cho vòng ôm trang trọng; nên ≥ {need} s hoặc giảm góc vòng"] if 1.25 * p["arc_deg"] / move > 30.0 else []
     fb = S.front_bearing()
     starts = [fb + p["start_deg"]] if p["auto_start"] < 0.5 else [fb + p["start_deg"] + a for a in range(-180, 180, 20)]
     elevs = [p["elev_deg"]] + ([e for e in (p["elev_deg"] + 12, p["elev_deg"] + 25) if e <= 60] if p["auto_start"] >= 0.5 else [])
@@ -220,7 +233,7 @@ def b_orbit(subs, dur, p, ctx):
             pts = [at(S, b0 + dirn * p["arc_deg"] * i / nseg, r, z) for i in range(nseg + 1)]
             mid_b = b0 + dirn * p["arc_deg"] / 2
             s = score_path(ctx, S, pts, dflt(ctx, "min_agl", 8), front_pref=behind_penalty(S, mid_b) + 0.002 * abs(((b0 - fb - p["start_deg"]) + 180) % 360 - 180) + 0.04 * (el - p["elev_deg"]))
-            cands.append((s, base_spec(pts, [S.key(0, (-dirn / 3, 0))], dur, "steady", p["lens_mm"])))
+            cands.append((s, base_spec(pts, [S.key(0, (-dirn / 3, 0))], dur, "steady", p["lens_mm"], notes=notes)))
     return ranked(cands)
 
 
@@ -269,10 +282,17 @@ def b_symmetric_push(subs, dur, p, ctx):
     fb = S.front_bearing()
     z = S.base + p["height_frac"] * S.H
     d0, d1 = max(p["start_k"] * S.size + S.R, 1.1 * fit_dist(S, p["lens_mm"])), p["end_k"] * S.size + S.R
+    d0_ok = d1 + max_travel(ctx, dur, d1)
+    notes = [f"start_k: quãng đẩy {d0 - d1:.0f} m quá dài cho {dur:g} s, rút còn {d0_ok - d1:.0f} m để không giật (muốn đẩy xa hơn thì tăng số giây)"] if d0 > d0_ok + 0.5 else []
+    d0 = min(d0, d0_ok)
+    # GĐ5 (Pha): cuối cú đẩy không chứa trọn chủ thể thì điểm tụ dời dần lên phần trên (gương mặt / đỉnh) — bản cũ nhắm tâm, cắt đầu
+    tv = 18.0 / p["lens_mm"] / CINE
+    f_end = (max(S.mid, S.top - 0.8 * d1 * tv) - S.base) / S.H
+    keys = [S.key(0, (0, 0))] + ([S.key(2, (0, 0), f_end)] if f_end > 0.52 else [])
     cands = []
     for k, b in enumerate((fb, fb + 90, fb - 90, fb + 180)):
         pts = [at(S, b, d0, z), at(S, b, (d0 + d1) / 2, z), at(S, b, d1, z)]
-        cands.append((score_path(ctx, S, pts, dflt(ctx, "min_agl", 8)) + 0.4 * k, base_spec(pts, [S.key(0, (0, 0))], dur, "steady", p["lens_mm"])))
+        cands.append((score_path(ctx, S, pts, dflt(ctx, "min_agl", 8)) + 0.4 * k, base_spec(pts, keys, dur, "steady", p["lens_mm"], notes=notes)))
     return ranked(cands)
 
 
@@ -301,20 +321,24 @@ def b_skim_rise(subs, dur, p, ctx):
     vmax = 28.0 if ctx.hm is not None else 1.2 * S.size
     D = min(D, S.R + vmax * (dur - hs - he) / 1.9 * 0.7)  # đỉnh tốc ≈ 1,9 × trung bình: giữ <= ~28 m/s để phanh cuối không giật
     low = p["low_m"] if ctx.hm is not None else max(0.05 * S.H, 0.05)
+    # GĐ5: dừng lướt ở khoảng nhìn trọn chủ thể rồi vút lên tới độ cao còn thấy chân trời (chúc <= 18°) — bản cũ vút ngay sát
+    # tháp, cuối cú máy chúc 47° nhìn nóc tháp
+    d_end = min(max(S.R + 1.6 * S.size, 0.8 * fit_dist(S, p["lens_mm"])), S.R + 0.6 * (D - S.R))
+    z_up = min(S.top + p["rise_k"] * S.H, S.mid + math.tan(math.radians(18)) * d_end)
     cands = []
     for b in np.arange(0, 360, 15.0):
-        fr = [1.0, 0.85, 0.7, 0.55]  # chặng lướt thấp: bám bao địa hình từng đoạn
-        xy = [at(S, b, S.R + (D - S.R) * f, 0) for f in fr]
+        fr = [1.0, 0.75, 0.5, 0.25]  # chặng lướt thấp: bám bao địa hình từng đoạn
+        xy = [at(S, b, d_end + (D - d_end) * f, 0) for f in fr]
         pts = []
         for i, q in enumerate(xy):
             lo = xy[max(0, i - 1)]
             hi = xy[min(len(xy) - 1, i + 1)]
             q[2] = max(env_floor(ctx, lo, q), env_floor(ctx, q, hi)) + low
             pts.append(q)
-        c = at(S, b, S.R + (D - S.R) * 0.35, 0)
-        c[2] = max(pts[-1][2], env_floor(ctx, pts[-1], c) + low) + 0.35 * S.H
+        c = at(S, b, d_end + (D - d_end) * 0.1, 0)
+        c[2] = max(pts[-1][2], env_floor(ctx, pts[-1], c) + low) + 0.35 * max(0.0, z_up - pts[-1][2])
         pts.append(c)
-        pts.append(at(S, b, max(S.R + 1.6 * S.size, 0.8 * fit_dist(S, p["lens_mm"])), S.top + p["rise_k"] * S.H))
+        pts.append(at(S, b, d_end, max(z_up, c[2] + 0.2 * S.H)))
         wet = sum(1 for q in xy if ctx.is_water(q[0], q[1]))
         bumpy = sum(max(0.0, q[2] - pts[0][2]) for q in pts[:4]) / (4 * S.size)
         s = score_path(ctx, S, pts, low * 0.8) + bumpy - 0.25 * wet + behind_penalty(S, b, 0.4)
@@ -326,12 +350,26 @@ def b_pull_back_reveal(subs, dur, p, ctx):
     S = subs[0]
     fb = S.front_bearing()
     cands = []
-    for k, b in enumerate((fb, fb + 35, fb - 35, fb + 90, fb - 90)):
-        p0 = at(S, b, S.R + p["start_k"] * S.size, S.base + 0.55 * S.H)
-        p1 = at(S, b, S.R + 0.5 * (p["start_k"] + p["end_k"]) * S.size, S.top + 0.4 * p["rise_k"] * S.size)
-        p2 = at(S, b, max(S.R + p["end_k"] * S.size, 1.3 * fit_dist(S, p["lens_mm"])), S.top + p["rise_k"] * S.size)
+    # GĐ5: làng trên cao nguyên gợn sóng / thác lọt trong vách -> điểm đầu lưng chừng thân hay bị đồi che; thử thêm
+    # vòng 8 hướng + điểm đầu cao ngang đỉnh (vẫn "sát chi tiết", nhìn chếch xuống)
+    bears = (fb, fb + 35, fb - 35, fb + 90, fb - 90, fb + 135, fb - 135, fb + 180)
+    # dự án lẻ: kéo lùi từ một bộ phận thì kết ở khoảng nhìn TRỌN mô hình, điểm nhìn chuyển dần sang tâm mô hình (s11: bánh răng lõi
+    # -> cả cỗ máy; bản cũ kết ở khoảng hợp bánh răng, cắt nửa trên tháp)
+    W = getattr(ctx, "whole", None)
+    W = W if W is not None and W.id != S.id and W.radius > 1.5 * S.radius else None
+    end_d = max(S.R + p["end_k"] * S.size, 1.3 * fit_dist(S, p["lens_mm"]))
+    end_z = S.top + p["rise_k"] * S.size
+    keys = [S.key(0, (0, 0))]
+    if W is not None:
+        end_d = max(end_d, 1.15 * fit_dist(W, p["lens_mm"]) + float(np.linalg.norm(W.xy - S.xy)))
+        end_z = max(end_z, W.mid + 0.15 * W.H)
+        keys.append(W.key(2, (0, 0)))
+    for k, (b, z0) in enumerate((b, z) for z in (S.base + 0.55 * S.H, S.top + 0.25 * S.size) for b in bears):
+        p0 = at(S, b, S.R + p["start_k"] * S.size, z0)
+        p1 = at(S, b, 0.5 * (S.R + p["start_k"] * S.size + end_d), max(z0, 0.5 * (z0 + end_z)))
+        p2 = at(S, b, end_d, max(z0, end_z))
         pts = [p0, p1, p2]
-        cands.append((score_path(ctx, S, pts, dflt(ctx, "min_agl", 8)) + 0.3 * k, base_spec(pts, [S.key(0, (0, 0))], dur, "smooth", p["lens_mm"])))
+        cands.append((score_path(ctx, S, pts, dflt(ctx, "min_agl", 8)) + 0.3 * min(k, 5), base_spec(pts, keys, dur, "smooth", p["lens_mm"])))
     return ranked(cands)
 
 
@@ -339,13 +377,15 @@ def b_dolly_zoom(subs, dur, p, ctx):
     S = subs[0]
     fb = S.front_bearing()
     d0 = max(S.R + p["start_k"] * S.size, fit_dist(S, p["lens_start"]))
-    d1 = d0 * p["ratio"]
+    ratio = min(p["ratio"], 1 + max_travel(ctx, dur, d0) / d0)
+    notes = [f"ratio: {p['ratio']:g} quá gắt cho {dur:g} s, kẹp về {ratio:.2f} để không giật (muốn lùi xa hơn thì tăng số giây)"] if ratio < p["ratio"] - 1e-3 else []
+    d1 = d0 * ratio
     cands = []
     for k, b in enumerate((fb, fb + 45, fb - 45, fb + 90, fb - 90, fb + 180)):
         z0 = max(S.base + 0.45 * S.H, ctx.floor(*at(S, b, d0, 0)[:2]) + dflt(ctx, "min_agl", 8))
         z1 = max(z0, ctx.floor(*at(S, b, d1, 0)[:2]) + dflt(ctx, "min_agl", 8))
         pts = [at(S, b, d0, z0), at(S, b, (d0 + d1) / 2, (z0 + z1) / 2), at(S, b, d1, z1)]
-        spec = base_spec(pts, [S.key(0, (0, 0))], dur, "steady", p["lens_start"], lens_keep_size=True)
+        spec = base_spec(pts, [S.key(0, (0, 0))], dur, "steady", p["lens_start"], lens_keep_size=True, notes=notes)
         cands.append((score_path(ctx, S, pts, dflt(ctx, "min_agl", 8)) + 0.3 * k, spec))
     return ranked(cands)
 
@@ -373,14 +413,17 @@ def _tunnel_tail(ctx: FC.Ctx):
     pos = [[*(S0 + out_dir * 60), g + 45.0], [*(S0 + out_dir * 22), g + 12.0], {"tube_s": 2, "h": 3.0}, {"tube_s": 36, "h": 2.2}, {"tube_s": 70, "h": 2.2},
            {"tube_s": 104, "h": 2.4}, [741.5, -481.5, -5.6], [749.5, -481.0, -5.9], [753.9, -481.0, -5.6]]
     look = [{"tube_s": 0, "h": 1.5}, {"tube_s": 14, "h": 1.5}, {"tube_s": 24, "h": 1.5}, {"tube_s": 60, "h": 2.0}, {"tube_s": 100, "h": 2.0},
-            [744.0, -480.0, -6.2], [752.0, -481.0, -6.4], [757.0, -481.0, -6.5], [758.0, -481.0, -6.7]]
-    speed = [1, 1, 3, 3, 3, 3, 3, 3, 3]  # trong hầm đi chậm gấp 3
+            [757.0, -481.0, -6.5], [757.0, -481.0, -6.5], [757.5, -481.0, -6.6], [758.0, -481.0, -6.7]]  # cuối hầm nhìn xa vào buồng laser (GĐ5: nhìn 4–7 m trước mặt làm lượn góc thành quất máy 99–177°/s)
+    speed = [1, 1, 3, 3, 3, 8, 8, 4, 3]  # trong hầm đi chậm gấp 3; góc quặt vào phòng thí nghiệm chậm gấp 8 (GĐ5: 177°/s)
     return pos, look, speed
 
 
 def _long_take_one(subs, dur, p, ctx, side_pref: float, hk: float):
-    tun = ctx.tunnel is not None and subs[-1].id == "ham_khu9"
-    land = subs[:-1] if tun else subs
+    # GĐ5: "phế tích -> cửa hầm -> phòng thí nghiệm" — chủ thể dưới đất (phòng thí nghiệm, buồng laser) chỉ tới được bằng
+    # chặng hầm (chặng hầm kết ở buồng laser); bản cũ chỉ nhận ham_khu9 đứng cuối, còn lại cố "nâng cho thấy" tới 548 m
+    under = [S for S in subs if ctx.hm is not None and S.id != "ham_khu9" and S.top < ctx.ground(*S.xy) - 0.5]
+    tun = ctx.tunnel is not None and (any(S.id == "ham_khu9" for S in subs) or bool(under))
+    land = [S for S in subs if S.id != "ham_khu9" and S not in under] if tun else subs
     pts, wsub = [], []
     tail_entry = None
     if tun:
@@ -412,6 +455,33 @@ def _long_take_one(subs, dur, p, ctx, side_pref: float, hk: float):
             pts.append([float(q[0]), float(q[1]), z + 0.4 * S.size])
         pts.append([float(view[0]), float(view[1]), z])
         wsub.append(len(pts) - 1)
+    mouth_w = None
+    if tun and pts:
+        # GĐ5 (s07): nơi trước ở phía bên kia miệng hầm thì vòng cung qua hông miệng hầm, mắt khoá miệng hầm — bản cũ bay vượt
+        # qua miệng hầm 60 m rồi quay đầu chữ U, điểm nhìn lật 165° (87°/s)
+        T = ctx.tunnel
+        s0, s3 = np.array(T["samples"][0][:2], float), np.array(T["samples"][3][:2], float)
+        out = (s0 - s3) / np.linalg.norm(s0 - s3)
+        rel = np.array(pts[-1][:2], float) - s0
+        if np.dot(rel, out) < 30.0:
+            perp = np.array([-out[1], out[0]])
+            sg = 1.0 if np.dot(rel, perp) >= 0 else -1.0
+            q = s0 + perp * sg * 70.0 + out * 25.0
+            pts.append([float(q[0]), float(q[1]), max(ctx.ground(*s0) + 50.0, env_floor(ctx, pts[-1], q) + 30.0)])
+            mouth_w = len(pts) - 1
+    # GĐ5 (s07): quãng ngoài trời + hầm (hầm tính chậm gấp 3) vượt ~35 m/s thì bỏ đoạn mở cảnh lùi xa phía sau nơi đầu
+    # (bản cũ 75–78 m/s = 270 km/h, quất máy khi lướt sát phế tích); vẫn vượt thì ghi chú nên tăng số giây
+    notes = []
+    def _need_v():
+        L = sum(math.dist(a, b) for a, b in zip(pts[:-1], pts[1:])) + (60.0 + 3 * 110.0 + 8 * 15.0 if tun else 0.0)
+        return L / max(dur - sum(holds(dur)), 1e-6)
+    if land and len(wsub) and wsub[0] == 1 and _need_v() > 35.0:
+        pts.pop(0)
+        wsub = [w - 1 for w in wsub]
+        mouth_w = None if mouth_w is None else mouth_w - 1
+    if _need_v() > 35.0:
+        need_s = (dur - sum(holds(dur))) * _need_v() / 35.0 + sum(holds(dur))
+        notes.append(f"quãng đường dài cho {dur:g} s (cần ~{_need_v():.0f} m/s); nên tăng lên ~{math.ceil(need_s)} s cho cú máy dài thong thả")
     slow = [1.0] * len(pts)
     looks_tail = []
     if tun:
@@ -433,12 +503,17 @@ def _long_take_one(subs, dur, p, ctx, side_pref: float, hk: float):
         t0 = len(pts) - len(looks_tail)
         base = remap[t0]
         keys = [k for k in keys if k["w"] < base - 1.0]
+        if mouth_w is not None:
+            keys = [k for k in keys if k["w"] < remap[mouth_w] - 0.5]
+            g0 = FC._resolve_ctx(ctx, {"p": {"tube_s": 0, "h": 1.5}}, "p")
+            keys.append({"w": remap[mouth_w], "point": g0, "screen": [0, 0], "id": "ham_khu9", "name": "Cửa Hầm Khu 9", "radius": 4.0})
         for j, lk in enumerate(looks_tail):
             q = FC._resolve_ctx(ctx, {"p": lk}, "p")
             keys.append({"w": remap[t0 + j], "point": q, "screen": [0, 0], "id": "ham_khu9", "name": "Hầm Khu 9", "radius": 4.0})
     keys = sorted(keys, key=lambda k: k["w"])
     raise_for_los(ctx, dense, keys, upto=remap[len(pts) - len(looks_tail)] - 1 if tun else None)
-    spec = {"waypoints": [{"pos": q, "slow": v} for q, v in zip(dense, sl)], "aim": keys, "timing": {"hold": holds(dur), "curve": "steady"}, "lens_mm": p["lens_mm"]}
+    spec = {"waypoints": [{"pos": q, "slow": v} for q, v in zip(dense, sl)], "aim": keys, "timing": {"hold": holds(dur), "curve": "steady"}, "lens_mm": p["lens_mm"],
+            "notes": notes}
     if tun:
         spec["min_agl"] = 2.5
     return spec
@@ -654,6 +729,8 @@ def solve_order(order: dict, scene: dict, ctx: FC.Ctx, fps: int = FPS) -> dict:
     names = o["subject"] if isinstance(o["subject"], list) else [o["subject"]]
     subs = [Subj(SC.find_item(scene, s)) for s in (names if rec.multi else names[:1])]
     dur = float(o["duration_sec"])
+    whole = SC.find_item(scene, "model") if ctx.hm is None else None
+    ctx.whole = Subj(whole) if whole else None
     best = None
     for k, spec in enumerate(rec.build(subs, dur, o["params"], ctx)[:3]):
         spec = pin_waypoints(_with_u(spec, ctx), o.get("pins"))
@@ -661,10 +738,11 @@ def solve_order(order: dict, scene: dict, ctx: FC.Ctx, fps: int = FPS) -> dict:
         res = FC.solve_spec(spec, ctx)
         rank = (res["report"]["hard_violations"], res["report"]["soft_violations"])
         if best is None or rank < best[0]:
-            best = (rank, res, k)
-        if rank[0] == 0:
+            best = (rank, res, k, spec.get("notes", []))
+        if rank == (0, 0):  # sạch hẳn thì thôi; còn vi phạm mềm thì thử tiếp ứng viên sau (GĐ5: mỗi lần giải 0,1–0,6 s)
             break
-    _, res, k = best
+    _, res, k, extra = best
+    o["notes"] = o["notes"] + list(extra)
     res["order"] = o
     res["recipe"] = {"id": rec.id, "name_vi": rec.name_vi, "feel_vi": rec.feel_vi, "candidate": k}
     res["scope"] = scene["scope"]
