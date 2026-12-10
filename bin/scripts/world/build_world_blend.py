@@ -8,7 +8,7 @@
 Giai đoạn 2 (world_detail.py): thực vật GN, nước sóng/sông chảy/hồ trên cao, 3 thác, mây, 8 làng, 4 cầu, đèn,
 hầm Khu 9, giờ trong ngày. QA ghi world/data/detail_qa.json cho test đọc.
 
-Chạy: blender -b --factory-startup --python build_world_blend.py -- [--flycam <json>] [--flycam-ham <json>]
+Chạy: blender -b --factory-startup --python build_world_blend.py -- [--flycam <bất kỳ tệp đường bay>] [--flycam-ham <json>]
       [--time sang|trua|chieu|hoang_hon|dem] [--only-cache] [--no-detail]
 """
 
@@ -24,6 +24,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flycam_lens as LENS  # noqa: E402
 import world_detail as WD  # noqa: E402
 import world_features as F  # noqa: E402
 import world_heightmap as WH  # noqa: E402
@@ -389,20 +390,25 @@ def aim(ob, pos, target):
 
 
 def flycam(scene, spec: dict, name: str = "CAM_FLY") -> bpy.types.Object:
-    cam = camera(name, 30.0)
-    cam["frames"] = len(spec["frames"])  # render_world_draft đặt khoảng khung theo camera
-    fov = math.radians(spec["frames"][0]["fov_deg"])
-    cam.data.lens = 18.0 / math.tan(fov / 2)
+    """Camera từ BẤT KỲ tệp đường bay (cũ chỉ fov_deg ngang, mới có lens_mm + roll_deg từng khung) — keyframe mọi khung."""
+    from mathutils import Quaternion
+
+    keys = LENS.blender_keys(spec)
+    cam = camera(name, keys[0]["lens"])
+    cam["frames"] = len(keys)  # render_world_draft đặt khoảng khung theo camera
+    cam["flycam_name"] = spec.get("name", "")
     prev = None
-    for i, f in enumerate(spec["frames"], start=1):
-        cam.location = Vector(f["pos"])
-        q = (Vector(f["look"]) - Vector(f["pos"])).to_track_quat("-Z", "Y")
+    for k in keys:
+        cam.location = Vector(k["location"])
+        q = (Vector(k["look"]) - Vector(k["location"])).to_track_quat("-Z", "Y") @ Quaternion((0.0, 0.0, 1.0), math.radians(k["roll_deg"]))
         e = q.to_euler("XYZ", prev) if prev else q.to_euler("XYZ")
         cam.rotation_euler = e
         prev = e
-        cam.keyframe_insert("location", frame=i)
-        cam.keyframe_insert("rotation_euler", frame=i)
-    scene.frame_start, scene.frame_end = 1, max(scene.frame_end if name != "CAM_FLY" else 1, len(spec["frames"]))
+        cam.data.lens = k["lens"]
+        cam.keyframe_insert("location", frame=k["frame"])
+        cam.keyframe_insert("rotation_euler", frame=k["frame"])
+        cam.data.keyframe_insert("lens", frame=k["frame"])
+    scene.frame_start, scene.frame_end = 1, max(scene.frame_end if name != "CAM_FLY" else 1, len(keys))
     scene.render.fps = int(spec.get("fps", 24))
     return cam
 
