@@ -774,3 +774,43 @@ export interface StudioBootstrapPayload {
 	selorson_config: SelorsonConnectionConfig;
 	sync_logs: SyncLogRow[];
 }
+
+// Xưởng Thế Giới Mở: gói ô `world/chunks/akunalia_world.json` (bin/scripts/world/export_chunks.py)
+export interface WorldAtlasChunk {
+	slug: string;
+	title: string;
+	chunk_x: number;
+	chunk_z: number;
+	water_level: number;
+	grid_resolution: number;
+	heightmap_values: number[];
+	placements: ChunkPlacementItem[];
+	spawn_points: ChunkSpawnPoint[];
+	land_ratio: number;
+}
+
+/** Khung bay: [x, y, z, nhìnX, nhìnY, nhìnZ] toạ độ Three.js thế giới (ô [0,0] ở tâm). */
+export interface WorldTour {
+	id: string;
+	name: string;
+	fps: number;
+	fov_deg: number;
+	frames: number[][];
+}
+
+export interface WorldAtlas {
+	schema: string;
+	planet: string;
+	chunk_size_m: number;
+	grid_resolution: number;
+	chunk_range: [number, number];
+	chunks: WorldAtlasChunk[];
+	tours: WorldTour[];
+}
+
+export interface WorldImportReport {
+	chunks_total: number;
+	created: string[];
+	updated: string[];
+	skipped: string[];
+}

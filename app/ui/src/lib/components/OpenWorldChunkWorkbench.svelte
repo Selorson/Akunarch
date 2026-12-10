@@ -11,6 +11,7 @@
 	import { disposeObject3DDeep, disposeSparkRenderer } from '$lib/webgl/dispose';
 	import { getSharedKtx2Loader } from '$lib/webgl/ktx2';
 	import { stageMode } from '$lib/webgl/stage-mode.svelte';
+	import WorldTourViewer from './WorldTourViewer.svelte';
 
 	type ThreeModule = typeof import('three');
 	import type {
@@ -43,6 +44,7 @@
 		) => Promise<void>;
 		onJumpToSync: (slug: string) => void;
 		onNotify: (msg: string, isError?: boolean) => void;
+		onProjectsReload?: () => Promise<void>;
 	}
 
 	let {
@@ -54,8 +56,12 @@
 		onProjectMutated,
 		onEnqueueGpuForProject,
 		onJumpToSync,
-		onNotify
+		onNotify,
+		onProjectsReload
 	}: Props = $props();
+
+	// Khung xem toàn đại lục (Xưởng Thế Giới Mở): bay tham quan + nạp ô từ gói export_chunks.py
+	let showWorldTour = $state(false);
 
 	const POLYHAVEN_GRASS = 'E:\\Tools-3D\\polyhaven\\textures\\aerial_grass_rock\\Diffuse_2k.jpg';
 	const POLYHAVEN_CLIFF = 'E:\\Tools-3D\\polyhaven\\textures\\cliff_side\\Diffuse_2k.jpg';
@@ -1607,6 +1613,17 @@
 	onchange={(e) => handleUploadByoaFile(e.currentTarget as HTMLInputElement, 'chunk_prop')}
 />
 
+{#if showWorldTour}
+	<div class="world-tour-host" data-testid="world-tour-viewer">
+		<WorldTourViewer
+			onClose={() => (showWorldTour = false)}
+			onImported={async () => {
+				await onProjectsReload?.();
+				onNotify('Đã nạp các ô đại lục Akunalia vào danh sách ô Thế giới mở.');
+			}}
+		/>
+	</div>
+{:else}
 <div class="chunk-workbench" data-testid="open-world-workbench">
 	<!-- Left Column: Chunk Grid Navigator & Create -->
 	<aside class="chunk-sidebar card">
@@ -1615,9 +1632,14 @@
 				<div class="section-label">CHẶNG 3 · OPEN WORLD</div>
 				<h3 style="margin: 2px 0 0; font-size: 15px;">Lưới Ô Chunk 256m×256m</h3>
 			</div>
-			<button class="btn btn-sm btn-brass" onclick={() => (showCreateChunk = !showCreateChunk)}>
-				+ Ô Mới
-			</button>
+			<div style="display:flex; gap:6px;">
+				<button class="btn btn-sm" onclick={() => (showWorldTour = true)} title="Xem cả đại lục, bay tham quan, nạp ô">
+					🌍 Toàn đại lục
+				</button>
+				<button class="btn btn-sm btn-brass" onclick={() => (showCreateChunk = !showCreateChunk)}>
+					+ Ô Mới
+				</button>
+			</div>
 		</div>
 
 		{#if showCreateChunk}
@@ -2081,8 +2103,13 @@
 		{/if}
 	</aside>
 </div>
+{/if}
 
 <style>
+	.world-tour-host {
+		height: calc(100vh - 140px);
+		min-height: 560px;
+	}
 	.chunk-workbench {
 		display: grid;
 		grid-template-columns: 265px 1fr 295px;

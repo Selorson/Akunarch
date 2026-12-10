@@ -9,6 +9,7 @@ pub mod selorson_sync;
 pub mod vram_win32;
 pub mod win_icon;
 pub mod workbenches;
+pub mod world_atlas;
 
 use cowriter_bridge::{load_manga_episode_pages, load_vault_snapshot, MangaPageItem, VaultSnapshot};
 use db::{
@@ -121,6 +122,24 @@ async fn projects_list() -> Result<Vec<ProjectRecord>, String> {
     })
     .await
     .map_err(|e| format!("Lỗi đọc danh sách dự án: {e}"))?
+}
+
+#[tauri::command]
+async fn world_atlas_load() -> Result<serde_json::Value, String> {
+    tokio::task::spawn_blocking(|| world_atlas::load_world_atlas(&world_atlas::default_world_atlas_path()))
+        .await
+        .map_err(|e| format!("Lỗi đọc gói thế giới: {e}"))?
+}
+
+#[tauri::command]
+async fn world_atlas_import() -> Result<world_atlas::WorldImportReport, String> {
+    tokio::task::spawn_blocking(|| {
+        let atlas = world_atlas::load_world_atlas(&world_atlas::default_world_atlas_path())?;
+        let conn = open_akunarch_db()?;
+        world_atlas::import_world_atlas_in_root(&conn, &akunarch_projects_root(), &atlas)
+    })
+    .await
+    .map_err(|e| format!("Lỗi nạp ô thế giới: {e}"))?
 }
 
 #[tauri::command]
@@ -765,6 +784,8 @@ pub fn run() {
             projects_get,
             projects_patch,
             projects_rescan,
+            world_atlas_load,
+            world_atlas_import,
             projects_create,
             projects_update,
             projects_export_bundle,

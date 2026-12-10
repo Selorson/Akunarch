@@ -30,7 +30,9 @@ import type {
 	VnEpisodeDocument,
 	VnPackResult,
 	VnSaveResult,
-	VramReleaseResult
+	VramReleaseResult,
+	WorldAtlas,
+	WorldImportReport
 } from './types';
 
 export function isTauriRuntime(): boolean {
@@ -74,6 +76,8 @@ export const api = {
 	projectsPatch: (slug: string, patch: Record<string, unknown>) =>
 		invoke<ProjectRecord>('projects_patch', { slug, patch }),
 	projectsRescan: () => invoke<ProjectRecord[]>('projects_rescan'),
+	worldAtlasLoad: () => invoke<WorldAtlas>('world_atlas_load'),
+	worldAtlasImport: () => invoke<WorldImportReport>('world_atlas_import'),
 	projectsCreate: (input: CreateProjectInput) =>
 		invoke<ProjectRecord>('projects_create', { input }),
 	projectsUpdate: (manifest: ProjectManifest, originalSlug?: string) =>

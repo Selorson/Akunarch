@@ -624,6 +624,9 @@ GPU ${v.utilization_pct}% · ${v.temperature_c} °C`}
 						activeTab = 'sync';
 					}}
 					onNotify={notify}
+					onProjectsReload={async () => {
+						projects = await api.projectsList();
+					}}
 				/>
 			{:else if activeTab === 'vn'}
 				<VnDirectorStagePanel
