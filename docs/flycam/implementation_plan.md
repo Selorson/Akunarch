@@ -40,9 +40,9 @@ Mã: `bin/scripts/world/` · test: `bin/scripts/tests/test_flycam_*.py` (mới) 
 
 Mã: `mcp/akunarch-mcp/src/` (tệp mới `flycam.mjs`, khai báo trong `server.mjs`).
 
-- [ ] **2.1 Công cụ:** `flycam_scene` (sổ bối cảnh rút gọn), `flycam_recipes` (thư viện + luật), `flycam_solve` (1–3 bản đặt hàng → kết quả + vi phạm, `save` tuỳ chọn), `flycam_list`, `ui_open_flycam` (mở app đúng khung, đúng đường bay/3 phương án, qua đường CDP sẵn có trong `ui.mjs`).
-- [ ] **2.2** Mô tả công cụ ghi rõ quy trình cho AI: đọc sổ + thư viện → 3 bản khác công thức → giải → còn vi phạm cứng thì sửa và giải lại **1 lần** → trình anh.
-- [ ] **2.3** Test MCP theo khuôn test sẵn có của thư mục (gọi Python thật trên bản đặt hàng mẫu; app tắt thì `ui_open_flycam` báo lỗi rõ ràng, không treo).
+- [x] **2.1 Công cụ:** `flycam_scene` (sổ bối cảnh rút gọn), `flycam_recipes` (thư viện + luật), `flycam_solve` (1–3 bản đặt hàng → kết quả + vi phạm, `save` tuỳ chọn), `flycam_list`, `ui_open_flycam` (mở app đúng khung, đúng đường bay/3 phương án, qua đường CDP sẵn có trong `ui.mjs`).
+- [x] **2.2** Mô tả công cụ ghi rõ quy trình cho AI: đọc sổ + thư viện → 3 bản khác công thức → giải → còn vi phạm cứng thì sửa và giải lại **1 lần** → trình anh.
+- [x] **2.3** Test MCP theo khuôn test sẵn có của thư mục (gọi Python thật trên bản đặt hàng mẫu; app tắt thì `ui_open_flycam` báo lỗi rõ ràng, không treo).
 - **Xong khi:** trong 1 cửa sổ chat, câu mẫu ở tiêu chí 7.1 ra 3 phương án đã lưu, số đo đạt. Commit.
 
 ## Giai đoạn 3 · App Akunarch: khung Flycam + ô AI + xuất nháp

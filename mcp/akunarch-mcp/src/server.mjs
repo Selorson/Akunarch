@@ -19,6 +19,7 @@ import {
 import { uiOpenProject, uiScreenshot } from './ui.mjs';
 import { openCowriterRO, cowriterEntity, cowriterSearch } from './cowriter.mjs';
 import { selorsonAudit, selorsonPushDraft } from './selorson.mjs';
+import { flycamScene, flycamRecipes, flycamSolve, flycamList, uiOpenFlycam, connectAppQuick } from './flycam.mjs';
 
 const WORKER_KINDS = ['blender', 'comfyui', 'worldgen', 'hunyuan3d', 'tts', 'materialcraft', 'effectcraft', 'filmcraft', 'toneforge'];
 const Obj = z.record(z.string(), z.unknown());
@@ -166,6 +167,69 @@ tool(
 	'Đẩy dự án sang Selorson ở trạng thái Nháp (is_active=false). CHỈ gọi sau khi anh đồng ý trong chat cho đúng lần đẩy này.',
 	{ slug: z.string() },
 	async ({ slug }) => text(await selorsonPushDraft(await app(), slug))
+);
+
+// ---- Flycam 3D (Đợt 4 · GĐ2): Claude soạn bản đặt hàng → lõi Python giải → trình anh trong app ----
+const FLYCAM_FLOW =
+	'Quy trình Flycam: (1) flycam_scene (brief) + flycam_recipes → (2) soạn 3 bản đặt hàng dùng 3 công thức KHÁC nhau, duration_sec đúng số giây anh đặt, chủ thể lấy id/tên trong sổ bối cảnh → (3) flycam_solve → (4) phương án còn vi phạm cứng (hard: xuyên khối, bị che, chủ thể ra khung) thì sửa bản đặt hàng (đổi tham số / chủ thể / công thức) và giải lại ĐÚNG 1 lần; vẫn còn thì trình kèm lời giải thích, không giấu → (5) giải lần cuối với save=true rồi ui_open_flycam để anh xem 3 phương án.';
+const SCOPE = z
+	.string()
+	.regex(/^(world|project:[A-Za-z0-9][A-Za-z0-9_.-]*(:mechanism)?)$/)
+	.describe('"world" (thế giới mở) | "project:<slug>" (dự án lẻ) | "project:<slug>:mechanism" (sa bàn cơ khí)');
+const ORDER = z.object({
+	recipe: z.string().describe('id công thức trong flycam_recipes (orbit, skim_rise, low_giant, hero_reveal, ...)'),
+	subject: z.union([z.string(), z.array(z.string()).min(1).max(8)]).describe('id/tên chủ thể trong sổ bối cảnh; long_take cần ≥ 2 theo thứ tự đi qua'),
+	duration_sec: z.number().min(2).max(120),
+	params: z.record(z.string(), z.number()).optional().describe('tham số công thức; thiếu thì lấy mặc định, ngoài giới hạn bị kẹp (ghi trong notes)'),
+	pins: z
+		.array(z.object({ u: z.number().min(0).max(1), pos: z.array(z.number()).length(3) }))
+		.optional()
+		.describe('điểm ghim: u = tiến độ quãng đường 0..1, pos = toạ độ tuyệt đối [X, Y, Z] (Blender, Z lên) GIỮ NGUYÊN khi giải lại; các điểm khác dựng lại theo tham số'),
+	title: z.string().optional(),
+	intent: z.string().optional()
+});
+
+tool(
+	'flycam_scene',
+	`Sổ bối cảnh Flycam (chủ thể có id, tên, toạ độ tâm, cỡ, hướng mặt chính, bí danh; mặc định độ cao tối thiểu). brief=true (mặc định) = bản rút gọn để soạn bản đặt hàng. ${FLYCAM_FLOW}`,
+	{ scope: SCOPE, brief: z.boolean().optional() },
+	async ({ scope, brief }) => text(await flycamScene({ scope, brief: brief ?? true }))
+);
+tool(
+	'flycam_recipes',
+	`Thư viện 10 công thức quay (id, tên Việt, cảm giác, số giây gợi ý, tham số có min/max/mặc định) + luật quay + khuôn JSON bản đặt hàng. ${FLYCAM_FLOW}`,
+	{},
+	async () => text(await flycamRecipes())
+);
+tool(
+	'flycam_solve',
+	`Giải 1–3 bản đặt hàng (phương án) → mỗi phương án trả gọn: công thức, chủ thể, report (frames, hard/soft_violations, subject_in_frame_pct, occluded_frames, penetrating_frames, max_screen_speed_degps, hold_start_s/hold_end_s, lens_mm_range, min_agl_m, max_speed_mps), violations (rule, hard, msg), waypoints rút gọn (pos, u, pin), order đã chuẩn hoá (params + notes) hoặc error; kèm saved = tệp đã lưu. save=true lưu vào world/flycam/ (thế giới) hoặc projects/<slug>/flycam/ với tên <id>-pa1..3. Điểm ghim (pins) giữ toạ độ tuyệt đối khi giải lại. ${FLYCAM_FLOW}`,
+	{
+		scope: SCOPE,
+		options: z.array(ORDER).min(1).max(3),
+		prompt: z.string().optional().describe('câu tả gốc của anh'),
+		name: z.string().optional().describe('tên Việt của đường bay'),
+		id: z.string().optional().describe('mã tệp khi lưu (mặc định suy từ name)'),
+		save: z.boolean().optional(),
+		ai: z.object({ cli: z.string().optional(), model: z.string().optional(), effort: z.string().optional() }).optional()
+	},
+	async (args) => text(await flycamSolve(args))
+);
+tool('flycam_list', 'Các đường bay đã lưu trong phạm vi (id, tên, số giây, công thức, câu tả, số khung, số vi phạm cứng).', { scope: SCOPE }, async ({ scope }) =>
+	text(await flycamList({ scope }))
+);
+tool(
+	'ui_open_flycam',
+	'Mở khung Flycam trong app Akunarch đang chạy (cần bản có GĐ3) ở đúng phạm vi, nạp các đường bay đã lưu theo ids (vd 3 phương án <id>-pa1..3) để anh xem. Không tự mở/đóng app: app tắt hoặc thiếu cổng CDP thì báo lỗi ngay.',
+	{ scope: SCOPE, ids: z.array(z.string()).optional() },
+	async ({ scope, ids }) => {
+		const s = await connectAppQuick();
+		try {
+			return text(await uiOpenFlycam(s, { scope, ids }));
+		} finally {
+			s.close();
+		}
+	}
 );
 
 await server.connect(new StdioServerTransport());

@@ -20,3 +20,9 @@ Mỗi dòng: `F<n> Ruling: <quyết định> — <lý do> — <số đo / cái g
 - **F11** Ruling: tiêu cự + roll lưu **từng khung** (`lens_mm`, `roll_deg`), `fov_deg` giữ là góc ngang của tiêu cự khung đó; `build_world_blend.flycam()` keyframe cả `lens` — kiểm 1 lần `blender -b` chỉ dựng camera (không render): khung 11/21 lens 30,000 mm, roll 5,00°, cảm biến 36 mm.
 - **F12** Ruling: số đo giải (bản đồ 11×11, sổ thế giới đủ 151 chướng ngại): `eryndor_test` 384 khung **0,51 s**, `khu9_ham` 576 khung **0,58 s**, mỗi công thức 0,14–0,59 s, 500 hộp giả vẫn < 5 s; 84 test Python xanh (31 cũ + 53 mới) trong 88 s.
 - **F13** Ruling (để GĐ5 xử lý): còn lỗi chất lượng đã thấy — cú máy dài Eryndor → Kyoto → Meru bị sườn núi che Meru 1,7 s cuối; chặng phòng thí nghiệm hầm Khu 9 lia 125°/s (quặt vào buồng laser); lướt thấp lên Meru giật 17 m/s² — vòng chấm "anh khó tính" GĐ5 sửa công thức, tối đa 3 vòng mỗi công thức.
+
+## 2026-12-10 · Claude (worker GĐ2) · MCP
+
+- **F14** Ruling: `ui_open_flycam` không tự mở/đóng app (khác `ui_open_project`): nối CDP với `launchIfClosed:false`, hạn 5 s, mỗi lần 1 phiên riêng — yêu cầu "app tắt thì báo lỗi rõ, không treo" — đo thật app tắt: báo lỗi sau 0,075 s; kết nối treo: chặn cứng ~5,5 s.
+- **F15** Ruling: trường `recipe` của công cụ MCP là chuỗi tự do (Python kiểm + báo lỗi tiếng Việt kèm danh sách 10 công thức) — khỏi sửa 2 nơi khi thêm công thức — `flycam_solve` trả gọn ~2,7 KB cho 3 phương án (không trả hàng trăm khung), kèm `seconds`.
+- **F16** Ruling: số đo đường chat (MCP → Python thật) câu mẫu 7.1 chủ thể `e1a`, 8 s: 3 phương án `skim_rise` / `low_giant` / `symmetric_push`, giải 1,78 s (tổng 1,96 s), 0 vi phạm cứng, 0 khung che, 0 khung xuyên, chủ thể trong khung 100 %; 1 vi phạm mềm (`skim_rise` lia 35,5°/s giây 4,0–4,6) — `npm test` 47 xanh + 1 bỏ qua (test sống cũ cần `AKUNARCH_LIVE=1`).

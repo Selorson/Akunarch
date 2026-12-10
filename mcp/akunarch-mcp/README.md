@@ -34,6 +34,11 @@ Antigravity: khai báo cùng lệnh stdio này (`command: node`, `args: ["--disa
 | `ui_screenshot` | Chụp ảnh app → PNG (mặc định `E:\Akunarch\docs\p0\screenshots`) |
 | `cowriter_entity` / `cowriter_search` | Đọc Co-Writer, chỉ đọc |
 | `selorson_audit` / `selorson_push_draft` | Kiểm định / đẩy nháp sang Selorson |
+| `flycam_scene` / `flycam_recipes` | Đợt 4 Flycam: sổ bối cảnh (`world` \| `project:<slug>[:mechanism]`, mặc định rút gọn) / thư viện 10 công thức quay + luật + khuôn bản đặt hàng |
+| `flycam_solve` / `flycam_list` | Giải 1–3 bản đặt hàng bằng `bin/scripts/world/flycam.py` (trả gọn: report, vi phạm, điểm bay rút gọn), `save` lưu vào `world/flycam/` hoặc `projects/<slug>/flycam/`; liệt kê đường bay đã lưu |
+| `ui_open_flycam` | Mở khung Flycam của app đang chạy (cần bản có GĐ3, `window.__akunarchFlycam.open`); không tự mở app, thiếu cổng CDP thì báo lỗi ngay |
+
+Flycam gọi Python `AKUNARCH_PYTHON_BIN` (nếu tồn tại) hoặc `E:\Tools-3D\.venv\Scripts\python.exe`, hạn 120 s; Python tự đọc `akunarch.db` chỉ-đọc (đổi chỗ bằng `AKUNARCH_DB_PATH`).
 
 ## Test
 

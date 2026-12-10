@@ -12,10 +12,11 @@ const EXPECTED = [
 	'comfy_cloud_config', 'comfy_cloud_shutdown', 'comfy_cloud_status', 'comfy_cloud_push_selected',
 	'ui_open_project', 'ui_screenshot',
 	'cowriter_entity', 'cowriter_search',
-	'selorson_audit', 'selorson_push_draft'
+	'selorson_audit', 'selorson_push_draft',
+	'flycam_scene', 'flycam_recipes', 'flycam_solve', 'flycam_list', 'ui_open_flycam'
 ];
 
-test('server liệt kê đúng 20 tool (kèm Trạm Mây Colab Đợt 2) và kiểm tham số bằng zod', async () => {
+test('server liệt kê đúng 25 tool (kèm Trạm Mây Colab Đợt 2 + Flycam Đợt 4) và kiểm tham số bằng zod', async () => {
 	const client = new Client({ name: 'test', version: '0' });
 	await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--disable-warning=ExperimentalWarning', SERVER] }));
 	try {
@@ -31,6 +32,11 @@ test('server liệt kê đúng 20 tool (kèm Trạm Mây Colab Đợt 2) và ki�
 			arguments: { target: 'invalid_lane' }
 		});
 		assert.equal(badTarget.isError, true);
+
+		const badScope = await client.callTool({ name: 'flycam_scene', arguments: { scope: 'C:\Windows' } });
+		assert.equal(badScope.isError, true);
+		assert.match(tools.find((t) => t.name === 'flycam_solve').description, /giải lại ĐÚNG 1 lần/);
+		assert.equal(tools.find((t) => t.name === 'flycam_solve').inputSchema.properties.saveDir, undefined, 'saveDir chỉ dành cho test');
 	} finally {
 		await client.close();
 	}
