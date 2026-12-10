@@ -1,6 +1,7 @@
 # Xưởng Thế Giới Mở — Thiết kế đại lục Akunalia (v2: đã áp Cổng Duyệt bố cục + phủ chi tiết)
 
 > Ngày: 2026-12-10 · Người soạn: Claude · Trạng thái (cập nhật 10:40): **G1 + G2 phần code xong; danh sách vật thể fantasy anh đã duyệt, ảnh AGY 16/16 đã có, chưa đúc. Việc còn lại xem bảng ★ trong [`implementation_plan.md`](implementation_plan.md).**
+> **B0 (R38): bản đồ nay 11×11 ô (2.816 m), dãy tuyết 472 m, Meru/Zyberon đế 245/275 m — bản đồ mới [`ban_do_tong_the_v3.png`](ban_do_tong_the_v3.png); bảng mục 3 bên dưới còn số v2 cho 2 nhà này.**
 > Bản đồ: [`ban_do_tong_the_v2.png`](ban_do_tong_the_v2.png) (bản đồ v1 bị ghi đè nhầm, ledger R31; bố cục v1 còn ở [`renders/v1/`](renders/v1/)) · Ảnh + clip: [`renders/`](renders/)
 > Bảng mục 3 dưới đây đã cập nhật số v2 (Meru, Zyberon, A5, E8B, E8C); lý do ở ledger R16–R20.
 

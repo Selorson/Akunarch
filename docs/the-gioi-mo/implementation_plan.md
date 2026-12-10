@@ -21,20 +21,20 @@ Anh duyệt cả nhóm B (R37) và muốn **đẹp nhất có thể**: chỗ nà
 
 | # | Việc | Ghi chú |
 |---|---|---|
-| B0 | **Nới bản đồ thêm 1 hàng ô phía bắc (9×9 → 10×9)** để dãy tuyết cao lại ~400 m, mặt bắc vẫn thoải; chạy lại heightmap/bản đồ v3/`.blend`/test, giữ nguyên toạ độ 17 nhà | Làm **trước** B1–B5 vì số ô và cao độ đổi (R19, R37) |
+| ~~B0~~ | ✅ 2026-12-10: nới **11×11 ô** (lưới vuông giữ code đơn giản, phần thêm ngoài bờ là biển), dãy tuyết **472 m**, phía nam giữ nguyên tuyệt đối; đế Meru 245 m, Zyberon 275 m; `.blend` + bản đồ v3 dựng lại | R38 |
 | B1 | **Đúc 12 vật thể fantasy:** 14 mảnh TRELLIS trên Colab (`target remote`, `slug = null`) + 2 món Tripo (#1 tượng, #2 cổ thụ, báo credit trước mỗi lần gọi) → module mới `world_props.py` + test cỡ ±10 % | **Ảnh 16/16 đã có** (05:25). Lo nhất: #12 ăng-ten (chi tiết mảnh), #7b tinh thể trong suốt |
-| B2 | `export_chunks.py`: cắt heightmap → `heightmap_values` 129×129 mỗi ô + GLB địa hình/thực vật theo ô (JPEG, chưa KTX2) | 81 ô 256 m |
-| B3 | Placement 17 nhà từ `House.three_placement()` → khớp `ChunkPlacementItem` (Akunarch) và `placements` (Selorson); kiểm cao độ theo `sampleGridHeight` | |
-| B4 | LOD nhà xa (meshopt simplify 15–20 % hoặc impostor) | cửa sổ 5×5 ô nặng nhất 3,83 triệu tam giác |
-| B5 | Xuất đường bay `three_frames` thành JSON nhẹ cho nút bay tham quan | |
+| ~~B2~~ | ✅ `export_chunks.py` → `world/chunks/akunalia_world.json`: **76 ô** 65×65 (khớp app, bỏ 45 ô biển sâu), biên kề trùng tuyệt đối. GLB thực vật theo ô: chưa (để chung lượt tài nguyên) | R39 |
+| ~~B3~~ | ✅ 17 nhà đúng cao độ tuyệt đối theo đúng công thức app (đảo bay 200 m, phòng ngầm −8 m); điểm xuất phát nhìn về nhà | test 9/9 |
+| B4 | 🟡 Đã có **nạp/nhả nhà theo khoảng cách** trong khung xem đại lục (< 700 m nạp, > 1000 m nhả, xa hiện cột sáng). Bản giản lược meshopt cho nhà xa: chưa, làm khi đo thấy cần | |
+| ~~B5~~ | ✅ đường bay nằm trong gói ô (`tours`, 12 khung/giây) | |
 | B6 | Sau A2: thay số dự toán bằng số đo thật trong `colab_render_plan.md` mục 6 + ledger + NHAT_KY_TONG | |
 
 ### C. Em làm, phải sửa app (anh đồng ý hot-swap cho C1–C5 ngày 2026-12-10, R37; build xong báo anh)
 
 | # | Việc | App |
 |---|---|---|
-| C1 | Nạp 81 ô vào `OpenWorldChunkWorkbench.svelte`, chụp 4 góc trong `akunarch.exe` | Akunarch (cần kiểm workbench hiện nạp được bao nhiêu ô) |
-| C2 | Nút **"Bay tham quan tự động"** chạy đường bay Flycam | Akunarch + Selorson (`WorldOpenRealm.svelte`). Hiện cả 2 app chưa có |
+| ~~C1~~ | ✅ nút **📥 Nạp ô vào dự án** (lệnh `world_atlas_import`): 76 ô thành dự án Thế giới mở, nạp lại giữ đồ anh tự đặt. Chạy thử thật trên bản debug cách ly: 76/76. **Chưa nạp vào app thật** (đợi bản mới phát hành) | R40 |
+| C2 | ✅ Akunarch: nút **🌍 Toàn đại lục** → khung xem cả đại lục + **🎥 Bay tham quan** (tua được) + Đến công trình. ⏸ **Selorson**: để làm cùng lượt đẩy thế giới sang Selorson (Selorson chỉ có dữ liệu ô sau khi đẩy, là bước tài nguyên chờ anh duyệt) | R40 |
 | C3 | **Camera vừa tự đặt vừa có AI hỗ trợ** (R33): anh chấm điểm bay hoặc tả bằng câu, AI dựng đường bay qua bộ giải `flycam.py` | **Chưa có thiết kế, bàn với anh trước khi code** |
 | C4 | Render tự động trên Colab: mode `world_render` (`gpu_queue.rs`, Làn Remote) + gói `blender_world` của Trạm Mây + `world_render` trong MCP `gpu_enqueue` + nút UI | Chỉ làm sau khi A2 chạy tay ưng (`colab_render_plan.md` mục 7) |
 | C5 | Thay hằng số `KTX2_RUN_MIN_PER_FILE_GUESS` trong `cloud_bridge.rs` bằng số đo thật của A1 | Akunarch (nhỏ, gộp chung lần build với C1/C2) |
