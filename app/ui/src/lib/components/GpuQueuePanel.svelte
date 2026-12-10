@@ -1,8 +1,20 @@
 <script lang="ts">
-	import type { GpuJobRow, HardwareStackReport, ProjectRecord } from '$lib/types';
+	import { api, isTauriRuntime } from '$lib/ipc';
+	import type {
+		ComfyCloudConfig,
+		ComfyCloudProbeResult,
+		GpuJobRow,
+		HardwareStackReport,
+		ProjectRecord
+	} from '$lib/types';
+	import CloudStationPanel from './CloudStationPanel.svelte';
+
+	const DEFAULT_TRELLIS_WORKFLOW =
+		'E:\\Akunarch\\bin\\comfy_workflows\\trellis2_image_to_glb.api.json';
 
 	interface Props {
 		hardware: HardwareStackReport | null;
+		comfyCloudConfig?: ComfyCloudConfig | null;
 		jobs: GpuJobRow[];
 		projects: ProjectRecord[];
 		onRefresh: () => Promise<void>;
@@ -13,22 +25,70 @@
 			payload: Record<string, unknown>
 		) => Promise<void>;
 		onCancelJob: (jobId: number) => Promise<void>;
+		onComfyCloudConfigUpdated?: (cfg: ComfyCloudConfig) => void;
+		onNotify?: (message: string, isError?: boolean) => void;
 	}
 
 	let {
 		hardware,
+		comfyCloudConfig = null,
 		jobs,
 		projects,
 		onRefresh,
 		onReleaseVram,
 		onEnqueueJob,
-		onCancelJob
+		onCancelJob,
+		onComfyCloudConfigUpdated,
+		onNotify
 	}: Props = $props();
 
 	let selectedWorker = $state('hunyuan3d');
 	let selectedMode = $state('probe');
 	let selectedProjectId = $state<number | null>(null);
+	let workflowPathDraft = $state(DEFAULT_TRELLIS_WORKFLOW);
+	let workflowImageDraft = $state('');
+	let workflowPrefixDraft = $state('');
+	let dispatchComfyTarget = $state<'local' | 'remote'>('local');
 	let busy = $state(false);
+
+	let remoteUrlDraft = $state('');
+	let lastSyncedBackendUrl = $state<string | null>(null);
+	let lastSyncedBackendTarget = $state<string | null>(null);
+	let cloudBusy = $state(false);
+	let probeResult = $state<ComfyCloudProbeResult | null>(null);
+
+	$effect(() => {
+		const cfgUrl = comfyCloudConfig?.remote_url ?? '';
+		if (cfgUrl !== lastSyncedBackendUrl) {
+			lastSyncedBackendUrl = cfgUrl;
+			remoteUrlDraft = cfgUrl;
+		}
+		const cfgTarget = comfyCloudConfig?.target ?? 'local';
+		if (cfgTarget !== lastSyncedBackendTarget) {
+			lastSyncedBackendTarget = cfgTarget;
+			dispatchComfyTarget = cfgTarget === 'remote' ? 'remote' : 'local';
+		}
+	});
+
+	let remoteLaneBusy = $derived.by(() => {
+		if (
+			hardware?.remote_mutex_locked ||
+			(hardware?.remote_running_count ?? 0) > 0 ||
+			(hardware?.remote_queued_count ?? 0) > 0
+		) {
+			return true;
+		}
+		return jobs.some(
+			(j) =>
+				(j.status === 'running' || j.status === 'queued') &&
+				j.worker_kind === 'comfyui' &&
+				j.payload?.mode === 'comfy_workflow' &&
+				j.payload?.target === 'remote'
+		);
+	});
+
+	let savedRemoteUrl = $derived((comfyCloudConfig?.remote_url ?? '').trim());
+	let manualConnect = $derived(comfyCloudConfig?.connect_mode === 'manual');
 
 	let vramPct = $derived.by(() => {
 		if (!hardware || hardware.vram.total_mb <= 0) return 0;
@@ -80,7 +140,10 @@
 			return [
 				{ value: 'probe', label: 'probe (Kiểm định khóa GPU & cổng nội bộ :8187)' },
 				{ value: 'sidecar_version', label: 'sidecar_version (Kiểm tra ComfyUI Python .venv)' },
-				{ value: 'comfy_workflow', label: 'comfy_workflow (Chạy workflow .api.json + tự xả /free)' }
+				{
+					value: 'comfy_workflow',
+					label: 'comfy_workflow (Chạy workflow .api.json · Máy nhà hoặc Colab)'
+				}
 			];
 		}
 		if (selectedWorker === 'materialcraft') {
@@ -147,9 +210,246 @@
 		}
 	});
 
+	function reportNotice(msg: string, isError = false) {
+		onNotify?.(msg, isError);
+	}
+
+	function applySavedConfig(saved: ComfyCloudConfig) {
+		lastSyncedBackendUrl = saved.remote_url;
+		lastSyncedBackendTarget = saved.target;
+		remoteUrlDraft = saved.remote_url;
+		dispatchComfyTarget = saved.target === 'remote' ? 'remote' : 'local';
+		onComfyCloudConfigUpdated?.(saved);
+	}
+
+	async function saveOneClickConnection(raw: string) {
+		const trimmed = raw.trim();
+		if (!trimmed) return;
+		const hashIdx = trimmed.indexOf('#');
+		const urlPreview = (hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed).trim().replace(/\/+$/, '');
+		// Chỉ cập nhật trước ô input nếu phần đầu thực sự là URL http/https (tuyệt đối không gán chuỗi khóa trần lên DOM!)
+		if (/^https?:\/\//i.test(urlPreview)) {
+			remoteUrlDraft = urlPreview;
+		}
+		if (!isTauriRuntime()) return;
+		cloudBusy = true;
+		probeResult = null;
+		try {
+			const saved = await api.gpuSaveComfyCloudConfig({
+				connection_input: trimmed,
+				target: 'remote'
+			});
+			applySavedConfig(saved);
+			const isCf = saved.remote_url.toLowerCase().includes('trycloudflare.com');
+			if (isCf && !saved.has_token) {
+				reportNotice(
+					'Đã lưu URL nhưng thiếu khóa bảo mật sau dấu # — hãy bấm Chép dòng kết nối (URL#Token) trên Colab rồi dán lại.',
+					true
+				);
+			} else {
+				reportNotice(
+					saved.has_token
+						? `Đã lưu Trạm Mây Colab và khóa bảo mật (${saved.token_preview}).`
+						: 'Đã lưu địa chỉ kết nối từ xa.'
+				);
+			}
+		} catch (err) {
+			reportNotice(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			cloudBusy = false;
+		}
+	}
+
+	async function handlePasteClipboard() {
+		try {
+			const clip = await navigator.clipboard.readText();
+			if (!clip || !clip.trim()) {
+				reportNotice('Khay nhớ tạm đang trống — hãy bấm Chép dòng kết nối trên Colab trước.', true);
+				return;
+			}
+			await saveOneClickConnection(clip);
+		} catch (err) {
+			reportNotice(
+				err instanceof Error ? err.message : 'Không đọc được khay nhớ tạm; hãy nhấn Ctrl+V vào ô URL.',
+				true
+			);
+		}
+	}
+
+	function handleUrlInputPaste(ev: ClipboardEvent) {
+		const pasted = ev.clipboardData?.getData('text') ?? '';
+		if (pasted.includes('#') || !/^https?:\/\//i.test(pasted.trim())) {
+			ev.preventDefault();
+			void saveOneClickConnection(pasted);
+		}
+	}
+
+	async function handleSwitchCloudTarget(nextTarget: 'local' | 'remote') {
+		if (!isTauriRuntime()) {
+			dispatchComfyTarget = nextTarget;
+			return;
+		}
+		cloudBusy = true;
+		try {
+			if (nextTarget === 'local') {
+				const saved = await api.gpuSaveComfyCloudConfig({ target: 'local' });
+				applySavedConfig(saved);
+				reportNotice('Đã chuyển ComfyUI về máy nhà (:8187).');
+				return;
+			}
+			const draft = remoteUrlDraft.trim();
+			const saved = await api.gpuSaveComfyCloudConfig(
+				draft && draft !== savedRemoteUrl
+					? { connection_input: draft, target: 'remote' }
+					: { target: 'remote' }
+			);
+			applySavedConfig(saved);
+			reportNotice('Đã chuyển ComfyUI sang Làn Remote Colab (0% chặn chéo máy nhà).');
+		} catch (err) {
+			reportNotice(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			cloudBusy = false;
+		}
+	}
+
+	async function handleSaveCloudUrl() {
+		const raw = remoteUrlDraft.trim();
+		if (raw.includes('#')) {
+			await saveOneClickConnection(raw);
+			return;
+		}
+		if (!isTauriRuntime()) return;
+		cloudBusy = true;
+		probeResult = null;
+		try {
+			const saved = await api.gpuSaveComfyCloudConfig({
+				remote_url: raw,
+				target: raw ? (comfyCloudConfig?.target === 'remote' ? 'remote' : 'local') : 'local'
+			});
+			applySavedConfig(saved);
+			const isCf = saved.remote_url.toLowerCase().includes('trycloudflare.com');
+			if (raw && isCf && !saved.has_token) {
+				reportNotice(
+					'Đã lưu địa chỉ mới và xóa khóa cũ; đường dẫn trycloudflare.com cần dán đủ dòng URL#Token để chạy.',
+					true
+				);
+			} else {
+				reportNotice(raw ? 'Đã lưu địa chỉ Trạm Mây Colab.' : 'Đã xóa địa chỉ và khóa Trạm Mây.');
+			}
+		} catch (err) {
+			reportNotice(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			cloudBusy = false;
+		}
+	}
+
+	async function handleClearCloudToken() {
+		if (!isTauriRuntime()) return;
+		cloudBusy = true;
+		probeResult = null;
+		try {
+			const saved = await api.gpuSaveComfyCloudConfig({
+				target: 'local',
+				token: ''
+			});
+			applySavedConfig(saved);
+			reportNotice('Đã xóa khóa bảo mật đã lưu và chuyển về Máy nhà.');
+		} catch (err) {
+			reportNotice(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			cloudBusy = false;
+		}
+	}
+
+	async function handleToggleAutoShutdown(ev: Event) {
+		const checked = (ev.currentTarget as HTMLInputElement).checked;
+		if (!isTauriRuntime()) return;
+		cloudBusy = true;
+		try {
+			const saved = await api.gpuSaveComfyCloudConfig({ auto_shutdown: checked });
+			applySavedConfig(saved);
+		} catch (err) {
+			reportNotice(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			cloudBusy = false;
+		}
+	}
+
+	async function handleProbeCloud() {
+		if (!isTauriRuntime()) return;
+		cloudBusy = true;
+		try {
+			const draft = remoteUrlDraft.trim();
+			if (draft && draft !== savedRemoteUrl) {
+				const saved = await api.gpuSaveComfyCloudConfig(
+					draft.includes('#')
+						? { connection_input: draft, target: 'remote' }
+						: { remote_url: draft }
+				);
+				applySavedConfig(saved);
+			}
+			const res = await api.gpuProbeComfyCloud();
+			probeResult = res;
+			reportNotice(res.message, !res.reachable);
+		} catch (err) {
+			probeResult = null;
+			reportNotice(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			cloudBusy = false;
+		}
+	}
+
+	async function handleShutdownCloudNow() {
+		if (!isTauriRuntime()) return;
+		cloudBusy = true;
+		try {
+			const res = await api.gpuShutdownComfyCloud('akunarch_manual', false);
+			probeResult = null;
+			reportNotice(res.message, !res.ok);
+		} catch (err) {
+			reportNotice(err instanceof Error ? err.message : String(err), true);
+		} finally {
+			cloudBusy = false;
+		}
+	}
+
 	async function handleDispatch() {
 		busy = true;
 		try {
+			if (selectedWorker === 'comfyui' && selectedMode === 'comfy_workflow') {
+				const wf = workflowPathDraft.trim();
+				if (!wf) {
+					reportNotice('Hãy điền đường dẫn tệp workflow .api.json trước khi xếp hàng đợi.', true);
+					return;
+				}
+				if (dispatchComfyTarget === 'remote' && manualConnect) {
+					if (!savedRemoteUrl) {
+						reportNotice(
+							'Chưa lưu chuỗi kết nối Trạm Mây Colab — hãy bấm 📋 Dán 1 chạm (URL#Token) trước khi xếp việc lên mây.',
+							true
+						);
+						return;
+					}
+					if (savedRemoteUrl.toLowerCase().includes('trycloudflare.com') && !comfyCloudConfig?.has_token) {
+						reportNotice(
+							'Đường dẫn trycloudflare.com đang thiếu khóa bảo mật — hãy dán lại đầy đủ dòng URL#Token từ Colab.',
+							true
+						);
+						return;
+					}
+				}
+				const payload: Record<string, unknown> = {
+					mode: 'comfy_workflow',
+					target: dispatchComfyTarget,
+					workflow: wf,
+					release_vram_after: dispatchComfyTarget === 'local'
+				};
+				if (workflowImageDraft.trim()) payload.image = workflowImageDraft.trim();
+				if (workflowPrefixDraft.trim()) payload.prefix = workflowPrefixDraft.trim();
+				await onEnqueueJob(selectedProjectId, selectedWorker, payload);
+				return;
+			}
+
 			await onEnqueueJob(selectedProjectId, selectedWorker, {
 				mode: selectedMode,
 				release_vram_after: selectedWorker === 'comfyui'
@@ -161,12 +461,12 @@
 </script>
 
 <div class="gpu-layout">
-	<!-- Left: Live RTX 4080 16GB VRAM Supervisor + Toolchain Matrix -->
+	<!-- Left: Live RTX 4080 16GB VRAM Supervisor + Colab Cloud Lane + Toolchain Matrix -->
 	<div class="gpu-left">
 		<div class="card">
 			<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
 				<div>
-					<div class="section-label">SINGLE-MUTEX GPU SUPERVISOR · ZERO-OOM</div>
+					<div class="section-label">DUAL-LANE GPU SUPERVISOR · ZERO-OOM</div>
 					<h2 style="margin: 4px 0 2px; font-size: 17px;">
 						{hardware?.vram.gpu_name ?? 'Đang dò GPU NVIDIA...'}
 					</h2>
@@ -212,18 +512,148 @@
 						<span><span class="legend-dot other"></span> Windows & app khác:
 							<strong class="tabular">{hardware.vram.other_system_mb ?? hardware.vram.used_mb} MB</strong></span>
 					</div>
-					<div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px;">
+					<div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 12px;">
 						<span class="badge {hardware.vram.within_16gb_budget ? 'badge-ok' : 'badge-err'}">
 							{hardware.vram.within_16gb_budget
 								? '✓ An toàn trong trần kỷ luật 16GB VRAM'
 								: '⚠️ Cảnh báo tiệm cận trần 16GB VRAM'}
 						</span>
-						<span class="badge {hardware.active_mutex_locked ? 'badge-warn' : 'badge-cyan'}">
-							Mutex GPU: {hardware.active_mutex_locked ? 'ĐANG KHÓA CHẠY 1 MODEL' : 'RẢNH (1-BY-1 READY)'}
-						</span>
+						<div style="display: flex; gap: 6px; flex-wrap: wrap;">
+							<span class="badge {hardware.active_mutex_locked ? 'badge-warn' : 'badge-cyan'}">
+								Làn Máy nhà: {hardware.active_mutex_locked ? 'ĐANG CHẠY 1 MODEL' : 'RẢNH'}
+							</span>
+							<span class="badge {remoteLaneBusy ? 'badge-cyan' : 'badge-brass'}">
+								Làn Colab: {remoteLaneBusy ? 'ĐANG CHẠY SONG SONG' : 'RẢNH'}
+							</span>
+						</div>
 					</div>
 				</div>
 			{/if}
+		</div>
+
+		<div class="card cloud-card" data-testid="comfy-cloud-card">
+			<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+				<div>
+					<div class="section-label">TRẠM GPU ĐÁM MÂY (COLAB · LÀN ĐỘC LẬP 0% CHẶN MÁY NHÀ)</div>
+				</div>
+				<div class="target-toggle">
+					<button
+						type="button"
+						class="btn btn-sm {(comfyCloudConfig?.target ?? 'local') !== 'remote' ? 'btn-brass' : ''}"
+						disabled={cloudBusy}
+						onclick={() => handleSwitchCloudTarget('local')}
+					>
+						🖥️ Máy nhà (:8187)
+					</button>
+					<button
+						type="button"
+						class="btn btn-sm {comfyCloudConfig?.target === 'remote' ? 'btn-cyan' : ''}"
+						disabled={cloudBusy}
+						onclick={() => handleSwitchCloudTarget('remote')}
+					>
+						☁️ Trạm mây Colab
+					</button>
+				</div>
+			</div>
+
+			{#if manualConnect}
+			<div style="display: flex; gap: 6px; margin-top: 8px; align-items: center;">
+				<input
+					type="text"
+					class="input mono"
+					style="flex: 1; font-size: 12px;"
+					data-testid="comfy-cloud-url-input"
+					placeholder="Dán dòng kết nối URL#Token từ Colab (tự ẩn khóa bảo mật)..."
+					bind:value={remoteUrlDraft}
+					onpaste={handleUrlInputPaste}
+				/>
+				<button
+					type="button"
+					class="btn btn-sm btn-cyan"
+					data-testid="comfy-cloud-paste-btn"
+					disabled={cloudBusy}
+					onclick={handlePasteClipboard}
+				>
+					📋 Dán 1 chạm
+				</button>
+				<button
+					type="button"
+					class="btn btn-sm"
+					disabled={cloudBusy}
+					onclick={handleSaveCloudUrl}
+				>
+					💾 Lưu
+				</button>
+			</div>
+
+			<div class="cloud-meta-row">
+				<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+					{#if comfyCloudConfig?.has_token}
+						<span class="badge badge-ok" title="Khóa Bearer Token 256-bit đã lưu an toàn, không lộ ra giao diện hay hàng đợi">
+							🔒 Đã khóa ({comfyCloudConfig.token_preview})
+						</span>
+						<button
+							type="button"
+							class="btn btn-sm btn-ghost"
+							disabled={cloudBusy}
+							onclick={handleClearCloudToken}
+						>
+							Xóa khóa
+						</button>
+					{:else}
+						<span class="badge badge-brass">Chưa lưu khóa Token</span>
+					{/if}
+
+					<label class="chk-inline">
+						<input
+							type="checkbox"
+							data-testid="comfy-cloud-auto-shutdown"
+							checked={comfyCloudConfig?.auto_shutdown ?? true}
+							disabled={cloudBusy}
+							onchange={handleToggleAutoShutdown}
+						/>
+						<span>Tự tắt Colab ngay khi xong</span>
+					</label>
+				</div>
+
+				<div style="display: flex; gap: 6px;">
+					<button
+						type="button"
+						class="btn btn-sm"
+						data-testid="comfy-cloud-probe-btn"
+						disabled={cloudBusy || (!remoteUrlDraft.trim() && !savedRemoteUrl)}
+						onclick={handleProbeCloud}
+					>
+						🔌 Kiểm tra
+					</button>
+					<button
+						type="button"
+						class="btn btn-sm"
+						data-testid="comfy-cloud-shutdown-btn"
+						disabled={cloudBusy || remoteLaneBusy || !savedRemoteUrl}
+						onclick={handleShutdownCloudNow}
+						title={remoteLaneBusy ? 'Đang có tác vụ Làn Remote đang chạy/chờ' : 'Sao lưu Outbox Drive và tắt máy Colab ngay'}
+					>
+						⏹ Tắt Colab ngay
+					</button>
+				</div>
+			</div>
+
+			{#if probeResult}
+				<div class="probe-note {probeResult.reachable ? 'ok' : 'muted'}">
+					{probeResult.message}
+				</div>
+			{/if}
+			{/if}
+
+			<CloudStationPanel
+				config={comfyCloudConfig}
+				{jobs}
+				{projects}
+				onConfigUpdated={(cfg) => applySavedConfig(cfg)}
+				{onRefresh}
+				{onNotify}
+			/>
 		</div>
 
 		<div class="card" style="flex: 1; overflow: auto;">
@@ -253,9 +683,9 @@
 		</div>
 	</div>
 
-	<!-- Right: Sequential GpuJobQueue Dispatcher & SQLite History -->
+	<!-- Right: Dual-Lane GpuJobQueue Dispatcher & SQLite History -->
 	<div class="gpu-right card">
-		<div class="section-label">HÀNG ĐỢI TUẦN TỰ GPU_JOBS (SQLITE WAL)</div>
+		<div class="section-label">HÀNG ĐỢI GPU_JOBS (SQLITE WAL · TÁCH ĐỘC LẬP LÀN MÁY NHÀ &amp; LÀN COLAB)</div>
 		<h3 style="margin: 4px 0 10px; font-size: 15.5px;">
 			Điều phối Tác vụ 1-Model-Tại-1-Thời-Điểm
 		</h3>
@@ -268,7 +698,7 @@
 						<option value="hunyuan3d">hunyuan3d (AI Mesh fp16)</option>
 						<option value="blender">blender (Blender 5.2 Cycles OptiX)</option>
 						<option value="materialcraft">materialcraft (Sidecar CLI SIMD)</option>
-						<option value="comfyui">comfyui (Depth/Wan 2.1)</option>
+						<option value="comfyui">comfyui (TRELLIS.2 / FLUX / H3)</option>
 						<option value="worldgen">worldgen (3DGS Low-VRAM)</option>
 						<option value="tts">tts (VieNeu-TTS / OmniVoice)</option>
 						<option value="effectcraft">effectcraft (VFX .ecproj)</option>
@@ -285,6 +715,51 @@
 					</select>
 				</label>
 			</div>
+
+			{#if selectedWorker === 'comfyui' && selectedMode === 'comfy_workflow'}
+				<div class="comfy-wf-fields">
+					<div style="display: grid; grid-template-columns: 1fr 155px; gap: 8px;">
+						<label class="field-lbl">
+							<span>Tệp Workflow API (.api.json)</span>
+							<input
+								type="text"
+								class="input mono"
+								style="font-size: 11.5px;"
+								bind:value={workflowPathDraft}
+							/>
+						</label>
+						<label class="field-lbl">
+							<span>Đích thực thi</span>
+							<select class="select" bind:value={dispatchComfyTarget}>
+								<option value="local">🖥️ Máy nhà (:8187)</option>
+								<option value="remote">☁️ Làn Colab</option>
+							</select>
+						</label>
+					</div>
+					<div style="display: grid; grid-template-columns: 1fr 140px; gap: 8px; margin-top: 6px;">
+						<label class="field-lbl">
+							<span>Ảnh đầu vào (tùy chọn cho TRELLIS.2)</span>
+							<input
+								type="text"
+								class="input mono"
+								style="font-size: 11.5px;"
+								placeholder="E:\...\chi_tiet_nen_trang.png"
+								bind:value={workflowImageDraft}
+							/>
+						</label>
+						<label class="field-lbl">
+							<span>Tiền tố tệp xuất</span>
+							<input
+								type="text"
+								class="input mono"
+								style="font-size: 11.5px;"
+								placeholder="gate_arch"
+								bind:value={workflowPrefixDraft}
+							/>
+						</label>
+					</div>
+				</div>
+			{/if}
 
 			<div style="display: flex; gap: 8px; align-items: flex-end; margin-top: 8px;">
 				<label class="field-lbl" style="flex: 1;">
@@ -314,13 +789,20 @@
 				</div>
 			{:else}
 				{#each jobs as j (j.id)}
+					{@const isRemoteJob =
+						j.worker_kind === 'comfyui' &&
+						j.payload?.mode === 'comfy_workflow' &&
+						j.payload?.target === 'remote'}
 					<div class="job-row">
-						<div style="display: flex; justify-content: space-between; align-items: center;">
-							<div style="display: flex; align-items: center; gap: 7px;">
+						<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+							<div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
 								<span class="mono tabular" style="color: var(--brass-bright)">#{j.id}</span>
 								<strong>{j.worker_kind}</strong>
 								{#if j.payload?.mode}
 									<span class="badge mono">{String(j.payload.mode)}</span>
+								{/if}
+								{#if isRemoteJob}
+									<span class="badge badge-cyan">☁️ remote</span>
 								{/if}
 								<span
 									class="badge {j.status === 'completed'
@@ -336,9 +818,13 @@
 							</div>
 							<div style="display: flex; align-items: center; gap: 8px;">
 								<span class="mono tabular" style="color: var(--text-secondary)">
-									Peak VRAM: {j.vram_peak_mb} MB{typeof j.payload?.worker_vram_peak_mb === 'number'
-										? ` · Worker ${j.payload.worker_vram_peak_mb} MB`
-										: ''}
+									{#if isRemoteJob}
+										VRAM nhà: 0 MB (Colab)
+									{:else}
+										Peak VRAM: {j.vram_peak_mb} MB{typeof j.payload?.worker_vram_peak_mb === 'number'
+											? ` · Worker ${j.payload.worker_vram_peak_mb} MB`
+											: ''}
+									{/if}
 								</span>
 								{#if j.status === 'queued' || j.status === 'running'}
 									<button class="btn btn-sm" onclick={() => onCancelJob(j.id)}>
@@ -380,6 +866,9 @@
 		height: 100%;
 		min-height: 0;
 		overflow: hidden;
+	}
+	.gpu-left {
+		overflow-y: auto;
 	}
 	.vram-meter-wrap {
 		margin-top: 12px;
@@ -424,6 +913,51 @@
 	}
 	.legend-dot.other {
 		background: #5c6370;
+	}
+	.cloud-card {
+		padding: 11px 13px;
+	}
+	.target-toggle {
+		display: inline-flex;
+		gap: 5px;
+	}
+	.cloud-meta-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+		margin-top: 8px;
+		font-size: 12px;
+	}
+	.chk-inline {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		cursor: pointer;
+		color: var(--text-secondary);
+		user-select: none;
+	}
+	.probe-note {
+		margin-top: 7px;
+		padding: 6px 9px;
+		border-radius: var(--radius-sm);
+		font-size: 11.5px;
+		border: 1px solid rgba(255, 255, 255, 0.08);
+	}
+	.probe-note.ok {
+		background: rgba(64, 192, 87, 0.12);
+		border-color: rgba(64, 192, 87, 0.4);
+		color: #b2f2bb;
+	}
+	.probe-note.muted {
+		background: var(--obs-base);
+		color: var(--text-secondary);
+	}
+	.comfy-wf-fields {
+		margin-top: 8px;
+		padding-top: 8px;
+		border-top: 1px solid rgba(255, 255, 255, 0.06);
 	}
 	.tools-grid {
 		display: grid;

@@ -1,4 +1,5 @@
 pub mod child_procs;
+pub mod cloud_bridge;
 pub mod cowriter_bridge;
 pub mod db;
 pub mod gpu_queue;
@@ -6,6 +7,7 @@ pub mod media_protocol;
 pub mod projects;
 pub mod selorson_sync;
 pub mod vram_win32;
+pub mod win_icon;
 pub mod workbenches;
 
 use cowriter_bridge::{load_manga_episode_pages, load_vault_snapshot, MangaPageItem, VaultSnapshot};
@@ -13,10 +15,16 @@ use db::{
     akunarch_db_path, akunarch_projects_root, open_akunarch_db, scan_and_index_local_assets,
     AssetLibraryRow,
 };
-use gpu_queue::{
-    release_comfyui_vram, EnqueueGpuJobInput, GpuJobQueue, GpuJobRow, HardwareStackReport,
-    VramReleaseResult,
+use cloud_bridge::{
+    CloudAccountStatus, CloudBridge, CloudProgress, CloudPushPreview, CloudPushRequest, CloudStopResult,
+    Ktx2Candidate,
 };
+use gpu_queue::{
+    get_comfy_cloud_config, release_comfyui_vram, CloudReviewResult, ComfyCloudConfig,
+    ComfyCloudProbeResult, ComfyCloudShutdownResult, EnqueueGpuJobInput, GpuJobQueue, GpuJobRow,
+    HardwareStackReport, SaveComfyCloudConfigInput, VramReleaseResult,
+};
+use std::sync::Arc;
 use projects::{
     create_project, export_project_akunbundle, get_project_by_slug, import_external_file,
     list_ai_meshes, list_projects, patch_project_manifest, rescan_projects_from_disk,
@@ -38,6 +46,7 @@ use serde_json::Value;
 
 pub struct AppState {
     pub gpu_queue: GpuJobQueue,
+    pub cloud: Arc<CloudBridge>,
 }
 
 #[derive(Debug, Serialize)]
@@ -47,6 +56,7 @@ pub struct StudioBootstrapPayload {
     pub projects: Vec<ProjectRecord>,
     pub asset_library: Vec<AssetLibraryRow>,
     pub hardware: HardwareStackReport,
+    pub comfy_cloud_config: ComfyCloudConfig,
     pub selorson_config: SelorsonConnectionConfig,
     pub sync_logs: Vec<SyncLogRow>,
 }
@@ -55,13 +65,14 @@ pub struct StudioBootstrapPayload {
 async fn studio_bootstrap(state: tauri::State<'_, AppState>) -> Result<StudioBootstrapPayload, String> {
     let db_path_buf = akunarch_db_path();
     let projects_root_buf = akunarch_projects_root();
-    let (projects, asset_library, selorson_config, sync_logs) = tokio::task::spawn_blocking(|| {
+    let (projects, asset_library, comfy_cloud_config, selorson_config, sync_logs) = tokio::task::spawn_blocking(|| {
         let conn = open_akunarch_db()?;
         let projs = rescan_projects_from_disk(&conn)?;
         let assets = scan_and_index_local_assets(&conn)?;
+        let cloud_cfg = get_comfy_cloud_config(&conn);
         let cfg = get_selorson_config(&conn);
         let logs = list_sync_logs(&conn, 25)?;
-        Ok::<_, String>((projs, assets, cfg, logs))
+        Ok::<_, String>((projs, assets, cloud_cfg, cfg, logs))
     })
     .await
     .map_err(|e| format!("Lỗi tác vụ khởi tạo Studio: {e}"))??;
@@ -72,6 +83,7 @@ async fn studio_bootstrap(state: tauri::State<'_, AppState>) -> Result<StudioBoo
         projects,
         asset_library,
         hardware,
+        comfy_cloud_config,
         selorson_config,
         sync_logs,
     })
@@ -370,6 +382,152 @@ async fn gpu_release_vram(comfyui_url: Option<String>) -> Result<VramReleaseResu
 }
 
 #[tauri::command]
+async fn gpu_get_comfy_cloud_config(
+    state: tauri::State<'_, AppState>,
+) -> Result<ComfyCloudConfig, String> {
+    let queue = state.gpu_queue.clone();
+    tokio::task::spawn_blocking(move || queue.get_cloud_config())
+        .await
+        .map_err(|e| format!("Lỗi đọc cấu hình Trạm Mây Colab: {e}"))?
+}
+
+#[tauri::command]
+async fn gpu_save_comfy_cloud_config(
+    state: tauri::State<'_, AppState>,
+    input: SaveComfyCloudConfigInput,
+) -> Result<ComfyCloudConfig, String> {
+    let queue = state.gpu_queue.clone();
+    tokio::task::spawn_blocking(move || queue.save_cloud_config(input))
+        .await
+        .map_err(|e| format!("Lỗi lưu cấu hình Trạm Mây Colab: {e}"))?
+}
+
+#[tauri::command]
+async fn gpu_probe_comfy_cloud(
+    state: tauri::State<'_, AppState>,
+) -> Result<ComfyCloudProbeResult, String> {
+    state.gpu_queue.probe_cloud_endpoint().await
+}
+
+#[tauri::command]
+async fn gpu_shutdown_comfy_cloud(
+    state: tauri::State<'_, AppState>,
+    reason: Option<String>,
+    force: Option<bool>,
+) -> Result<ComfyCloudShutdownResult, String> {
+    state
+        .gpu_queue
+        .shutdown_cloud_endpoint(reason, force.unwrap_or(false))
+        .await
+}
+
+#[tauri::command]
+async fn cloud_get_progress(state: tauri::State<'_, AppState>) -> Result<CloudProgress, String> {
+    Ok(state.cloud.progress_snapshot())
+}
+
+#[tauri::command]
+async fn cloud_account_status(
+    state: tauri::State<'_, AppState>,
+    force: Option<bool>,
+) -> Result<CloudAccountStatus, String> {
+    Ok(state.cloud.account_status(force.unwrap_or(false)).await)
+}
+
+#[tauri::command]
+async fn cloud_push(
+    state: tauri::State<'_, AppState>,
+    request: CloudPushRequest,
+) -> Result<CloudPushPreview, String> {
+    state.cloud.push(request).await
+}
+
+#[tauri::command]
+async fn cloud_stop(state: tauri::State<'_, AppState>, reason: Option<String>) -> Result<CloudStopResult, String> {
+    let reason = reason.unwrap_or_else(|| "akunarch_user_stop".to_string());
+    state.cloud.stop_and_release(&reason).await
+}
+
+#[tauri::command]
+async fn cloud_continue_over_budget(
+    state: tauri::State<'_, AppState>,
+    extra_cu: Option<f64>,
+) -> Result<f64, String> {
+    Ok(state.cloud.continue_over_budget(extra_cu.unwrap_or(1.0)))
+}
+
+/// Mở lại trang cho phép Google Drive: chỉ mở link cầu nối đã phát (đã lọc `https://`, bỏ `#fragment`).
+#[tauri::command]
+async fn cloud_open_drive_consent(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = state
+        .cloud
+        .progress_snapshot()
+        .drive_consent_url
+        .ok_or("Chưa có link cho phép Google Drive.")?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| format!("Không mở được trình duyệt: {e}"))
+}
+
+/// Anh đã bấm «Cho phép» Google Drive trên trình duyệt → báo cầu nối gửi Enter cho `colab drivemount`.
+#[tauri::command]
+async fn cloud_drive_consent_ack(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    state.cloud.ack_drive_consent()
+}
+
+#[tauri::command]
+async fn cloud_dismiss(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    state.cloud.dismiss();
+    Ok(())
+}
+
+#[tauri::command]
+async fn cloud_list_remote_jobs(state: tauri::State<'_, AppState>) -> Result<Vec<GpuJobRow>, String> {
+    let queue = state.gpu_queue.clone();
+    tokio::task::spawn_blocking(move || queue.list_cloud_remote_jobs())
+        .await
+        .map_err(|e| format!("Lỗi đọc việc Làn Colab: {e}"))?
+}
+
+#[tauri::command]
+async fn cloud_list_ktx2_candidates(slug: String) -> Result<Vec<Ktx2Candidate>, String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        let proj = get_project_by_slug(&conn, &slug)?.ok_or_else(|| format!("Không thấy dự án '{slug}'."))?;
+        Ok(cloud_bridge::list_ktx2_candidates(std::path::Path::new(&proj.folder_path)))
+    })
+    .await
+    .map_err(|e| format!("Lỗi liệt kê .glb: {e}"))?
+}
+
+#[tauri::command]
+async fn cloud_review_approve(
+    state: tauri::State<'_, AppState>,
+    job_id: i64,
+    part_name: Option<String>,
+    overwrite: Option<bool>,
+) -> Result<CloudReviewResult, String> {
+    let queue = state.gpu_queue.clone();
+    tokio::task::spawn_blocking(move || queue.approve_cloud_result(job_id, part_name, overwrite.unwrap_or(false)))
+        .await
+        .map_err(|e| format!("Lỗi gắn kết quả vào công trình: {e}"))?
+}
+
+#[tauri::command]
+async fn cloud_review_recast(
+    state: tauri::State<'_, AppState>,
+    job_id: i64,
+    image: Option<String>,
+    seed: Option<i64>,
+) -> Result<GpuJobRow, String> {
+    let queue = state.gpu_queue.clone();
+    tokio::task::spawn_blocking(move || queue.recast_cloud_result(job_id, image, seed))
+        .await
+        .map_err(|e| format!("Lỗi xếp đúc lại: {e}"))?
+}
+
+#[tauri::command]
 async fn sync_get_config() -> Result<SelorsonConnectionConfig, String> {
     tokio::task::spawn_blocking(|| {
         let conn = open_akunarch_db()?;
@@ -548,6 +706,8 @@ async fn vn_pack_episode(slug: String) -> Result<VnPackResult, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    win_icon::init_process_and_shell();
+
     // Dọn cây tiến trình con mồ côi của phiên trước (app chết ngang khi job đang chạy)
     let reaped = child_procs::init(&db::akunarch_data_dir().join("child_procs"));
     if reaped > 0 {
@@ -561,6 +721,9 @@ pub fn run() {
 
     let gpu_queue = GpuJobQueue::default_live();
     let gpu_queue_for_setup = gpu_queue.clone();
+    let cloud = CloudBridge::new(gpu_queue.clone());
+    let cloud_for_setup = Arc::clone(&cloud);
+    let cloud_for_exit = Arc::clone(&cloud);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -569,8 +732,12 @@ pub fn run() {
         .register_uri_scheme_protocol("akunmedia", |_ctx, request| {
             media_protocol::handle_akunmedia_request(request)
         })
-        .manage(AppState { gpu_queue })
+        .manage(AppState { gpu_queue, cloud })
         .setup(move |app| {
+            use tauri::Manager;
+            for win in app.webview_windows().values() {
+                win_icon::apply_to_window(win);
+            }
             // B2: hàng đợi GPU phát `akunarch://gpu-job-starting` để UI nhường VRAM WebGL trước job nặng
             let handle_start = app.handle().clone();
             gpu_queue_for_setup.set_job_start_notifier(Box::new(move |payload| {
@@ -581,6 +748,11 @@ pub fn run() {
             gpu_queue_for_setup.set_job_finish_notifier(Box::new(move |payload| {
                 use tauri::Emitter;
                 handle_finish.emit("akunarch://gpu-job-finished", payload).is_ok()
+            }));
+            let handle_cloud = app.handle().clone();
+            cloud_for_setup.set_progress_notifier(Box::new(move |progress| {
+                use tauri::Emitter;
+                let _ = handle_cloud.emit("akunarch://cloud-progress", progress);
             }));
             Ok(())
         })
@@ -607,6 +779,22 @@ pub fn run() {
             gpu_enqueue_job,
             gpu_cancel_job,
             gpu_release_vram,
+            gpu_get_comfy_cloud_config,
+            gpu_save_comfy_cloud_config,
+            gpu_probe_comfy_cloud,
+            gpu_shutdown_comfy_cloud,
+            cloud_get_progress,
+            cloud_account_status,
+            cloud_push,
+            cloud_stop,
+            cloud_continue_over_budget,
+            cloud_dismiss,
+            cloud_open_drive_consent,
+            cloud_drive_consent_ack,
+            cloud_list_ktx2_candidates,
+            cloud_list_remote_jobs,
+            cloud_review_approve,
+            cloud_review_recast,
             projects_ensure_preview_card,
             sync_get_config,
             sync_save_config,
@@ -624,6 +812,19 @@ pub fn run() {
             vn_save_episode,
             vn_pack_episode,
         ])
-        .run(tauri::generate_context!())
-        .expect("Lỗi khởi chạy Akunarch Studio");
+        .build(tauri::generate_context!())
+        .expect("Lỗi khởi chạy Akunarch Studio")
+        .run(move |_app, event| {
+            // Thoát app khi còn máy mây do Akunarch mở → trả máy (không để trừ CU tới khi trạm tự tắt).
+            if let tauri::RunEvent::Exit = event {
+                let cloud = Arc::clone(&cloud_for_exit);
+                tauri::async_runtime::block_on(async move {
+                    let _ = tokio::time::timeout(
+                        std::time::Duration::from_secs(150),
+                        cloud.shutdown_on_app_exit(),
+                    )
+                    .await;
+                });
+            }
+        });
 }

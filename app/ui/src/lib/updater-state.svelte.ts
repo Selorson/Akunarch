@@ -55,7 +55,14 @@ class UpdaterController {
 		if (!isTauriRuntime()) return false;
 		try {
 			const hw = await api.gpuHardware();
-			if (hw.running_count > 0 || hw.queued_count > 0 || hw.active_mutex_locked) {
+			if (
+				hw.running_count > 0 ||
+				hw.queued_count > 0 ||
+				hw.active_mutex_locked ||
+				Boolean(hw.remote_mutex_locked) ||
+				(hw.remote_running_count ?? 0) > 0 ||
+				(hw.remote_queued_count ?? 0) > 0
+			) {
 				return true;
 			}
 			const jobs = await api.gpuListJobs(40);

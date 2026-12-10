@@ -4,14 +4,25 @@ import type {
 	AssetLibraryRow,
 	ChunkPackResult,
 	ChunkStitchReport,
+	CloudAccountStatus,
+	CloudProgress,
+	CloudPushPreview,
+	CloudPushRequest,
+	CloudReviewResult,
+	CloudStopResult,
+	ComfyCloudConfig,
+	ComfyCloudProbeResult,
+	ComfyCloudShutdownResult,
 	CreateProjectInput,
 	GpuJobRow,
 	HardwareStackReport,
+	Ktx2Candidate,
 	MangaPageItem,
 	MangaPlateExportResult,
 	ProjectManifest,
 	ProjectRecord,
 	QaAuditReport,
+	SaveComfyCloudConfigInput,
 	SelorsonConnectionConfig,
 	StudioBootstrapPayload,
 	SyncLogRow,
@@ -152,6 +163,40 @@ export const api = {
 		invoke<GpuJobRow | null>('projects_ensure_preview_card', { slug }),
 	gpuReleaseVram: (comfyuiUrl?: string) =>
 		invoke<VramReleaseResult>('gpu_release_vram', { comfyuiUrl: comfyuiUrl ?? null }),
+	gpuGetComfyCloudConfig: () => invoke<ComfyCloudConfig>('gpu_get_comfy_cloud_config'),
+	gpuSaveComfyCloudConfig: (input: SaveComfyCloudConfigInput) =>
+		invoke<ComfyCloudConfig>('gpu_save_comfy_cloud_config', { input }),
+	gpuProbeComfyCloud: () => invoke<ComfyCloudProbeResult>('gpu_probe_comfy_cloud'),
+	gpuShutdownComfyCloud: (reason?: string, force = false) =>
+		invoke<ComfyCloudShutdownResult>('gpu_shutdown_comfy_cloud', {
+			reason: reason ?? null,
+			force
+		}),
+	cloudGetProgress: () => invoke<CloudProgress>('cloud_get_progress'),
+	cloudAccountStatus: (force = false) => invoke<CloudAccountStatus>('cloud_account_status', { force }),
+	/** dry_run = true: chỉ kiểm từng món + ước tính CU cho bảng xác nhận, chưa đẩy. */
+	cloudPush: (request: CloudPushRequest) => invoke<CloudPushPreview>('cloud_push', { request }),
+	cloudStop: (reason?: string) => invoke<CloudStopResult>('cloud_stop', { reason: reason ?? null }),
+	cloudContinueOverBudget: (extraCu = 1) =>
+		invoke<number>('cloud_continue_over_budget', { extraCu }),
+	cloudDismiss: () => invoke<void>('cloud_dismiss'),
+	cloudOpenDriveConsent: () => invoke<void>('cloud_open_drive_consent'),
+	cloudDriveConsentAck: () => invoke<void>('cloud_drive_consent_ack'),
+	cloudListRemoteJobs: () => invoke<GpuJobRow[]>('cloud_list_remote_jobs'),
+	cloudListKtx2Candidates: (slug: string) =>
+		invoke<Ktx2Candidate[]>('cloud_list_ktx2_candidates', { slug }),
+	cloudReviewApprove: (jobId: number, partName?: string, overwrite = false) =>
+		invoke<CloudReviewResult>('cloud_review_approve', {
+			jobId,
+			partName: partName ?? null,
+			overwrite
+		}),
+	cloudReviewRecast: (jobId: number, image?: string, seed?: number) =>
+		invoke<GpuJobRow>('cloud_review_recast', {
+			jobId,
+			image: image ?? null,
+			seed: seed ?? null
+		}),
 
 	syncGetConfig: () => invoke<SelorsonConnectionConfig>('sync_get_config'),
 	syncSaveConfig: (baseUrl: string, token?: string) =>

@@ -15,6 +15,7 @@
 	import { listen } from '@tauri-apps/api/event';
 	import type {
 		AssetLibraryRow,
+		ComfyCloudConfig,
 		CreateProjectInput,
 		GpuJobRow,
 		HardwareStackReport,
@@ -28,7 +29,7 @@
 	type NavTab = 'vault' | 'projects' | 'chunks' | 'vn' | 'cinema' | 'gpu' | 'sync' | 'update';
 
 	let activeTab = $state<NavTab>('vault');
-	let appVersion = $state('2.3.3');
+	let appVersion = $state('2.3.4');
 	let completedGpuCounter = $state(0);
 	let dbPath = $state('');
 	let projectsRoot = $state('E:\\Akunarch\\projects');
@@ -41,6 +42,7 @@
 	let selectedProjectSlug = $state<string | null>(null);
 
 	let hardware = $state<HardwareStackReport | null>(null);
+	let comfyCloudConfig = $state<ComfyCloudConfig | null>(null);
 	let gpuJobs = $state<GpuJobRow[]>([]);
 	let lastCompletedJobIds = new Set<number>();
 
@@ -76,9 +78,14 @@
 	async function refreshHardwareAndJobs() {
 		if (!isTauriRuntime()) return;
 		try {
-			const [hw, jobs] = await Promise.all([api.gpuHardware(), api.gpuListJobs(40)]);
+			const [hw, jobs, cloudCfg] = await Promise.all([
+				api.gpuHardware(),
+				api.gpuListJobs(120),
+				api.gpuGetComfyCloudConfig().catch(() => null)
+			]);
 			hardware = hw;
 			gpuJobs = jobs;
+			if (cloudCfg) comfyCloudConfig = cloudCfg;
 
 			// Auto-refresh projects when a project-bound GPU job finishes sculpting/baking/rendering
 			let newlyFinishedProjectJob = false;
@@ -120,9 +127,10 @@
 			}
 			assets = boot.asset_library;
 			hardware = boot.hardware;
+			comfyCloudConfig = boot.comfy_cloud_config ?? null;
 			selorsonConfig = boot.selorson_config;
 			syncLogs = boot.sync_logs;
-			const initialJobs = await api.gpuListJobs(40);
+			const initialJobs = await api.gpuListJobs(120);
 			gpuJobs = initialJobs;
 			for (const j of initialJobs) {
 				if (j.status === 'completed') lastCompletedJobIds.add(j.id);
@@ -650,12 +658,15 @@ GPU ${v.utilization_pct}% · ${v.temperature_c} °C`}
 			{:else if activeTab === 'gpu'}
 				<GpuQueuePanel
 					{hardware}
+					{comfyCloudConfig}
 					jobs={gpuJobs}
 					{projects}
 					onRefresh={refreshHardwareAndJobs}
 					onReleaseVram={handleReleaseVram}
 					onEnqueueJob={handleEnqueueJob}
 					onCancelJob={handleCancelJob}
+					onComfyCloudConfigUpdated={(c) => (comfyCloudConfig = c)}
+					onNotify={notify}
 				/>
 			{:else if activeTab === 'sync'}
 				<SyncHubPanel

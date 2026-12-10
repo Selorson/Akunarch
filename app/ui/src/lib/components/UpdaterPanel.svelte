@@ -16,7 +16,10 @@
 	const gpuBusy = $derived(
 		Boolean(
 			(hardware &&
-				(hardware.running_count > 0 || hardware.queued_count > 0 || hardware.active_mutex_locked)) ||
+				(hardware.running_count > 0 ||
+					hardware.queued_count > 0 ||
+					hardware.active_mutex_locked ||
+					hardware.remote_mutex_locked)) ||
 				jobs.some((j) => j.status === 'running' || j.status === 'queued')
 		)
 	);

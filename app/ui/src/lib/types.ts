@@ -535,6 +535,183 @@ export interface HardwareStackReport {
 	active_mutex_locked: boolean;
 	queued_count: number;
 	running_count: number;
+	remote_mutex_locked?: boolean;
+	remote_queued_count?: number;
+	remote_running_count?: number;
+}
+
+export interface ComfyCloudConfig {
+	target: 'local' | 'remote' | string;
+	remote_url: string;
+	has_token: boolean;
+	token_preview: string;
+	auto_shutdown: boolean;
+	/** Đợt 2: 'ssh' (tự động qua colab_ssh_bridge.py) hoặc 'manual' (dán tay URL#Token dự phòng). */
+	connect_mode?: 'ssh' | 'manual' | string;
+	gpus?: string[];
+	budget_cu?: number;
+	keep_alive_min?: number;
+	require_drive?: boolean;
+	drive_consent_timeout_min?: number;
+	python_path?: string;
+}
+
+export interface SaveComfyCloudConfigInput {
+	connection_input?: string | null;
+	target?: 'local' | 'remote' | null;
+	remote_url?: string | null;
+	token?: string | null;
+	auto_shutdown?: boolean | null;
+	connect_mode?: 'ssh' | 'manual' | null;
+	gpus?: string[] | null;
+	budget_cu?: number | null;
+	keep_alive_min?: number | null;
+	require_drive?: boolean | null;
+	drive_consent_timeout_min?: number | null;
+	python_path?: string | null;
+}
+
+export interface CloudEstimate {
+	bundle_mode: string;
+	bundle_label: string;
+	trellis_parts: number;
+	ktx2_files: number;
+	gpu: string;
+	rate_cu_h: number;
+	load_min: number;
+	run_min: number;
+	total_min: number;
+	cu: number;
+	measured: boolean;
+	note: string;
+}
+
+export interface CloudPushItem {
+	kind: 'trellis' | 'ktx2' | string;
+	job_id: number | null;
+	path: string;
+	label: string;
+	size_mb: number | null;
+	ok: boolean;
+	issue: string | null;
+}
+
+export interface CloudPushPreview {
+	items: CloudPushItem[];
+	estimate: CloudEstimate;
+	budget_cu: number;
+	balance_cu: number | null;
+	connect_mode: string;
+	warm_reuse: boolean;
+	lock_owner_other: string | null;
+	can_push: boolean;
+	block_reason: string | null;
+}
+
+export interface CloudPushRequest {
+	job_ids?: number[];
+	ktx2_paths?: string[];
+	skip_drive_once?: boolean;
+	dry_run?: boolean;
+}
+
+export interface Ktx2ItemStatus {
+	path: string;
+	name: string;
+	status: 'queued' | 'uploading' | 'compressing' | 'done' | 'failed' | string;
+	message: string;
+	bytes_before: number | null;
+	bytes_after: number | null;
+}
+
+export interface CloudProgress {
+	active: boolean;
+	step: string;
+	message: string;
+	connect_mode: string;
+	bundle_mode: string | null;
+	accelerator: string | null;
+	rate_cu_h: number;
+	gpu_started_unix: number | null;
+	provisional_cu: number;
+	budget_cu: number;
+	done_gib: number | null;
+	total_gib: number | null;
+	backoff_wait_s: number | null;
+	backoff_attempt: number | null;
+	backoff_until_unix: number | null;
+	tried_gpus: string[];
+	drive_consent_url: string | null;
+	drive_deadline_unix: number | null;
+	keep_alive_until_unix: number | null;
+	outbox_day_dir: string | null;
+	cu_spent: number | null;
+	remaining_sessions: number | null;
+	lock_owner: string | null;
+	action_required: 'no_gpu' | 'drive_consent_timeout' | 'budget_exceeded' | 'locked' | string | null;
+	error_code: string | null;
+	approved_job_ids: number[];
+	last_job_ids: number[];
+	last_ktx2_paths: string[];
+	ktx2_items: Ktx2ItemStatus[];
+}
+
+export interface CloudSharedLock {
+	owner: string;
+	pid: number;
+	mode: string;
+	started_at: string | null;
+	alive: boolean;
+	held_by_other_app: boolean;
+}
+
+export interface CloudAccountStatus {
+	ok: boolean;
+	python_ok: boolean;
+	python_path: string;
+	bridge_script_ok: boolean;
+	balance_cu: number | null;
+	rate_cu_h: number;
+	sessions_count: number;
+	usage_cached: boolean;
+	lock: CloudSharedLock | null;
+	error: string | null;
+	checked_at_unix: number;
+}
+
+export interface CloudStopResult {
+	ok: boolean;
+	message: string;
+}
+
+export interface Ktx2Candidate {
+	path: string;
+	rel_path: string;
+	size_mb: number;
+	uses_ktx2: boolean | null;
+	has_master: boolean;
+}
+
+export interface CloudReviewResult {
+	job: GpuJobRow;
+	part_path: string;
+	archived_previous: string | null;
+}
+
+export interface ComfyCloudProbeResult {
+	reachable: boolean;
+	authenticated: boolean;
+	target: string;
+	base_url: string;
+	mode: string;
+	message: string;
+}
+
+export interface ComfyCloudShutdownResult {
+	ok: boolean;
+	status: string;
+	reason: string;
+	message: string;
 }
 
 export interface GpuJobRow {
@@ -593,6 +770,7 @@ export interface StudioBootstrapPayload {
 	projects: ProjectRecord[];
 	asset_library: AssetLibraryRow[];
 	hardware: HardwareStackReport;
+	comfy_cloud_config?: ComfyCloudConfig;
 	selorson_config: SelorsonConnectionConfig;
 	sync_logs: SyncLogRow[];
 }

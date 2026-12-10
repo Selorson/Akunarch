@@ -1,8 +1,10 @@
-use crate::db::{akunarch_data_dir, akunarch_db_path, open_akunarch_db_at};
+use crate::cloud_bridge::{CloudLaneState, ALLOWED_CLOUD_GPUS, CLOUD_WATCHDOG_IDLE_MIN};
+use crate::db::{akunarch_data_dir, akunarch_db_path, get_setting, open_akunarch_db_at, set_setting};
 use chrono::Utc;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -296,6 +298,850 @@ pub struct HardwareStackReport {
     pub active_mutex_locked: bool,
     pub queued_count: i64,
     pub running_count: i64,
+    #[serde(default)]
+    pub remote_mutex_locked: bool,
+    #[serde(default)]
+    pub remote_queued_count: i64,
+    #[serde(default)]
+    pub remote_running_count: i64,
+}
+
+pub const DEFAULT_COMFY_TARGET: &str = "local";
+pub const REDACTED_COMFY_TOKEN_PLACEHOLDER: &str = "__AKUNARCH_SAVED_TOKEN__";
+pub const MIN_REMOTE_TOKEN_LEN: usize = 32;
+pub const MAX_REMOTE_TOKEN_LEN: usize = 512;
+pub const SELORSON_USER_AGENT: &str = "Selorson-Studio/1.0";
+
+const SETTING_COMFY_TARGET: &str = "comfy_target";
+const SETTING_COMFY_REMOTE_URL: &str = "comfy_remote_url";
+const SETTING_COMFY_REMOTE_TOKEN: &str = "comfy_remote_token";
+const SETTING_COMFY_REMOTE_AUTO_SHUTDOWN: &str = "comfy_remote_auto_shutdown";
+const SETTING_CLOUD_CONNECT_MODE: &str = "cloud_connect_mode";
+const SETTING_CLOUD_GPUS: &str = "cloud_gpus";
+const SETTING_CLOUD_BUDGET_CU: &str = "cloud_budget_cu";
+const SETTING_CLOUD_KEEP_ALIVE_MIN: &str = "cloud_keep_alive_min";
+const SETTING_CLOUD_REQUIRE_DRIVE: &str = "cloud_require_drive";
+const SETTING_CLOUD_DRIVE_TIMEOUT_MIN: &str = "cloud_drive_consent_timeout_min";
+const SETTING_CLOUD_PYTHON_PATH: &str = "cloud_python_path";
+pub const DEFAULT_CLOUD_BUDGET_CU: f64 = 2.0;
+pub const DEFAULT_DRIVE_CONSENT_TIMEOUT_MIN: u32 = 5;
+
+fn default_comfy_target_str() -> String {
+    DEFAULT_COMFY_TARGET.to_string()
+}
+
+fn default_true_bool() -> bool {
+    true
+}
+
+fn default_cloud_connect_mode() -> String {
+    "ssh".to_string()
+}
+
+fn default_cloud_gpus() -> Vec<String> {
+    vec!["L4".to_string(), "G4".to_string()]
+}
+
+fn default_cloud_budget_cu() -> f64 {
+    DEFAULT_CLOUD_BUDGET_CU
+}
+
+fn default_drive_consent_timeout_min() -> u32 {
+    DEFAULT_DRIVE_CONSENT_TIMEOUT_MIN
+}
+
+/// Card mây anh cho phép theo thứ tự; không tự nâng card ngoài danh sách (bỏ T4 15 GB).
+pub fn normalize_cloud_gpus(raw: &[String]) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for g in raw {
+        let u = g.trim().to_ascii_uppercase();
+        if u.is_empty() {
+            continue;
+        }
+        if !ALLOWED_CLOUD_GPUS.contains(&u.as_str()) {
+            return Err(format!("Card mây '{u}' không nằm trong danh sách cho phép (L4, G4, A100, H100)."));
+        }
+        if !out.contains(&u) {
+            out.push(u);
+        }
+    }
+    if out.is_empty() {
+        return Err("Cần chọn ít nhất 1 card mây được phép.".to_string());
+    }
+    Ok(out)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ComfyCloudConfig {
+    #[serde(default = "default_comfy_target_str")]
+    pub target: String,
+    #[serde(default)]
+    pub remote_url: String,
+    #[serde(default)]
+    pub has_token: bool,
+    #[serde(default)]
+    pub token_preview: String,
+    #[serde(default = "default_true_bool")]
+    pub auto_shutdown: bool,
+    /// Đợt 2: `ssh` (mặc định, tự gọi colab_ssh_bridge.py) hoặc `manual` (dán tay URL#Token dự phòng).
+    #[serde(default = "default_cloud_connect_mode")]
+    pub connect_mode: String,
+    #[serde(default = "default_cloud_gpus")]
+    pub gpus: Vec<String>,
+    /// Trần chi mỗi lượt đẩy (CU); vượt thì dừng & hỏi anh.
+    #[serde(default = "default_cloud_budget_cu")]
+    pub budget_cu: f64,
+    /// Giữ máy chờ duyệt (phút, 0 = trả máy ngay khi xong); phải nhỏ hơn hạn tự tắt trên mây.
+    #[serde(default)]
+    pub keep_alive_min: u32,
+    #[serde(default = "default_true_bool")]
+    pub require_drive: bool,
+    #[serde(default = "default_drive_consent_timeout_min")]
+    pub drive_consent_timeout_min: u32,
+    /// Để trống = tự dò Python của google-colab-cli.
+    #[serde(default)]
+    pub python_path: String,
+}
+
+impl Default for ComfyCloudConfig {
+    fn default() -> Self {
+        Self {
+            target: DEFAULT_COMFY_TARGET.to_string(),
+            remote_url: String::new(),
+            has_token: false,
+            token_preview: String::new(),
+            auto_shutdown: true,
+            connect_mode: default_cloud_connect_mode(),
+            gpus: default_cloud_gpus(),
+            budget_cu: DEFAULT_CLOUD_BUDGET_CU,
+            keep_alive_min: 0,
+            require_drive: true,
+            drive_consent_timeout_min: DEFAULT_DRIVE_CONSENT_TIMEOUT_MIN,
+            python_path: String::new(),
+        }
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+pub struct SaveComfyCloudConfigInput {
+    #[serde(default)]
+    pub connection_input: Option<String>,
+    #[serde(default)]
+    pub target: Option<String>,
+    #[serde(default)]
+    pub remote_url: Option<String>,
+    #[serde(default)]
+    pub token: Option<String>,
+    #[serde(default)]
+    pub auto_shutdown: Option<bool>,
+    #[serde(default)]
+    pub connect_mode: Option<String>,
+    #[serde(default)]
+    pub gpus: Option<Vec<String>>,
+    #[serde(default)]
+    pub budget_cu: Option<f64>,
+    #[serde(default)]
+    pub keep_alive_min: Option<u32>,
+    #[serde(default)]
+    pub require_drive: Option<bool>,
+    #[serde(default)]
+    pub drive_consent_timeout_min: Option<u32>,
+    #[serde(default)]
+    pub python_path: Option<String>,
+}
+
+impl fmt::Debug for SaveComfyCloudConfigInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SaveComfyCloudConfigInput")
+            .field("connection_input", &self.connection_input.as_ref().map(|_| "[REDACTED]"))
+            .field("target", &self.target)
+            .field("remote_url", &self.remote_url)
+            .field("token", &self.token.as_ref().map(|_| "[REDACTED]"))
+            .field("auto_shutdown", &self.auto_shutdown)
+            .field("connect_mode", &self.connect_mode)
+            .field("gpus", &self.gpus)
+            .field("budget_cu", &self.budget_cu)
+            .field("keep_alive_min", &self.keep_alive_min)
+            .field("require_drive", &self.require_drive)
+            .field("drive_consent_timeout_min", &self.drive_consent_timeout_min)
+            .field("python_path", &self.python_path)
+            .finish()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComfyCloudProbeResult {
+    pub reachable: bool,
+    pub authenticated: bool,
+    pub target: String,
+    pub base_url: String,
+    pub mode: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComfyCloudShutdownResult {
+    pub ok: bool,
+    pub status: String,
+    pub reason: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedRemoteComfyUrl {
+    pub base_url: String,
+    pub display_url: String,
+    pub host: String,
+    pub port: u16,
+    pub is_local: bool,
+    pub is_trycloudflare: bool,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct ResolvedRemoteEndpoint {
+    pub parsed: ParsedRemoteComfyUrl,
+    pub bearer_token: Option<String>,
+    pub auto_shutdown: bool,
+}
+
+impl fmt::Debug for ResolvedRemoteEndpoint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ResolvedRemoteEndpoint")
+            .field("parsed", &self.parsed)
+            .field("bearer_token", &self.bearer_token.as_ref().map(|_| "[REDACTED]"))
+            .field("auto_shutdown", &self.auto_shutdown)
+            .finish()
+    }
+}
+
+fn strip_matching_quotes(raw: &str) -> &str {
+    let s = raw.trim();
+    if s.len() >= 2 {
+        let bytes = s.as_bytes();
+        let (first, last) = (bytes[0], bytes[bytes.len() - 1]);
+        if (first == b'"' && last == b'"')
+            || (first == b'\'' && last == b'\'')
+            || (first == b'`' && last == b'`')
+        {
+            return s[1..s.len() - 1].trim();
+        }
+    }
+    s
+}
+
+/// Tách chuỗi kết nối 1 chạm `https://<slug>.trycloudflare.com#<64-hex-token>` thành `(clean_url, Option<token>)`.
+pub fn split_comfy_connection_input(raw: &str) -> (String, Option<String>) {
+    let unquoted = strip_matching_quotes(raw);
+    match unquoted.split_once('#') {
+        Some((lhs, rhs)) => {
+            let clean_url = lhs.trim().trim_end_matches('/').to_string();
+            let mut tok = strip_matching_quotes(rhs);
+            if let Some(rest) = tok
+                .strip_prefix("Bearer ")
+                .or_else(|| tok.strip_prefix("bearer "))
+            {
+                tok = rest.trim();
+            }
+            let opt_tok = (!tok.is_empty()).then(|| tok.to_string());
+            (clean_url, opt_tok)
+        }
+        None => (unquoted.trim().trim_end_matches('/').to_string(), None),
+    }
+}
+
+pub fn is_trycloudflare_host(host: &str) -> bool {
+    let h = host.trim().to_ascii_lowercase();
+    h == "trycloudflare.com" || h.ends_with(".trycloudflare.com")
+}
+
+fn looks_like_bare_token(s: &str) -> bool {
+    let lower = s.to_ascii_lowercase();
+    if lower.starts_with("bearer ") {
+        return true;
+    }
+    s.len() >= 24
+        && !s.contains("://")
+        && !s.contains('.')
+        && !s.contains('/')
+        && !s.contains(':')
+        && !s.chars().any(char::is_whitespace)
+}
+
+pub fn validate_remote_comfy_token(token: &str) -> Result<(), String> {
+    let t = token.trim();
+    if t.is_empty() {
+        return Ok(());
+    }
+    if t.len() < MIN_REMOTE_TOKEN_LEN || t.len() > MAX_REMOTE_TOKEN_LEN {
+        return Err(format!(
+            "Khóa bảo mật Bearer Token không hợp lệ (cần từ {MIN_REMOTE_TOKEN_LEN} đến {MAX_REMOTE_TOKEN_LEN} ký tự — hãy bấm nút Chép dòng kết nối trên Colab rồi dán lại)."
+        ));
+    }
+    if !t.bytes().all(|b| (0x21..=0x7E).contains(&b)) || t.contains('#') {
+        return Err(
+            "Khóa bảo mật Bearer Token chứa khoảng trắng hoặc ký tự không hợp lệ — hãy dán lại dòng kết nối từ Colab."
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
+pub fn parse_remote_comfy_url(raw: &str) -> Result<ParsedRemoteComfyUrl, String> {
+    let (without_fragment, _) = split_comfy_connection_input(raw);
+    let trimmed = without_fragment.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return Err("Địa chỉ Trạm GPU đang để trống.".to_string());
+    }
+    if looks_like_bare_token(trimmed) {
+        return Err(
+            "Chuỗi vừa dán thiếu địa chỉ https://... phía trước (chỉ có mã khóa) — hãy bấm nút Chép dòng kết nối (URL#Token) trên Colab rồi dán lại."
+                .to_string(),
+        );
+    }
+    let parsed = reqwest::Url::parse(trimmed).map_err(|_| {
+        "Địa chỉ Trạm GPU không hợp lệ — cần bắt đầu bằng https:// (ví dụ https://ten-tram.trycloudflare.com) hoặc http://127.0.0.1:<cổng> khi nối SSH."
+            .to_string()
+    })?;
+
+    let scheme = parsed.scheme();
+    if scheme != "http" && scheme != "https" {
+        return Err("Địa chỉ Trạm GPU phải bắt đầu bằng https:// hoặc http://.".to_string());
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err(
+            "Địa chỉ Trạm GPU không được nhúng tài khoản hoặc khóa trực tiếp trước tên máy chủ."
+                .to_string(),
+        );
+    }
+    let Some(host_raw) = parsed.host_str() else {
+        return Err("Địa chỉ Trạm GPU thiếu tên máy chủ.".to_string());
+    };
+    if parsed.query().is_some() {
+        return Err("Địa chỉ Trạm GPU không được kèm tham số truy vấn ?...".to_string());
+    }
+    let host = host_raw.to_ascii_lowercase();
+    if host == "0.0.0.0" {
+        return Err("Không điền 0.0.0.0 vào ô địa chỉ Trạm GPU.".to_string());
+    }
+    let path = parsed.path();
+    if !path.is_empty() && path != "/" {
+        return Err("Địa chỉ Trạm GPU chỉ gồm máy chủ và cổng, không kèm đường dẫn con.".to_string());
+    }
+
+    let is_local = matches!(host.as_str(), "127.0.0.1" | "localhost" | "[::1]" | "::1");
+    if !is_local && scheme == "http" {
+        return Err(
+            "Trạm GPU từ xa ngoài máy cục bộ bắt buộc dùng https:// để bảo mật khóa Bearer Token (chỉ cho phép http:// với 127.0.0.1 / localhost khi nối cổng SSH)."
+                .to_string(),
+        );
+    }
+
+    // reqwest::Url::port() trả None cho cổng mặc định (:443 của https, :80 của http) -> không bao giờ nối thừa :443/:80!
+    let explicit_port = parsed.port();
+    let port = explicit_port
+        .or_else(|| parsed.port_or_known_default())
+        .unwrap_or(if scheme == "https" { 443 } else { 80 });
+    let connect_host = if matches!(host.as_str(), "127.0.0.1" | "localhost") {
+        "127.0.0.1"
+    } else if host == "::1" {
+        "[::1]"
+    } else {
+        host_raw
+    };
+    let (base_url, display_url) = match explicit_port {
+        Some(p) => (
+            format!("{scheme}://{connect_host}:{p}"),
+            format!("{scheme}://{host_raw}:{p}"),
+        ),
+        None => (
+            format!("{scheme}://{connect_host}"),
+            format!("{scheme}://{host_raw}"),
+        ),
+    };
+    let is_trycloudflare = is_trycloudflare_host(&host);
+
+    Ok(ParsedRemoteComfyUrl {
+        base_url,
+        display_url,
+        host,
+        port,
+        is_local,
+        is_trycloudflare,
+    })
+}
+
+pub fn redact_comfy_secrets(raw: &str, token: Option<&str>) -> String {
+    if raw.is_empty() {
+        return String::new();
+    }
+    let mut out = raw.to_string();
+    if let Some(tok) = token.map(str::trim).filter(|t| !t.is_empty()) {
+        out = out.replace(tok, "[REDACTED]");
+    }
+    // Che mọi chuỗi `Bearer <token>` hoặc `#<token24+>` (kể cả khóa không phải hex) còn sót trong thông báo lỗi
+    let mut masked = String::with_capacity(out.len());
+    let bytes = out.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if i + 7 <= bytes.len() && bytes[i..i + 7].eq_ignore_ascii_case(b"bearer ") {
+            if let Ok(prefix_ascii) = std::str::from_utf8(&bytes[i..i + 7]) {
+                masked.push_str(prefix_ascii);
+            }
+            i += 7;
+            while i < bytes.len() && bytes[i] == b' ' {
+                masked.push(' ');
+                i += 1;
+            }
+            let start = i;
+            while i < bytes.len()
+                && (0x21..=0x7E).contains(&bytes[i])
+                && bytes[i] != b'"'
+                && bytes[i] != b'\''
+                && bytes[i] != b'`'
+            {
+                i += 1;
+            }
+            if i - start >= 16 {
+                masked.push_str("[REDACTED]");
+            } else if let Ok(short_ascii) = std::str::from_utf8(&bytes[start..i]) {
+                masked.push_str(short_ascii);
+            }
+            continue;
+        }
+        if bytes[i] == b'#' {
+            let start = i + 1;
+            let mut j = start;
+            while j < bytes.len()
+                && (0x21..=0x7E).contains(&bytes[j])
+                && bytes[j] != b'"'
+                && bytes[j] != b'\''
+                && bytes[j] != b'`'
+                && bytes[j] != b'#'
+            {
+                j += 1;
+            }
+            if j - start >= 24 {
+                masked.push_str("#[REDACTED]");
+                i = j;
+                continue;
+            }
+        }
+        let ch = out[i..].chars().next().unwrap();
+        masked.push(ch);
+        i += ch.len_utf8();
+    }
+    masked
+}
+
+fn format_token_preview(token: &str) -> String {
+    let chars: Vec<char> = token.trim().chars().collect();
+    let n = chars.len();
+    if n >= 12 {
+        let head: String = chars[..4].iter().collect();
+        let tail: String = chars[n - 4..].iter().collect();
+        format!("{head}••••{tail}")
+    } else if n > 0 {
+        "••••".to_string()
+    } else {
+        String::new()
+    }
+}
+
+pub fn get_comfy_cloud_config(conn: &Connection) -> ComfyCloudConfig {
+    let raw_target = get_setting(conn, SETTING_COMFY_TARGET).unwrap_or_default();
+    let target = if raw_target.trim().eq_ignore_ascii_case("remote") {
+        "remote".to_string()
+    } else {
+        DEFAULT_COMFY_TARGET.to_string()
+    };
+    let remote_url = get_setting(conn, SETTING_COMFY_REMOTE_URL)
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    let tok = get_setting(conn, SETTING_COMFY_REMOTE_TOKEN)
+        .map(|s| s.trim().to_string())
+        .filter(|s| s != REDACTED_COMFY_TOKEN_PLACEHOLDER)
+        .unwrap_or_default();
+    let auto_shutdown = get_setting(conn, SETTING_COMFY_REMOTE_AUTO_SHUTDOWN)
+        .map(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "false" | "0" | "no"))
+        .unwrap_or(true);
+
+    let connect_mode = if get_setting(conn, SETTING_CLOUD_CONNECT_MODE)
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("manual"))
+    {
+        "manual".to_string()
+    } else {
+        default_cloud_connect_mode()
+    };
+    let gpus = get_setting(conn, SETTING_CLOUD_GPUS)
+        .and_then(|v| normalize_cloud_gpus(&v.split(',').map(str::to_string).collect::<Vec<_>>()).ok())
+        .unwrap_or_else(default_cloud_gpus);
+    let budget_cu = get_setting(conn, SETTING_CLOUD_BUDGET_CU)
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .filter(|v| v.is_finite() && (0.1..=100.0).contains(v))
+        .unwrap_or(DEFAULT_CLOUD_BUDGET_CU);
+    let keep_alive_min = get_setting(conn, SETTING_CLOUD_KEEP_ALIVE_MIN)
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|v| *v < CLOUD_WATCHDOG_IDLE_MIN)
+        .unwrap_or(0);
+    let require_drive = get_setting(conn, SETTING_CLOUD_REQUIRE_DRIVE)
+        .map(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "false" | "0" | "no"))
+        .unwrap_or(true);
+    let drive_consent_timeout_min = get_setting(conn, SETTING_CLOUD_DRIVE_TIMEOUT_MIN)
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|v| (1..=30).contains(v))
+        .unwrap_or(DEFAULT_DRIVE_CONSENT_TIMEOUT_MIN);
+    let python_path = get_setting(conn, SETTING_CLOUD_PYTHON_PATH)
+        .map(|v| v.trim().to_string())
+        .unwrap_or_default();
+
+    ComfyCloudConfig {
+        target,
+        remote_url,
+        has_token: !tok.is_empty(),
+        token_preview: format_token_preview(&tok),
+        auto_shutdown,
+        connect_mode,
+        gpus,
+        budget_cu,
+        keep_alive_min,
+        require_drive,
+        drive_consent_timeout_min,
+        python_path,
+    }
+}
+
+pub fn save_comfy_cloud_config(
+    conn: &Connection,
+    input: SaveComfyCloudConfigInput,
+) -> Result<ComfyCloudConfig, String> {
+    conn.execute_batch("SAVEPOINT sp_comfy_cloud_cfg")
+        .map_err(|e| format!("Không tạo được savepoint lưu cấu hình Trạm Mây: {e}"))?;
+
+    let outcome = (|| -> Result<ComfyCloudConfig, String> {
+        let prev_cfg = get_comfy_cloud_config(conn);
+        let prev_token = get_setting(conn, SETTING_COMFY_REMOTE_TOKEN)
+            .map(|s| s.trim().to_string())
+            .filter(|s| s != REDACTED_COMFY_TOKEN_PLACEHOLDER)
+            .unwrap_or_default();
+
+        let mut next_target = prev_cfg.target.clone();
+        let mut next_url = prev_cfg.remote_url.clone();
+        let mut inline_token: Option<String> = None;
+        let mut pasted = false;
+
+        if let Some(ci) = input
+            .connection_input
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let (u, t) = split_comfy_connection_input(ci);
+            if ci.contains('#') && t.is_none() {
+                return Err(
+                    "Chuỗi kết nối có dấu '#' nhưng phần khóa bảo mật phía sau đang trống — hãy bấm nút Chép dòng kết nối (URL#Token) trên Colab rồi dán lại."
+                        .to_string(),
+                );
+            }
+            next_url = u;
+            inline_token = t;
+            pasted = true;
+            if input.target.is_none() {
+                next_target = "remote".to_string();
+            }
+        } else if let Some(ref ru) = input.remote_url {
+            let (u, t) = split_comfy_connection_input(ru);
+            if ru.contains('#') && t.is_none() {
+                return Err(
+                    "Địa chỉ Trạm GPU có dấu '#' nhưng phần khóa bảo mật phía sau đang trống — hãy dán đầy đủ URL#Token hoặc bỏ dấu '#'."
+                        .to_string(),
+                );
+            }
+            pasted = !u.trim().is_empty();
+            next_url = u;
+            if t.is_some() {
+                inline_token = t;
+            }
+        }
+
+        if let Some(ref raw_tgt) = input.target {
+            let tl = raw_tgt.trim().to_ascii_lowercase();
+            if tl != "local" && tl != "remote" {
+                return Err("Chế độ chạy ComfyUI chỉ chấp nhận 'local' hoặc 'remote'.".to_string());
+            }
+            next_target = tl;
+        }
+
+        let normalized_url = if next_url.trim().is_empty() {
+            String::new()
+        } else {
+            let parsed = parse_remote_comfy_url(&next_url)?;
+            parsed.display_url
+        };
+
+        // Ruling #1: tự xóa sạch token cũ khi xóa URL hoặc đổi sang host khác mà không kèm #token mới!
+        let next_token = if let Some(tok) = inline_token {
+            tok
+        } else {
+            match input
+                .token
+                .as_deref()
+                .filter(|s| s.trim() != REDACTED_COMFY_TOKEN_PLACEHOLDER)
+            {
+                None => {
+                    let same_host = !normalized_url.is_empty()
+                        && !prev_cfg.remote_url.is_empty()
+                        && parse_remote_comfy_url(&normalized_url)
+                            .ok()
+                            .map(|u| u.base_url)
+                            == parse_remote_comfy_url(&prev_cfg.remote_url)
+                                .ok()
+                                .map(|u| u.base_url);
+                    if same_host { prev_token } else { String::new() }
+                }
+                Some(raw_tok) => {
+                    let unq = strip_matching_quotes(raw_tok);
+                    if let Some(rest) = unq
+                        .strip_prefix("Bearer ")
+                        .or_else(|| unq.strip_prefix("bearer "))
+                    {
+                        rest.trim().to_string()
+                    } else {
+                        unq.to_string()
+                    }
+                }
+            }
+        };
+
+        validate_remote_comfy_token(&next_token)?;
+
+        // Dán URL#Token nghĩa là anh chọn đường dán tay; còn lại giữ chế độ đã lưu (mặc định SSH tự động).
+        let mut next_connect = if pasted { "manual".to_string() } else { prev_cfg.connect_mode.clone() };
+        if let Some(cm) = input.connect_mode.as_deref() {
+            let cl = cm.trim().to_ascii_lowercase();
+            if cl != "ssh" && cl != "manual" {
+                return Err("Cách nối mây chỉ chấp nhận 'ssh' (tự động) hoặc 'manual' (dán tay).".to_string());
+            }
+            next_connect = cl;
+        }
+
+        if next_target == "remote" && next_connect == "manual" && normalized_url.is_empty() {
+            return Err(
+                "Chưa dán địa chỉ Trạm GPU Colab — hãy bấm nút Chép dòng kết nối (URL#Token) trên Colab rồi dán vào trước khi bật chế độ Trạm mây."
+                    .to_string(),
+            );
+        }
+
+        let next_auto_shutdown = input.auto_shutdown.unwrap_or(prev_cfg.auto_shutdown);
+
+        let next_gpus = match input.gpus.as_deref() {
+            Some(list) => normalize_cloud_gpus(list)?,
+            None => prev_cfg.gpus.clone(),
+        };
+        let next_budget = input.budget_cu.unwrap_or(prev_cfg.budget_cu);
+        if !next_budget.is_finite() || !(0.1..=100.0).contains(&next_budget) {
+            return Err("Trần chi mỗi lượt phải từ 0,1 đến 100 CU.".to_string());
+        }
+        let next_keep = input.keep_alive_min.unwrap_or(prev_cfg.keep_alive_min);
+        if next_keep >= CLOUD_WATCHDOG_IDLE_MIN {
+            return Err(format!(
+                "Giữ máy chờ duyệt phải nhỏ hơn {CLOUD_WATCHDOG_IDLE_MIN} phút (hạn tự tắt của trạm mây)."
+            ));
+        }
+        let next_timeout = input.drive_consent_timeout_min.unwrap_or(prev_cfg.drive_consent_timeout_min);
+        if !(1..=30).contains(&next_timeout) {
+            return Err("Thời gian chờ anh cho phép Google Drive phải từ 1 đến 30 phút.".to_string());
+        }
+        let next_py = input
+            .python_path
+            .as_deref()
+            .map(|p| strip_matching_quotes(p).to_string())
+            .unwrap_or_else(|| prev_cfg.python_path.clone());
+        if !next_py.is_empty() && !Path::new(&next_py).is_file() {
+            return Err(format!("Không thấy tệp Python tại {next_py}"));
+        }
+        let next_require_drive = input.require_drive.unwrap_or(prev_cfg.require_drive);
+
+        set_setting(conn, SETTING_CLOUD_CONNECT_MODE, &next_connect)?;
+        set_setting(conn, SETTING_CLOUD_GPUS, &next_gpus.join(","))?;
+        set_setting(conn, SETTING_CLOUD_BUDGET_CU, &next_budget.to_string())?;
+        set_setting(conn, SETTING_CLOUD_KEEP_ALIVE_MIN, &next_keep.to_string())?;
+        set_setting(conn, SETTING_CLOUD_REQUIRE_DRIVE, if next_require_drive { "true" } else { "false" })?;
+        set_setting(conn, SETTING_CLOUD_DRIVE_TIMEOUT_MIN, &next_timeout.to_string())?;
+        set_setting(conn, SETTING_CLOUD_PYTHON_PATH, &next_py)?;
+        set_setting(conn, SETTING_COMFY_TARGET, &next_target)?;
+        set_setting(conn, SETTING_COMFY_REMOTE_URL, &normalized_url)?;
+        set_setting(conn, SETTING_COMFY_REMOTE_TOKEN, &next_token)?;
+        set_setting(
+            conn,
+            SETTING_COMFY_REMOTE_AUTO_SHUTDOWN,
+            if next_auto_shutdown { "true" } else { "false" },
+        )?;
+
+        Ok(get_comfy_cloud_config(conn))
+    })();
+
+    match outcome {
+        Ok(cfg) => {
+            let _ = conn.execute_batch("RELEASE SAVEPOINT sp_comfy_cloud_cfg");
+            Ok(cfg)
+        }
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK TO SAVEPOINT sp_comfy_cloud_cfg; RELEASE SAVEPOINT sp_comfy_cloud_cfg");
+            Err(e)
+        }
+    }
+}
+
+pub fn resolve_remote_comfy_endpoint(conn: &Connection) -> Result<ResolvedRemoteEndpoint, String> {
+    let raw_url = get_setting(conn, SETTING_COMFY_REMOTE_URL)
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    if raw_url.is_empty() {
+        return Err(
+            "Chưa cấu hình địa chỉ Trạm GPU Colab — hãy dán chuỗi URL#Token vào khung Trạm Mây Colab trong tab GpuJobQueue hoặc qua akunarch-mcp."
+                .to_string(),
+        );
+    }
+    let parsed = parse_remote_comfy_url(&raw_url)?;
+    let raw_tok = get_setting(conn, SETTING_COMFY_REMOTE_TOKEN)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && s != REDACTED_COMFY_TOKEN_PLACEHOLDER)
+        .unwrap_or_default();
+    if !raw_tok.is_empty() {
+        validate_remote_comfy_token(&raw_tok)?;
+    }
+    if parsed.is_trycloudflare && raw_tok.is_empty() {
+        return Err(
+            "Đường dẫn trycloudflare.com thiếu khóa bảo mật Bearer Token — hãy bấm Chép dòng kết nối (URL#Token) trên Colab rồi dán lại."
+                .to_string(),
+        );
+    }
+    let auto_shutdown = get_setting(conn, SETTING_COMFY_REMOTE_AUTO_SHUTDOWN)
+        .map(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "false" | "0" | "no"))
+        .unwrap_or(true);
+
+    Ok(ResolvedRemoteEndpoint {
+        parsed,
+        bearer_token: (!raw_tok.is_empty()).then_some(raw_tok),
+        auto_shutdown,
+    })
+}
+
+/// Kiểm tra một job trong `gpu_jobs` có thuộc Làn Remote độc lập (`comfyui` + `comfy_workflow` + `target == "remote"`) hay không.
+pub fn is_remote_comfy_job(worker_kind: &str, payload: &Value) -> bool {
+    worker_kind.trim().eq_ignore_ascii_case("comfyui")
+        && payload
+            .get("mode")
+            .and_then(Value::as_str)
+            .is_some_and(|m| m.trim() == "comfy_workflow")
+        && payload
+            .get("target")
+            .and_then(Value::as_str)
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("remote"))
+}
+
+const FORBIDDEN_PAYLOAD_SECRET_KEYS: &[&str] = &[
+    "remote_url",
+    "comfy_remote_url",
+    "base_url",
+    "comfy_url",
+    "token",
+    "remote_token",
+    "comfy_remote_token",
+    "bearer_token",
+    "authorization",
+    "connection_input",
+];
+
+const REMOTE_COMFY_SQL_CLAUSE: &str = "worker_kind = 'comfyui' \
+    AND COALESCE(json_extract(payload_json, '$.mode'), '') = 'comfy_workflow' \
+    AND LOWER(COALESCE(json_extract(payload_json, '$.target'), '')) = 'remote'";
+
+fn strip_forbidden_secret_keys(obj: &mut serde_json::Map<String, Value>) {
+    obj.retain(|k, _| {
+        !FORBIDDEN_PAYLOAD_SECRET_KEYS
+            .iter()
+            .any(|forbidden| k.eq_ignore_ascii_case(forbidden))
+    });
+}
+
+fn populate_project_slug_from_id(db_path: &Path, project_id: Option<i64>, payload: &mut Value) {
+    let Some(pid) = project_id else {
+        return;
+    };
+    let needs_slug = payload
+        .get("project_slug")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("")
+        .is_empty();
+    if !needs_slug {
+        return;
+    }
+    if let Ok(conn) = open_db_with_retry(db_path) {
+        if let Ok(slug) = conn.query_row(
+            "SELECT slug FROM projects WHERE id = ?1",
+            params![pid],
+            |r| r.get::<_, String>(0),
+        ) {
+            if let Some(obj) = payload.as_object_mut() {
+                obj.insert("project_slug".to_string(), Value::String(slug));
+            }
+        }
+    }
+}
+
+/// Chuẩn hóa và lọc sạch mọi trường URL/Token khỏi `payload` trước khi ghi vào `gpu_jobs.payload_json` trong `akunarch.db`.
+pub fn sanitize_job_payload_for_db(
+    conn: &Connection,
+    worker_kind: &str,
+    raw_payload: &Value,
+) -> Result<Value, String> {
+    let mut payload = if raw_payload.is_object() {
+        raw_payload.clone()
+    } else if raw_payload.is_null() {
+        json!({})
+    } else {
+        return Err("Payload của tác vụ GPU phải là đối tượng JSON.".to_string());
+    };
+
+    if let Some(obj) = payload.as_object_mut() {
+        strip_forbidden_secret_keys(obj);
+
+        let is_comfy_wf = worker_kind.eq_ignore_ascii_case("comfyui")
+            && obj
+                .get("mode")
+                .and_then(Value::as_str)
+                .is_some_and(|m| m.trim() == "comfy_workflow");
+        if is_comfy_wf {
+            match obj.get("target") {
+                Some(v) if !v.is_null() => {
+                    let Some(s) = v.as_str() else {
+                        return Err(
+                            "Trường 'target' của comfy_workflow phải là chuỗi 'local' hoặc 'remote'."
+                                .to_string(),
+                        );
+                    };
+                    let tl = s.trim().to_ascii_lowercase();
+                    if tl != "local" && tl != "remote" {
+                        return Err(
+                            "Trường 'target' của comfy_workflow chỉ chấp nhận 'local' hoặc 'remote' (tuyệt đối không truyền URL hay Token vào payload)."
+                                .to_string(),
+                        );
+                    }
+                    obj.insert("target".to_string(), Value::String(tl));
+                }
+                _ => {
+                    obj.remove("target");
+                    if get_comfy_cloud_config(conn).target == "remote" {
+                        obj.insert("target".to_string(), Value::String("remote".to_string()));
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(payload)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -371,6 +1217,15 @@ pub struct GpuJobQueue {
     gpu_mutex: Arc<Mutex<Option<String>>>,
     wakeup: Arc<Notify>,
     active_jobs_counter: Arc<AtomicUsize>,
+    /// Làn Remote độc lập cho `comfy_workflow` có `"target": "remote"` (0% chặn chéo máy nhà).
+    /// Lưu `(base_url, workflow_key)` gần nhất để giữ nóng model khi chạy nhiều chi tiết cùng họ và gọi `/free` khi đổi workflow (`Ruling #4`).
+    remote_mutex: Arc<Mutex<Option<(String, String)>>>,
+    remote_wakeup: Arc<Notify>,
+    active_remote_jobs_counter: Arc<AtomicUsize>,
+    remote_hold_retry_scheduled: Arc<AtomicBool>,
+    remote_batch_had_failure: Arc<AtomicBool>,
+    /// Các thư mục `out_dir` có `.remote_prompt_id.json` đang giữ `prompt_id` dở dang chờ nối lại trên Colab (chặn tự tắt máy ảo sớm).
+    unsettled_remote_dirs: Arc<std::sync::Mutex<std::collections::HashSet<PathBuf>>>,
     /// B2: báo UI (lib.rs gắn `emit("akunarch://gpu-job-starting")`) nhường VRAM WebGL trước job GPU nặng.
     /// Callback thuần thay vì `tauri::AppHandle` để exe test không kéo DLL giao diện của tauri.
     job_start_notifier: Arc<std::sync::OnceLock<JobStartNotifier>>,
@@ -384,14 +1239,16 @@ pub struct GpuJobQueue {
     filmforge_comfyui_url: Arc<String>,
     /// Cờ chống nhân bản nhiều task `sleep(5s)` khi nhiều job cùng bị hoãn bởi ComfyUI riêng hoặc lỗi DB tạm thời.
     hold_retry_scheduled: Arc<AtomicBool>,
-    /// Cho phép `gpu_cancel_job` hủy ngay cả job đang `'running'` và thu hồi toàn bộ cây tiến trình con.
-    running_cancel: Arc<std::sync::Mutex<Option<(i64, Arc<Notify>, Arc<AtomicBool>)>>>,
+    /// Cho phép `gpu_cancel_job` hủy độc lập cả job đang `'running'` ở Làn Local lẫn Làn Remote mà không đè nhau.
+    running_cancel: Arc<std::sync::Mutex<std::collections::HashMap<i64, (Arc<Notify>, Arc<AtomicBool>)>>>,
     /// Kiểm VRAM trống (nvidia-smi) trước job GPU nặng; tiêm được cho test.
     free_vram_reader: FreeVramReader,
     /// ComfyUI nội bộ của Akunarch (:8187); tiêm được để test không gọi cổng thật.
     internal_comfyui_url: Arc<String>,
     /// Job nặng đang bị giữ vì thiếu VRAM trống, từ lúc nào (để giới hạn thời gian giữ).
     vram_hold_started: Arc<std::sync::Mutex<std::collections::HashMap<i64, std::time::Instant>>>,
+    /// Đợt 2: việc anh đã tick đẩy lên mây, kết nối SSH trong RAM, đồng hồ CU/trần chi (dùng chung với `CloudBridge`).
+    cloud: Arc<CloudLaneState>,
 }
 
 impl GpuJobQueue {
@@ -432,18 +1289,26 @@ impl GpuJobQueue {
             gpu_mutex: Arc::new(Mutex::new(None)),
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new(PERSONAL_COMFYUI_URL.to_string()),
             personal_lock_path: Some(lock_dir.join("personal_comfyui_8189.lock")),
             filmforge_comfyui_url: Arc::new(FILMFORGE_COMFYUI_URL.to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
-            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            running_cancel: Default::default(),
             free_vram_reader: nvidia_smi_free_vram_reader(),
             internal_comfyui_url: Arc::new(INTERNAL_COMFYUI_URL.to_string()),
             vram_hold_started: Default::default(),
+            cloud: Default::default(),
         };
         queue.spawn_worker_loop();
+        queue.spawn_remote_worker_loop();
         queue
     }
 
@@ -463,8 +1328,57 @@ impl GpuJobQueue {
         }
     }
 
+    fn schedule_remote_delayed_wakeup(&self, delay_ms: u64) {
+        if self
+            .remote_hold_retry_scheduled
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            let wakeup = self.remote_wakeup.clone();
+            let flag = self.remote_hold_retry_scheduled.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+                flag.store(false, Ordering::SeqCst);
+                wakeup.notify_one();
+            });
+        }
+    }
+
+    /// Hàng đợi không chạy vòng nền, mọi cổng ComfyUI trỏ vào cổng đóng — chỉ dùng cho test tích hợp Trạm Mây.
+    #[doc(hidden)]
+    pub fn new_detached_for_test(db_path: PathBuf) -> Self {
+        let closed = Arc::new("http://127.0.0.1:9".to_string());
+        Self {
+            db_path,
+            gpu_mutex: Arc::new(Mutex::new(None)),
+            wakeup: Arc::new(Notify::new()),
+            active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
+            job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
+            personal_comfyui_url: closed.clone(),
+            personal_lock_path: None,
+            filmforge_comfyui_url: closed.clone(),
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Default::default(),
+            free_vram_reader: nvidia_smi_free_vram_reader(),
+            internal_comfyui_url: closed,
+            vram_hold_started: Default::default(),
+            cloud: Default::default(),
+        }
+    }
+
     pub fn default_live() -> Self {
         Self::new(akunarch_db_path())
+    }
+
+    pub fn db_path(&self) -> &Path {
+        &self.db_path
     }
 
     pub fn set_job_start_notifier(&self, notify: JobStartNotifier) {
@@ -479,6 +1393,10 @@ impl GpuJobQueue {
         self.active_jobs_counter.load(Ordering::SeqCst)
     }
 
+    pub fn active_remote_concurrent_count(&self) -> usize {
+        self.active_remote_jobs_counter.load(Ordering::SeqCst)
+    }
+
     fn spawn_worker_loop(&self) {
         let this = self.clone();
         tauri::async_runtime::spawn(async move {
@@ -491,6 +1409,402 @@ impl GpuJobQueue {
         });
     }
 
+    fn spawn_remote_worker_loop(&self) {
+        let this = self.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                let processed_one = this.try_process_next_remote_job().await;
+                if !processed_one {
+                    this.remote_wakeup.notified().await;
+                }
+            }
+        });
+    }
+
+    pub fn get_cloud_config(&self) -> Result<ComfyCloudConfig, String> {
+        let conn = open_db_with_retry(&self.db_path)?;
+        Ok(get_comfy_cloud_config(&conn))
+    }
+
+    pub fn cloud(&self) -> &Arc<CloudLaneState> {
+        &self.cloud
+    }
+
+    pub fn wake_remote_lane(&self) {
+        self.remote_wakeup.notify_one();
+    }
+
+    /// Anh tick + bấm `☁️ Đẩy lên mây`: chỉ những việc này mới được Làn Remote nhận (không bao giờ tự đẩy tất cả).
+    pub fn approve_remote_jobs(&self, ids: &[i64]) -> usize {
+        if !self.cloud.has_pending_work() && self.active_remote_jobs_counter.load(Ordering::SeqCst) == 0 {
+            self.remote_batch_had_failure.store(false, Ordering::SeqCst);
+        }
+        let n = self.cloud.approve(ids);
+        self.remote_wakeup.notify_one();
+        self.cloud.notify_change();
+        n
+    }
+
+    fn remote_job_ids_with_status(&self, status: &str) -> Vec<i64> {
+        let Ok(conn) = open_db_with_retry(&self.db_path) else {
+            return Vec::new();
+        };
+        queued_or_running_remote_ids(&conn, status)
+    }
+
+    /// Mẻ đang mở có việc lỗi → không tự trả máy (anh đẩy lại hoặc bấm Dừng & trả máy).
+    pub fn remote_batch_failed(&self) -> bool {
+        self.remote_batch_had_failure.load(Ordering::SeqCst)
+    }
+
+    /// Việc Làn Colab đang chờ đẩy + kết quả `.glb` chờ duyệt (không phụ thuộc giới hạn danh sách hàng đợi chung).
+    pub fn list_cloud_remote_jobs(&self) -> Result<Vec<GpuJobRow>, String> {
+        let conn = open_db_with_retry(&self.db_path)?;
+        let sql = format!(
+            "SELECT id FROM gpu_jobs WHERE ({REMOTE_COMFY_SQL_CLAUSE})
+               AND (status IN ('queued', 'running')
+                    OR (status = 'completed' AND json_extract(payload_json, '$.cloud_review') = 'pending'))
+             ORDER BY id DESC LIMIT 500"
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| format!("Lỗi đọc việc Làn Colab: {e}"))?;
+        let ids: Vec<i64> = stmt
+            .query_map([], |r| r.get::<_, i64>(0))
+            .map_err(|e| format!("Lỗi đọc việc Làn Colab: {e}"))?
+            .flatten()
+            .collect();
+        ids.into_iter().map(|id| get_gpu_job_by_id(&conn, id)).collect()
+    }
+
+    pub fn running_remote_job_ids(&self) -> Vec<i64> {
+        self.remote_job_ids_with_status("running")
+    }
+
+    /// Bỏ khỏi danh sách đã đẩy những việc anh đã hủy (không còn `queued`).
+    fn prune_approved(&self, conn: &Connection) {
+        let queued: std::collections::HashSet<i64> =
+            queued_or_running_remote_ids(conn, "queued").into_iter().collect();
+        self.cloud.retain_approved(&|id| queued.contains(&id));
+    }
+
+    /// SSH: kết nối chỉ nằm trong RAM (cầu nối vừa báo `ready`); dán tay: đọc URL#Token đã lưu.
+    pub fn resolve_lane_endpoint(&self, conn: &Connection) -> Result<ResolvedRemoteEndpoint, String> {
+        // Phiên SSH đang mở thì luôn dùng nó, kể cả khi cài đặt vừa bị đổi.
+        if let Some(ep) = self.cloud.ephemeral() {
+            return Ok(ep);
+        }
+        if get_comfy_cloud_config(conn).connect_mode == "manual" {
+            return resolve_remote_comfy_endpoint(conn);
+        }
+        self.cloud.ephemeral().ok_or_else(|| {
+            "Trạm mây (SSH tự động) chưa sẵn sàng — tick việc rồi bấm ☁️ Đẩy lên mây trong thẻ Trạm Mây.".to_string()
+        })
+    }
+
+    /// Hết việc anh đã đẩy (TRELLIS.2 + KTX2): trả máy ngay, hoặc giữ máy chờ duyệt `keep_alive_min` phút (SSH).
+    pub async fn release_cloud_when_idle(&self, reason: &str) {
+        let decision = {
+            let Ok(conn) = open_db_with_retry(&self.db_path) else {
+                return;
+            };
+            self.prune_approved(&conn);
+            if self.cloud.has_pending_work()
+                || self.active_remote_jobs_counter.load(Ordering::SeqCst) > 0
+                || self.remote_batch_had_failure.load(Ordering::SeqCst)
+            {
+                return;
+            }
+            let Ok(ep) = self.resolve_lane_endpoint(&conn) else {
+                return;
+            };
+            let unsettled_empty = {
+                let mut guard = self
+                    .unsettled_remote_dirs
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                guard.retain(|dir| has_live_resumable_entries(dir, &ep.parsed.base_url));
+                guard.is_empty()
+            };
+            if !unsettled_empty {
+                return;
+            }
+            let cfg = get_comfy_cloud_config(&conn);
+            if cfg.connect_mode == "manual" {
+                if !ep.auto_shutdown {
+                    return;
+                }
+                (ep, 0)
+            } else {
+                (ep, cfg.keep_alive_min)
+            }
+        };
+        let (ep, keep_min) = decision;
+        if keep_min == 0 {
+            if let Ok(mut g) = self.remote_mutex.try_lock() {
+                *g = None;
+            }
+            if let Err(e) = shutdown_remote_comfy_endpoint(&ep, reason).await {
+                eprintln!("[gpu_queue] Lưu ý khi tự tắt Colab sau khi xong việc: {e}");
+            }
+            self.cloud.reset_meter();
+            self.cloud.notify_change();
+            return;
+        }
+        let epoch = self.cloud.keepalive_epoch();
+        self.cloud
+            .set_keep_alive_until(Some(Utc::now().timestamp() as f64 + keep_min as f64 * 60.0));
+        self.cloud.notify_change();
+        let this = self.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(keep_min as u64 * 60)).await;
+            let still_idle = this.cloud.keepalive_epoch() == epoch
+                && !this.cloud.has_pending_work()
+                && this.active_remote_jobs_counter.load(Ordering::SeqCst) == 0;
+            if !still_idle {
+                return;
+            }
+            this.cloud.set_keep_alive_until(None);
+            let ep = open_db_with_retry(&this.db_path)
+                .ok()
+                .and_then(|conn| this.resolve_lane_endpoint(&conn).ok());
+            if let Some(ep) = ep {
+                if let Ok(mut g) = this.remote_mutex.try_lock() {
+                    *g = None;
+                }
+                let _ = shutdown_remote_comfy_endpoint(&ep, "akunarch_keepalive_expired").await;
+                this.cloud.reset_meter();
+            }
+            this.cloud.notify_change();
+        });
+    }
+
+    /// `✅ Gắn vào công trình`: chép `.glb` đã duyệt vào `projects/<slug>/parts/<tên>.glb` (nơi `import_sculpt` đọc).
+    /// Chưa duyệt thì kết quả chỉ nằm ở `comfy/`, Blender không lấy được.
+    pub fn approve_cloud_result(
+        &self,
+        job_id: i64,
+        part_name: Option<String>,
+        overwrite: bool,
+    ) -> Result<CloudReviewResult, String> {
+        let conn = open_db_with_retry(&self.db_path)?;
+        let job = get_gpu_job_by_id(&conn, job_id)?;
+        if !is_remote_comfy_job(&job.worker_kind, &job.payload) {
+            return Err("Chỉ duyệt được kết quả đúc trên Làn Colab.".to_string());
+        }
+        if job.status != "completed" {
+            return Err(format!("Việc #{job_id} chưa xong (đang {}).", job.status));
+        }
+        match job.payload.get("cloud_review").and_then(Value::as_str) {
+            Some("pending") => {}
+            Some("approved") => return Err(format!("Việc #{job_id} đã gắn vào công trình rồi.")),
+            _ => return Err(format!("Kết quả việc #{job_id} không ở trạng thái chờ duyệt.")),
+        }
+        let out = PathBuf::from(&job.output_path);
+        if !out.is_file() || !out.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("glb")) {
+            return Err(format!("Không thấy tệp .glb kết quả: {}", job.output_path));
+        }
+        let slug = job
+            .payload
+            .get("project_slug")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or("Việc này chưa gắn dự án nên không biết gắn vào công trình nào.")?;
+        let proj = crate::projects::get_project_by_slug(&conn, slug)?
+            .ok_or_else(|| format!("Không thấy dự án '{slug}'."))?;
+        let raw_name = part_name
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                job.payload
+                    .get("prefix")
+                    .and_then(Value::as_str)
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+            })
+            .unwrap_or_else(|| out.file_stem().and_then(|s| s.to_str()).unwrap_or("part").to_string());
+        let name = sanitize_part_name(&raw_name)?;
+        let parts_dir = Path::new(&proj.folder_path).join("parts");
+        std::fs::create_dir_all(&parts_dir).map_err(|e| format!("Không tạo được thư mục parts/: {e}"))?;
+        let dest = parts_dir.join(format!("{name}.glb"));
+        let mut archived_previous = None;
+        if dest.is_file() {
+            if !overwrite {
+                return Err(format!(
+                    "Đã có parts/{name}.glb — xác nhận ghi đè (bản cũ cất vào parts/_history/) hoặc đặt tên khác."
+                ));
+            }
+            let hist = parts_dir.join("_history");
+            std::fs::create_dir_all(&hist).map_err(|e| format!("Không tạo được parts/_history/: {e}"))?;
+            let ts = Utc::now().format("%Y%m%d_%H%M%S");
+            let archived = hist.join(format!("{name}.{ts}.glb"));
+            std::fs::rename(&dest, &archived).map_err(|e| format!("Không cất được bản cũ: {e}"))?;
+            archived_previous = Some(archived.to_string_lossy().to_string());
+        }
+        let tmp = parts_dir.join(format!(".{name}.glb.tmp"));
+        std::fs::copy(&out, &tmp).map_err(|e| format!("Không chép được .glb vào parts/: {e}"))?;
+        std::fs::rename(&tmp, &dest).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("Không đặt được .glb vào parts/: {e}")
+        })?;
+
+        let mut payload = job.payload.clone();
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("cloud_review".to_string(), json!("approved"));
+            obj.insert("approved_part_path".to_string(), json!(dest.to_string_lossy()));
+        }
+        conn.execute(
+            "UPDATE gpu_jobs SET payload_json = ?2, updated_at = ?3 WHERE id = ?1",
+            params![job_id, payload.to_string(), Utc::now().to_rfc3339()],
+        )
+        .map_err(|e| format!("Không lưu được trạng thái duyệt: {e}"))?;
+        Ok(CloudReviewResult {
+            job: get_gpu_job_by_id(&conn, job_id)?,
+            part_path: dest.to_string_lossy().to_string(),
+            archived_previous,
+        })
+    }
+
+    /// `↩️ Đúc lại`: xếp việc mới (chờ anh tick đẩy) với ảnh mới và/hoặc seed mới; bản cũ đánh dấu `rejected`, không xóa.
+    pub fn recast_cloud_result(
+        &self,
+        job_id: i64,
+        image: Option<String>,
+        seed: Option<i64>,
+    ) -> Result<GpuJobRow, String> {
+        let conn = open_db_with_retry(&self.db_path)?;
+        let job = get_gpu_job_by_id(&conn, job_id)?;
+        if !is_remote_comfy_job(&job.worker_kind, &job.payload) {
+            return Err("Chỉ đúc lại được việc trên Làn Colab.".to_string());
+        }
+        if !matches!(job.status.as_str(), "completed" | "failed" | "cancelled") {
+            return Err(format!("Việc #{job_id} đang {} — chờ xong rồi mới đúc lại.", job.status));
+        }
+        let mut payload = job.payload.clone();
+        let obj = payload.as_object_mut().ok_or("Payload việc cũ không hợp lệ.")?;
+        for k in ["cloud_review", "approved_part_path", "worker_vram_peak_mb", "recast_of"] {
+            obj.remove(k);
+        }
+        if let Some(img) = image.map(|s| strip_matching_quotes(&s).to_string()).filter(|s| !s.is_empty()) {
+            if !Path::new(&img).is_file() {
+                return Err(format!("Không thấy ảnh mới: {img}"));
+            }
+            obj.insert("image".to_string(), json!(img));
+        }
+        let wf = obj.get("workflow").and_then(Value::as_str).unwrap_or("").to_string();
+        let seed_nodes = ksampler_seed_nodes(Path::new(&wf));
+        if !seed_nodes.is_empty() {
+            let new_seed = seed
+                .filter(|v| *v >= 0)
+                .unwrap_or_else(|| i64::from(Utc::now().timestamp_subsec_nanos() % 2_147_483_647));
+            let mut sets: Vec<Value> = obj
+                .get("set")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|v| {
+                    v.as_str()
+                        .is_none_or(|s| !seed_nodes.iter().any(|n| s.starts_with(&format!("{n}.seed="))))
+                })
+                .collect();
+            for n in &seed_nodes {
+                sets.push(json!(format!("{n}.seed={new_seed}")));
+            }
+            obj.insert("set".to_string(), Value::Array(sets));
+            obj.insert("recast_seed".to_string(), json!(new_seed));
+        }
+        obj.insert("recast_of".to_string(), json!(job_id));
+        obj.insert("target".to_string(), json!("remote"));
+
+        if job.payload.get("cloud_review").and_then(Value::as_str) == Some("pending") {
+            let mut old = job.payload.clone();
+            if let Some(o) = old.as_object_mut() {
+                o.insert("cloud_review".to_string(), json!("rejected"));
+            }
+            let _ = conn.execute(
+                "UPDATE gpu_jobs SET payload_json = ?2, updated_at = ?3 WHERE id = ?1",
+                params![job_id, old.to_string(), Utc::now().to_rfc3339()],
+            );
+        }
+        drop(conn);
+        self.enqueue(EnqueueGpuJobInput {
+            project_id: job.project_id,
+            worker_kind: "comfyui".to_string(),
+            payload,
+        })
+    }
+
+    pub fn save_cloud_config(&self, input: SaveComfyCloudConfigInput) -> Result<ComfyCloudConfig, String> {
+        let conn = open_db_with_retry(&self.db_path)?;
+        if self.cloud.session_live() {
+            let cur = get_comfy_cloud_config(&conn).connect_mode;
+            let changes_mode = input.connect_mode.as_deref().is_some_and(|m| !m.trim().eq_ignore_ascii_case(&cur))
+                || input.connection_input.as_deref().is_some_and(|s| !s.trim().is_empty())
+                || input.remote_url.as_deref().is_some_and(|s| !s.trim().is_empty());
+            if changes_mode {
+                return Err("Đang có lượt mây chạy — bấm ⏹ Dừng & trả máy trước khi đổi cách nối mây.".to_string());
+            }
+        }
+        let prev_url = get_comfy_cloud_config(&conn).remote_url;
+        let saved = save_comfy_cloud_config(&conn, input)?;
+        if saved.remote_url != prev_url {
+            self.remote_batch_had_failure.store(false, Ordering::SeqCst);
+            self.unsettled_remote_dirs
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clear();
+        }
+        Ok(saved)
+    }
+
+    pub async fn probe_cloud_endpoint(&self) -> Result<ComfyCloudProbeResult, String> {
+        let this = self.clone();
+        let (cfg, ep_res) = tokio::task::spawn_blocking(move || -> Result<_, String> {
+            let conn = open_db_with_retry(&this.db_path)?;
+            Ok((get_comfy_cloud_config(&conn), this.resolve_lane_endpoint(&conn)))
+        })
+        .await
+        .map_err(|e| format!("Lỗi đọc cấu hình Trạm Mây: {e}"))??;
+
+        let ep = ep_res?;
+        probe_remote_comfy_endpoint(&ep, &cfg.target).await
+    }
+
+    pub async fn shutdown_cloud_endpoint(
+        &self,
+        reason: Option<String>,
+        force: bool,
+    ) -> Result<ComfyCloudShutdownResult, String> {
+        let this = self.clone();
+        let ep = tokio::task::spawn_blocking(move || -> Result<ResolvedRemoteEndpoint, String> {
+            let conn = open_db_with_retry(&this.db_path)?;
+            if !force {
+                let active_remote = count_active_or_queued_remote_jobs(&conn);
+                if active_remote > 0 {
+                    return Err(format!(
+                        "Đang có {active_remote} tác vụ trên Làn Remote đang chạy hoặc chờ — hãy bấm Dừng/Hủy tác vụ đó trước khi tắt Colab để không mất kết quả dở dang."
+                    ));
+                }
+            }
+            this.resolve_lane_endpoint(&conn)
+        })
+        .await
+        .map_err(|e| format!("Lỗi đọc cấu hình tắt Trạm Mây: {e}"))??;
+
+        let clean_reason = reason
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("akunarch_manual");
+        let out = shutdown_remote_comfy_endpoint(&ep, clean_reason).await?;
+        self.remote_batch_had_failure.store(false, Ordering::SeqCst);
+        self.unsettled_remote_dirs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        Ok(out)
+    }
+
     pub fn enqueue(&self, input: EnqueueGpuJobInput) -> Result<GpuJobRow, String> {
         let worker_kind = input.worker_kind.trim().to_ascii_lowercase();
         if !VALID_WORKER_KINDS.contains(&worker_kind.as_str()) {
@@ -501,10 +1815,21 @@ impl GpuJobQueue {
             ));
         }
         let conn = open_db_with_retry(&self.db_path)?;
+        let sanitized_payload = sanitize_job_payload_for_db(&conn, &worker_kind, &input.payload)?;
+        let is_remote = is_remote_comfy_job(&worker_kind, &sanitized_payload);
+
+        // Khi bắt đầu một mẻ mới trên Làn Remote (không còn job nào đang chạy hoặc xếp hàng),
+        // đặt lại cờ lỗi mẻ trước để lần thử lại thành công vẫn tự tắt Colab khi xong hết.
+        if is_remote
+            && self.active_remote_jobs_counter.load(Ordering::SeqCst) == 0
+            && count_queued_remote_jobs(&conn) == 0
+        {
+            self.remote_batch_had_failure.store(false, Ordering::SeqCst);
+        }
+
         let resolved_project_id = match input.project_id {
             Some(pid) => Some(pid),
-            None => input
-                .payload
+            None => sanitized_payload
                 .get("project_slug")
                 .and_then(Value::as_str)
                 .map(str::trim)
@@ -519,7 +1844,7 @@ impl GpuJobQueue {
                 }),
         };
         let now = Utc::now().to_rfc3339();
-        let payload_str = serde_json::to_string(&input.payload).unwrap_or_else(|_| "{}".to_string());
+        let payload_str = serde_json::to_string(&sanitized_payload).unwrap_or_else(|_| "{}".to_string());
 
         conn.execute(
             "INSERT INTO gpu_jobs (
@@ -533,7 +1858,11 @@ impl GpuJobQueue {
 
         let job_id = conn.last_insert_rowid();
         let row = get_gpu_job_by_id(&conn, job_id)?;
-        self.wakeup.notify_one();
+        if is_remote {
+            self.remote_wakeup.notify_one();
+        } else {
+            self.wakeup.notify_one();
+        }
         Ok(row)
     }
 
@@ -565,14 +1894,10 @@ impl GpuJobQueue {
                 .running_cancel
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            if let Some((active_id, ref notify, ref flag)) = *guard {
-                if active_id == job_id {
-                    flag.store(true, Ordering::SeqCst);
-                    notify.notify_waiters();
-                    true
-                } else {
-                    false
-                }
+            if let Some((ref notify, ref flag)) = guard.get(&job_id) {
+                flag.store(true, Ordering::SeqCst);
+                notify.notify_waiters();
+                true
             } else {
                 false
             }
@@ -648,6 +1973,50 @@ impl GpuJobQueue {
         )
     }
 
+    fn claim_queued_job_row(
+        &self,
+        job_id: i64,
+    ) -> Result<Option<(Arc<Notify>, Arc<AtomicBool>)>, ()> {
+        // REM-23: gán running_cancel NGAY TRƯỚC khi UPDATE status = 'running' để cancel_job không bị khe hở giữa DB và token.
+        let cancel_notify = Arc::new(Notify::new());
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+        {
+            let mut rg = self
+                .running_cancel
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            rg.insert(job_id, (cancel_notify.clone(), cancel_flag.clone()));
+        }
+        // BUG-04: chỉ chuyển sang 'running' nếu dòng vẫn đang ở 'queued' (tránh chạy nhầm job vừa bị hủy)
+        let claimed_rows = match open_db_with_retry(&self.db_path) {
+            Ok(conn) => {
+                let now = Utc::now().to_rfc3339();
+                conn.execute(
+                    "UPDATE gpu_jobs
+                     SET status = 'running', progress_pct = 15.0, error_log = '', updated_at = ?2
+                     WHERE id = ?1 AND status = 'queued'",
+                    params![job_id, now],
+                )
+                .unwrap_or(0)
+            }
+            Err(_) => {
+                self.running_cancel
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&job_id);
+                return Err(());
+            }
+        };
+        if claimed_rows == 0 {
+            self.running_cancel
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&job_id);
+            return Ok(None);
+        }
+        Ok(Some((cancel_notify, cancel_flag)))
+    }
+
     /// Acquires the single GPU supervisor mutex, guarantees exclusive execution,
     /// switches VRAM cleanly when changing heavy worker families, and updates `gpu_jobs`.
     pub async fn try_process_next_queued_job(&self) -> bool {
@@ -658,13 +2027,15 @@ impl GpuJobQueue {
                 self.schedule_delayed_wakeup(2000);
                 return false;
             };
-            let Ok(mut stmt) = conn.prepare(
+            let sql = format!(
                 "SELECT id, project_id, worker_kind, payload_json
                  FROM gpu_jobs
                  WHERE status = 'queued'
+                   AND NOT ({REMOTE_COMFY_SQL_CLAUSE})
                  ORDER BY id ASC
-                 LIMIT 32",
-            ) else {
+                 LIMIT 32"
+            );
+            let Ok(mut stmt) = conn.prepare(&sql) else {
                 self.schedule_delayed_wakeup(2000);
                 return false;
             };
@@ -757,70 +2128,16 @@ impl GpuJobQueue {
             return false;
         };
 
-        // Automatically resolve `project_id` -> `project_slug` when UI dispatches via project_id
-        if let Some(pid) = project_id {
-            let needs_slug = payload
-                .get("project_slug")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .unwrap_or("")
-                .is_empty();
-            if needs_slug {
-                if let Ok(conn) = open_db_with_retry(&self.db_path) {
-                    if let Ok(slug) = conn.query_row(
-                        "SELECT slug FROM projects WHERE id = ?1",
-                        params![pid],
-                        |r| r.get::<_, String>(0),
-                    ) {
-                        if let Some(obj) = payload.as_object_mut() {
-                            obj.insert("project_slug".to_string(), Value::String(slug));
-                        }
-                    }
-                }
-            }
-        }
+        populate_project_slug_from_id(&self.db_path, project_id, &mut payload);
 
-        // REM-23: gán running_cancel NGAY TRƯỚC khi UPDATE status = 'running' để cancel_job không bị khe hở giữa DB và token.
-        let cancel_notify = Arc::new(Notify::new());
-        let cancel_flag = Arc::new(AtomicBool::new(false));
-        {
-            let mut rg = self
-                .running_cancel
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            *rg = Some((job_id, cancel_notify.clone(), cancel_flag.clone()));
-        }
-
-        // BUG-04: chỉ chuyển sang 'running' nếu dòng vẫn đang ở 'queued' (tránh chạy nhầm job vừa bị hủy trong lúc chờ probe :8189/:8188)
-        let claimed_rows = match open_db_with_retry(&self.db_path) {
-            Ok(conn) => {
-                let now = Utc::now().to_rfc3339();
-                conn.execute(
-                    "UPDATE gpu_jobs
-                     SET status = 'running', progress_pct = 15.0, error_log = '', updated_at = ?2
-                     WHERE id = ?1 AND status = 'queued'",
-                    params![job_id, now],
-                )
-                .unwrap_or(0)
-            }
-            Err(_) => {
-                let mut rg = self
-                    .running_cancel
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner());
-                *rg = None;
+        let (cancel_notify, cancel_flag) = match self.claim_queued_job_row(job_id) {
+            Ok(Some(pair)) => pair,
+            Ok(None) => return true,
+            Err(()) => {
                 self.schedule_delayed_wakeup(2000);
                 return false;
             }
         };
-        if claimed_rows == 0 {
-            let mut rg = self
-                .running_cancel
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            *rg = None;
-            return true;
-        }
 
         let cancel_token = WorkerCancelToken {
             notify: cancel_notify.clone(),
@@ -886,7 +2203,7 @@ impl GpuJobQueue {
                 .running_cancel
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            *rg = None;
+            rg.remove(&job_id);
         }
         let was_cancelled = cancel_flag.load(Ordering::SeqCst)
             || matches!(&exec_result, Err(m) if m == CANCELLED_SENTINEL);
@@ -999,111 +2316,361 @@ impl GpuJobQueue {
         true
     }
 
+    /// Làn Remote độc lập (`remote_mutex`) dành riêng cho `comfy_workflow` có `"target": "remote"`:
+    /// - Không khóa `gpu_mutex` (chạy song song với Blender / Hunyuan3D nội bộ).
+    /// - Không bị chặn bởi `:8189`, `:8188` hay `nvidia-smi` máy nhà.
+    /// - Không phát `job_start_notifier` (không tháo sân khấu WebGL 3D đang mở), không gọi `/free` hay `/interrupt` lên `:8187`.
+    /// - Đọc URL & Bearer Token từ `studio_settings` tại thời điểm chạy, truyền khóa qua biến môi trường `AKUNARCH_COMFY_TOKEN`.
+    /// - Giữ nóng mô hình cùng workflow trên Colab (`Ruling #4`), chỉ gọi `POST /free` khi đổi sang file workflow khác hoặc có `release_vram_after = true`.
+    /// - Khi xử lý xong hết hàng đợi Remote (không có job lỗi hay `prompt_id` dở dang chờ nối lại và `auto_shutdown == true`), tự gửi `POST /selorson/shutdown` kèm `{"reason": "akunarch_done"}`.
+    pub async fn try_process_next_remote_job(&self) -> bool {
+        let mut last_remote_guard = self.remote_mutex.lock().await;
+
+        // Đợt 2: chỉ nhận việc anh đã tick đẩy; SSH chưa `ready` thì chờ cầu nối đánh thức; chạm trần chi thì dừng hỏi anh.
+        let candidate: Option<(i64, Option<i64>, String, Value)> = {
+            let Ok(conn) = open_db_with_retry(&self.db_path) else {
+                self.schedule_remote_delayed_wakeup(2000);
+                return false;
+            };
+            self.prune_approved(&conn);
+            let approved = self.cloud.approved_ids();
+            if approved.is_empty() {
+                return false;
+            }
+            if get_comfy_cloud_config(&conn).connect_mode != "manual" && self.cloud.ephemeral().is_none() {
+                return false;
+            }
+            if self.cloud.check_budget_pause() {
+                self.cloud.notify_change();
+                return false;
+            }
+            let sql = format!(
+                "SELECT id, project_id, worker_kind, payload_json
+                 FROM gpu_jobs
+                 WHERE status = 'queued'
+                   AND ({REMOTE_COMFY_SQL_CLAUSE})
+                 ORDER BY id ASC"
+            );
+            let Ok(mut stmt) = conn.prepare(&sql) else {
+                self.schedule_remote_delayed_wakeup(2000);
+                return false;
+            };
+            let rows = stmt.query_map([], |r| {
+                let id: i64 = r.get(0)?;
+                let project_id: Option<i64> = r.get(1)?;
+                let worker_kind: String = r.get(2)?;
+                let payload_str: String = r.get(3)?;
+                let payload: Value = serde_json::from_str(&payload_str).unwrap_or_else(|_| json!({}));
+                Ok((id, project_id, worker_kind, payload))
+            });
+            rows.ok()
+                .and_then(|it| it.flatten().find(|(id, ..)| approved.contains(id)))
+        };
+
+        let Some((job_id, project_id, worker_kind, mut payload)) = candidate else {
+            return false;
+        };
+
+        populate_project_slug_from_id(&self.db_path, project_id, &mut payload);
+
+        let (cancel_notify, cancel_flag) = match self.claim_queued_job_row(job_id) {
+            Ok(Some(pair)) => pair,
+            Ok(None) => return true,
+            Err(()) => {
+                self.schedule_remote_delayed_wakeup(2000);
+                return false;
+            }
+        };
+
+        let cancel_token = WorkerCancelToken {
+            notify: cancel_notify.clone(),
+            cancelled: cancel_flag.clone(),
+            personal_comfyui_url: String::new(),
+            personal_lock_path: None,
+            filmforge_comfyui_url: String::new(),
+            warnings: Default::default(),
+        };
+        let job_warnings = cancel_token.warnings.clone();
+
+        let prev_remote = self.active_remote_jobs_counter.fetch_add(1, Ordering::SeqCst);
+        debug_assert_eq!(prev_remote, 0, "Remote-Mutex Supervisor violated!");
+        // Bỏ khỏi danh sách đã đẩy SAU khi tăng bộ đếm, để lệnh trả máy không chen vào khe giữa.
+        self.cloud.remove_approved(job_id);
+
+        let resolved_ep = open_db_with_retry(&self.db_path)
+            .and_then(|conn| self.resolve_lane_endpoint(&conn));
+        let out_dir_res = resolve_comfy_out_dir(&self.db_path, &payload);
+        let cur_wf_key = payload
+            .get("workflow")
+            .and_then(Value::as_str)
+            .map(|s| s.trim().to_ascii_lowercase())
+            .unwrap_or_default();
+        let release_after = payload
+            .get("release_vram_after")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+
+        let exec_result = match (&resolved_ep, &out_dir_res) {
+            (Ok(ep), Ok(out_dir)) => {
+                if let Some((ref prev_base, ref prev_wf)) = *last_remote_guard {
+                    if prev_base == &ep.parsed.base_url
+                        && !prev_wf.is_empty()
+                        && !cur_wf_key.is_empty()
+                        && prev_wf != &cur_wf_key
+                    {
+                        free_remote_comfyui(ep).await;
+                    }
+                }
+                let res =
+                    execute_remote_comfy_workflow(job_id, &payload, ep, out_dir, &cancel_token)
+                        .await;
+                *last_remote_guard = if release_after {
+                    None
+                } else {
+                    Some((ep.parsed.base_url.clone(), cur_wf_key))
+                };
+                res
+            }
+            (Err(e), _) => Err(e.clone()),
+            (_, Err(e)) => Err(e.clone()),
+        };
+
+        {
+            let mut rg = self
+                .running_cancel
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            rg.remove(&job_id);
+        }
+
+        let was_cancelled = cancel_flag.load(Ordering::SeqCst)
+            || matches!(&exec_result, Err(m) if m == CANCELLED_SENTINEL);
+
+        if was_cancelled {
+            if let Ok(ref out_dir) = out_dir_res {
+                cleanup_cancelled_remote_job_files(out_dir, job_id);
+            }
+            if let Ok(ref ep) = resolved_ep {
+                interrupt_remote_comfyui(ep).await;
+            }
+        } else if exec_result.is_err() {
+            self.remote_batch_had_failure.store(true, Ordering::SeqCst);
+            if let (Ok(ep), Ok(out_dir)) = (&resolved_ep, &out_dir_res) {
+                if has_live_resumable_entries(out_dir, &ep.parsed.base_url) {
+                    self.unsettled_remote_dirs
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(out_dir.clone());
+                }
+            }
+        }
+
+        self.active_remote_jobs_counter.fetch_sub(1, Ordering::SeqCst);
+
+        // Kết quả `.glb` từ mây về ở trạng thái chờ anh duyệt (xoay coi 4 góc → Gắn / Đúc lại).
+        if !was_cancelled {
+            if let (Ok(out), Some(obj)) = (&exec_result, payload.as_object_mut()) {
+                if out.to_ascii_lowercase().ends_with(".glb") {
+                    obj.insert("cloud_review".to_string(), json!("pending"));
+                }
+            }
+        }
+
+        // Làn Remote chiếm 0 MB VRAM máy nhà; đảm bảo tuyệt đối không đóng băng URL/Token vào payload_json
+        if let Some(obj) = payload.as_object_mut() {
+            strip_forbidden_secret_keys(obj);
+            obj.insert("worker_vram_peak_mb".to_string(), json!(0));
+        }
+        let tok_for_redact = resolved_ep
+            .as_ref()
+            .ok()
+            .and_then(|ep| ep.bearer_token.as_deref());
+
+        let slug_for_notify = payload
+            .get("project_slug")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+
+        let final_status = if was_cancelled {
+            "cancelled"
+        } else if exec_result.is_ok() {
+            "completed"
+        } else {
+            "failed"
+        };
+
+        if let Ok(conn) = open_db_with_retry(&self.db_path) {
+            let now = Utc::now().to_rfc3339();
+            if was_cancelled {
+                let _ = conn.execute(
+                    "UPDATE gpu_jobs
+                     SET status = 'cancelled', vram_peak_mb = 0,
+                         error_log = 'Đã hủy tác vụ trên Làn Remote và ngắt tiến trình trên Colab.',
+                         updated_at = ?2, payload_json = ?3
+                     WHERE id = ?1",
+                    params![job_id, now, payload.to_string()],
+                );
+            } else {
+                match &exec_result {
+                    Ok(output_path) => {
+                        let raw_warn = format_job_warnings(
+                            &job_warnings.lock().unwrap_or_else(|e| e.into_inner()),
+                        );
+                        let clean_warn = redact_comfy_secrets(&raw_warn, tok_for_redact);
+                        let _ = conn.execute(
+                            "UPDATE gpu_jobs
+                             SET status = 'completed', progress_pct = 100.0, vram_peak_mb = 0,
+                                 output_path = ?2, error_log = ?5, updated_at = ?3, payload_json = ?4
+                             WHERE id = ?1",
+                            params![job_id, output_path, now, payload.to_string(), clean_warn],
+                        );
+                    }
+                    Err(err_msg) => {
+                        let clean_err = redact_comfy_secrets(err_msg, tok_for_redact);
+                        let _ = conn.execute(
+                            "UPDATE gpu_jobs
+                             SET status = 'failed', vram_peak_mb = 0, error_log = ?2, updated_at = ?3,
+                                 payload_json = ?4
+                             WHERE id = ?1",
+                            params![job_id, clean_err, now, payload.to_string()],
+                        );
+                    }
+                }
+            }
+        }
+
+        if let Some(notify_done) = self.job_finish_notifier.get() {
+            let _ = notify_done(json!({
+                "job_id": job_id,
+                "kind": worker_kind,
+                "mode": "comfy_workflow",
+                "target": "remote",
+                "status": final_status,
+                "project_slug": slug_for_notify,
+            }));
+        }
+
+        // Job thành công và hết việc anh đã đẩy (không có job lỗi hay prompt_id dở dang chờ nối lại):
+        // trả máy ngay (`POST /selorson/shutdown` `akunarch_done`) hoặc giữ máy chờ duyệt theo cài đặt.
+        if !was_cancelled && exec_result.is_ok() {
+            drop(last_remote_guard);
+            self.release_cloud_when_idle("akunarch_done").await;
+        }
+        self.cloud.notify_change();
+
+        true
+    }
+
     pub async fn hardware_report(&self) -> HardwareStackReport {
         let vram = probe_vram_with_app().await;
         let active_mutex_locked = self.gpu_mutex.try_lock().is_err();
+        let remote_mutex_locked = self.remote_mutex.try_lock().is_err();
         let db_path = self.db_path.clone();
 
-        let (queued_count, running_count, tools) = tokio::task::spawn_blocking(move || {
-            let (q_cnt, r_cnt) = open_akunarch_db_at(&db_path)
-                .ok()
-                .map(|conn| {
-                    let q: i64 = conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM gpu_jobs WHERE status = 'queued'",
-                            [],
-                            |r| r.get(0),
-                        )
-                        .unwrap_or(0);
-                    let r: i64 = conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM gpu_jobs WHERE status = 'running'",
-                            [],
-                            |r| r.get(0),
-                        )
-                        .unwrap_or(0);
-                    (q, r)
-                })
-                .unwrap_or((0, 0));
+        let ((queued_count, running_count, remote_queued_count, remote_running_count), tools) =
+            tokio::task::spawn_blocking(move || {
+                let counts = open_akunarch_db_at(&db_path)
+                    .ok()
+                    .map(|conn| {
+                        let q: i64 = conn
+                            .query_row(
+                                "SELECT COUNT(*) FROM gpu_jobs WHERE status = 'queued'",
+                                [],
+                                |r| r.get(0),
+                            )
+                            .unwrap_or(0);
+                        let r: i64 = conn
+                            .query_row(
+                                "SELECT COUNT(*) FROM gpu_jobs WHERE status = 'running'",
+                                [],
+                                |r| r.get(0),
+                            )
+                            .unwrap_or(0);
+                        let rq = count_queued_remote_jobs(&conn);
+                        let rr = count_running_remote_jobs(&conn);
+                        (q, r, rq, rr)
+                    })
+                    .unwrap_or((0, 0, 0, 0));
 
-            let py_cuda = resolve_python_cuda_bin();
-            let blender_exe = resolve_blender_bin();
-            let ffmpeg_exe = resolve_ffmpeg_bin();
-            let vieneu_py = resolve_repo_venv_python("VieNeu-TTS");
-            let omnivoice_py = resolve_repo_venv_python("OmniVoice");
-            let mc_bin = resolve_bin_tool("materialcraft-cli.exe");
-            let ec_bin = resolve_bin_tool("effectcraft-cli.exe");
-            let fc_bin = resolve_bin_tool("filmcraft-cli.exe");
-            let au_bin = resolve_bin_tool("akunarch-audio-cli.exe");
+                let py_cuda = resolve_python_cuda_bin();
+                let blender_exe = resolve_blender_bin();
+                let ffmpeg_exe = resolve_ffmpeg_bin();
+                let vieneu_py = resolve_repo_venv_python("VieNeu-TTS");
+                let omnivoice_py = resolve_repo_venv_python("OmniVoice");
+                let mc_bin = resolve_bin_tool("materialcraft-cli.exe");
+                let ec_bin = resolve_bin_tool("effectcraft-cli.exe");
+                let fc_bin = resolve_bin_tool("filmcraft-cli.exe");
+                let au_bin = resolve_bin_tool("akunarch-audio-cli.exe");
 
-            let tool_list = vec![
-                probe_file_tool(
-                    "python_cuda",
-                    "Python 3.11 + PyTorch CUDA (.venv)",
-                    &py_cuda,
-                    "Sẵn sàng cho Hunyuan3D-2 fp16 & WorldGen",
-                ),
-                probe_file_tool(
-                    "blender_52",
-                    "Blender 5.2 Headless Cycles OptiX",
-                    &blender_exe,
-                    "Sẵn sàng lắp ráp & nướng AO .glb Draco",
-                ),
-                probe_file_tool(
-                    "ffmpeg",
-                    "FFmpeg Render Pipeline",
-                    &ffmpeg_exe,
-                    "Sẵn sàng mã hóa Video Intro & Phim .mp4",
-                ),
-                probe_file_tool(
-                    "cowriter_ro",
-                    "Kho Thánh Tích Co-Writer (SQLITE_OPEN_READ_ONLY)",
-                    crate::cowriter_bridge::cowriter_db_path()
-                        .to_string_lossy()
-                        .as_ref(),
-                    "Khóa chỉ đọc 100% — bảo vệ tuyệt đối Co-Writer",
-                ),
-                probe_file_tool(
-                    "tts_vieneu",
-                    "VieNeu-TTS v3 Turbo (.venv + D:\\hf-cache)",
-                    &vieneu_py,
-                    "Sẵn sàng lồng tiếng Việt phương ngữ Nam Bộ offline",
-                ),
-                probe_file_tool(
-                    "tts_omnivoice",
-                    "OmniVoice Multilingual fp16 (.venv + D:\\hf-cache)",
-                    &omnivoice_py,
-                    "Sẵn sàng lồng tiếng Anh & đa ngôn ngữ 24kHz offline",
-                ),
-                probe_file_tool(
-                    "sidecar_materialcraft",
-                    "Sidecar: materialcraft-cli.exe (Zero-OOM)",
-                    &mc_bin,
-                    "Sẵn sàng (CPU SIMD PBR 16-bit · materialcraft-cli)",
-                ),
-                probe_file_tool(
-                    "sidecar_effectcraft",
-                    "Sidecar: effectcraft-cli.exe (Zero-OOM)",
-                    &ec_bin,
-                    "Sẵn sàng (Cổ ngữ SVG / VFX RGBA · effectcraft-cli 0.23)",
-                ),
-                probe_file_tool(
-                    "sidecar_filmcraft",
-                    "Sidecar: filmcraft-cli.exe (Zero-OOM)",
-                    &fc_bin,
-                    "Sẵn sàng (Timeline đa lớp & Probe .mp4 · filmcraft-cli 0.17)",
-                ),
-                probe_file_tool(
-                    "sidecar_audio",
-                    "Sidecar: akunarch-audio-cli.exe (ToneForge DSP)",
-                    &au_bin,
-                    "Sẵn sàng (ToneForge DSP EQ + Limiter -14.0 LUFS)",
-                ),
-            ];
-            (q_cnt, r_cnt, tool_list)
-        })
-        .await
-        .unwrap_or((0, 0, Vec::new()));
+                let tool_list = vec![
+                    probe_file_tool(
+                        "python_cuda",
+                        "Python 3.11 + PyTorch CUDA (.venv)",
+                        &py_cuda,
+                        "Sẵn sàng cho Hunyuan3D-2 fp16 & WorldGen",
+                    ),
+                    probe_file_tool(
+                        "blender_52",
+                        "Blender 5.2 Headless Cycles OptiX",
+                        &blender_exe,
+                        "Sẵn sàng lắp ráp & nướng AO .glb Draco",
+                    ),
+                    probe_file_tool(
+                        "ffmpeg",
+                        "FFmpeg Render Pipeline",
+                        &ffmpeg_exe,
+                        "Sẵn sàng mã hóa Video Intro & Phim .mp4",
+                    ),
+                    probe_file_tool(
+                        "cowriter_ro",
+                        "Kho Thánh Tích Co-Writer (SQLITE_OPEN_READ_ONLY)",
+                        crate::cowriter_bridge::cowriter_db_path()
+                            .to_string_lossy()
+                            .as_ref(),
+                        "Khóa chỉ đọc 100% — bảo vệ tuyệt đối Co-Writer",
+                    ),
+                    probe_file_tool(
+                        "tts_vieneu",
+                        "VieNeu-TTS v3 Turbo (.venv + D:\\hf-cache)",
+                        &vieneu_py,
+                        "Sẵn sàng lồng tiếng Việt phương ngữ Nam Bộ offline",
+                    ),
+                    probe_file_tool(
+                        "tts_omnivoice",
+                        "OmniVoice Multilingual fp16 (.venv + D:\\hf-cache)",
+                        &omnivoice_py,
+                        "Sẵn sàng lồng tiếng Anh & đa ngôn ngữ 24kHz offline",
+                    ),
+                    probe_file_tool(
+                        "sidecar_materialcraft",
+                        "Sidecar: materialcraft-cli.exe (Zero-OOM)",
+                        &mc_bin,
+                        "Sẵn sàng (CPU SIMD PBR 16-bit · materialcraft-cli)",
+                    ),
+                    probe_file_tool(
+                        "sidecar_effectcraft",
+                        "Sidecar: effectcraft-cli.exe (Zero-OOM)",
+                        &ec_bin,
+                        "Sẵn sàng (Cổ ngữ SVG / VFX RGBA · effectcraft-cli 0.23)",
+                    ),
+                    probe_file_tool(
+                        "sidecar_filmcraft",
+                        "Sidecar: filmcraft-cli.exe (Zero-OOM)",
+                        &fc_bin,
+                        "Sẵn sàng (Timeline đa lớp & Probe .mp4 · filmcraft-cli 0.17)",
+                    ),
+                    probe_file_tool(
+                        "sidecar_audio",
+                        "Sidecar: akunarch-audio-cli.exe (ToneForge DSP)",
+                        &au_bin,
+                        "Sẵn sàng (ToneForge DSP EQ + Limiter -14.0 LUFS)",
+                    ),
+                ];
+                (counts, tool_list)
+            })
+            .await
+            .unwrap_or(((0, 0, 0, 0), Vec::new()));
 
         HardwareStackReport {
             vram,
@@ -1111,6 +2678,9 @@ impl GpuJobQueue {
             active_mutex_locked,
             queued_count,
             running_count,
+            remote_mutex_locked,
+            remote_queued_count,
+            remote_running_count,
         }
     }
 }
@@ -1280,6 +2850,23 @@ pub fn resolve_comfy_python() -> String {
     COMFY_PYTHON.to_string()
 }
 
+/// Python cho `comfy_run_workflow.py --target remote` (chỉ cần thư viện chuẩn Python 3, không phụ thuộc PyTorch nội bộ).
+pub fn resolve_remote_comfy_python() -> String {
+    for cand in [
+        resolve_comfy_python(),
+        resolve_python_cuda_bin(),
+        resolve_tts_python(),
+    ] {
+        if Path::new(&cand).is_file() {
+            return cand;
+        }
+    }
+    if let Some(found) = find_exe_on_path("python.exe") {
+        return found.to_string_lossy().to_string();
+    }
+    COMFY_PYTHON.to_string()
+}
+
 struct ScopedCmdTempDir(PathBuf);
 
 impl Drop for ScopedCmdTempDir {
@@ -1319,6 +2906,17 @@ async fn run_hidden_command(
     label: &str,
     cancel: &WorkerCancelToken,
 ) -> Result<(String, String), String> {
+    run_hidden_command_with_env(bin, args, &[], timeout_secs, label, cancel).await
+}
+
+async fn run_hidden_command_with_env(
+    bin: &str,
+    args: &[String],
+    extra_env: &[(&str, &str)],
+    timeout_secs: u64,
+    label: &str,
+    cancel: &WorkerCancelToken,
+) -> Result<(String, String), String> {
     if cancel.is_cancelled() {
         return Err(CANCELLED_SENTINEL.to_string());
     }
@@ -1331,6 +2929,11 @@ async fn run_hidden_command(
     cmd.args(args);
     cmd.env("PYTHONUTF8", "1");
     cmd.env("PYTHONIOENCODING", "utf-8");
+    // Chặn tuyệt đối biến môi trường khóa mây rò sang tiến trình con nội bộ trừ khi được truyền tường minh qua extra_env
+    cmd.env_remove("AKUNARCH_COMFY_TOKEN");
+    for &(k, v) in extra_env {
+        cmd.env(k, v);
+    }
     if let Some(ref tmp) = scoped_tmp {
         cmd.env("TMP", &tmp.0);
         cmd.env("TEMP", &tmp.0);
@@ -1427,7 +3030,7 @@ async fn run_hidden_command(
 }
 
 /// Giết cả cây tiến trình (con + cháu) — `kill_on_drop` của tokio chỉ giết con trực tiếp.
-fn kill_process_tree(pid: u32) {
+pub(crate) fn kill_process_tree(pid: u32) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -1474,6 +3077,93 @@ pub fn comfy_workflow_args(payload: &Value, default_out_dir: &Path) -> Result<Ve
         }
     }
     Ok(args)
+}
+
+/// Tham số `comfy_run_workflow.py` cho chế độ `remote` (chỉ truyền `base_url` sạch đã gỡ `#token`; khóa đi qua `AKUNARCH_COMFY_TOKEN`).
+pub fn comfy_workflow_remote_args(
+    payload: &Value,
+    default_out_dir: &Path,
+    remote_base_url: &str,
+) -> Result<Vec<String>, String> {
+    let mut args = comfy_workflow_args(payload, default_out_dir)?;
+    args.extend([
+        "--target".to_string(),
+        "remote".to_string(),
+        "--base-url".to_string(),
+        remote_base_url.trim_end_matches('/').to_string(),
+    ]);
+    if payload
+        .get("release_vram_after")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        args.push("--free-after".to_string());
+    }
+    Ok(args)
+}
+
+pub fn resolve_comfy_out_dir(db_path: &Path, payload: &Value) -> Result<PathBuf, String> {
+    if let Some(explicit) = payload
+        .get("out_dir")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        return Ok(PathBuf::from(explicit));
+    }
+    let project_slug = payload
+        .get("project_slug")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    if !project_slug.is_empty() {
+        let conn = open_akunarch_db_at(db_path)?;
+        if let Some(proj) = crate::projects::get_project_by_slug(&conn, project_slug)? {
+            return Ok(Path::new(&proj.folder_path).join("comfy"));
+        }
+    }
+    Ok(akunarch_data_dir().join("comfy_out"))
+}
+
+async fn execute_remote_comfy_workflow(
+    job_id: i64,
+    payload: &Value,
+    endpoint: &ResolvedRemoteEndpoint,
+    out_dir: &Path,
+    cancel: &WorkerCancelToken,
+) -> Result<String, String> {
+    let args = comfy_workflow_remote_args(payload, out_dir, &endpoint.parsed.base_url)?;
+    let timeout = payload.get("timeout_sec").and_then(Value::as_u64).unwrap_or(1800) + 300;
+    let py_bin = resolve_remote_comfy_python();
+    let tok_ref = endpoint.bearer_token.as_deref();
+    let job_id_str = job_id.to_string();
+    let mut extra_env: Vec<(&str, &str)> = vec![("AKUNARCH_JOB_ID", &job_id_str)];
+    if let Some(t) = tok_ref.filter(|t| !t.is_empty()) {
+        extra_env.push(("AKUNARCH_COMFY_TOKEN", t));
+    }
+    let (stdout, _) = run_hidden_command_with_env(
+        &py_bin,
+        &args,
+        &extra_env,
+        timeout,
+        "ComfyUI Remote workflow",
+        cancel,
+    )
+    .await
+    .map_err(|e| {
+        if e == CANCELLED_SENTINEL {
+            e
+        } else {
+            redact_comfy_secrets(&e, tok_ref)
+        }
+    })?;
+
+    parse_comfy_output_path(&stdout)
+        .map(|p| p.to_string_lossy().to_string())
+        .ok_or_else(|| {
+            let clean_stdout = redact_comfy_secrets(&stdout, tok_ref);
+            format!("ComfyUI Remote chạy xong nhưng không báo file đầu ra:\n{clean_stdout}")
+        })
 }
 
 /// P0: script và đầu ra video intro theo biến thể (`mechanism` = sa bàn cơ khí, mặc định = turntable bản thật).
@@ -2087,22 +3777,13 @@ async fn execute_worker_step(
         }
         "comfy_workflow" => {
             // Workflow ComfyUI dạng API (FLUX, TRELLIS.2, H3…): runner tự bật máy chủ, chạy, chép đầu ra, xả VRAM rồi tắt.
-            let project_slug = payload.get("project_slug").and_then(Value::as_str).map(str::trim).unwrap_or("");
-            let mut default_out = akunarch_data_dir().join("comfy_out");
-            if !project_slug.is_empty() {
-                let conn = open_akunarch_db_at(db_path)?;
-                if let Some(proj) = crate::projects::get_project_by_slug(&conn, project_slug)? {
-                    default_out = Path::new(&proj.folder_path).join("comfy");
-                }
-            }
+            let default_out = resolve_comfy_out_dir(db_path, payload)?;
             let args = comfy_workflow_args(payload, &default_out)?;
             let timeout = payload.get("timeout_sec").and_then(Value::as_u64).unwrap_or(1800) + 300;
             let comfy_py = resolve_comfy_python();
             let (stdout, _) = run_hidden_command(&comfy_py, &args, timeout, "ComfyUI workflow", cancel).await?;
-            stdout
-                .lines()
-                .rev()
-                .find_map(|l| l.trim().strip_prefix("OUTPUT=").map(str::to_string))
+            parse_comfy_output_path(&stdout)
+                .map(|p| p.to_string_lossy().to_string())
                 .ok_or_else(|| format!("ComfyUI chạy xong nhưng không báo file đầu ra:\n{stdout}"))
         }
         "render_intro_mp4" => {
@@ -3975,6 +5656,429 @@ async fn interrupt_internal_comfyui(base_url: &str) {
         .await;
 }
 
+const REMOTE_PROMPT_STATE_FILE: &str = ".remote_prompt_id.json";
+const REMOTE_RESUME_MAX_AGE_SECS: f64 = 7200.0;
+
+fn has_live_resumable_entries(out_dir: &Path, current_base_url: &str) -> bool {
+    let state_path = out_dir.join(REMOTE_PROMPT_STATE_FILE);
+    let Ok(raw) = std::fs::read_to_string(&state_path) else {
+        return false;
+    };
+    let Ok(doc) = serde_json::from_str::<Value>(&raw) else {
+        return false;
+    };
+    let clean_base = current_base_url.trim_end_matches('/');
+    let now_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0);
+
+    let entry_live = |rec: &Value| -> bool {
+        let pid_ok = rec
+            .get("prompt_id")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.trim().is_empty());
+        let base_ok = rec
+            .get("base_url")
+            .and_then(Value::as_str)
+            .is_some_and(|b| b.trim_end_matches('/') == clean_base);
+        let ts = rec.get("created_at").and_then(Value::as_f64).unwrap_or(0.0);
+        let age_ok = ts <= 0.0 || now_secs <= 0.0 || (now_secs - ts) <= REMOTE_RESUME_MAX_AGE_SECS;
+        pid_ok && base_ok && age_ok
+    };
+
+    if let Some(entries) = doc.get("entries").and_then(Value::as_object) {
+        return entries.values().any(entry_live);
+    }
+    entry_live(&doc)
+}
+
+/// Khi hủy job trên Làn Remote: xóa các tệp tải dở `.part`/`.tmp` trong `out_dir` và chỉ gỡ đúng mục của `job_id`
+/// khỏi `.remote_prompt_id.json` (giữ nguyên `prompt_id` chờ nối lại của các job anh em cùng thư mục).
+pub fn cleanup_cancelled_remote_job_files(out_dir: &Path, job_id: i64) {
+    if let Ok(entries) = std::fs::read_dir(out_dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let is_part = name.starts_with('.') && name.ends_with(".part");
+            let is_state_tmp =
+                name.starts_with(".remote_prompt_id.json.") && name.ends_with(".tmp");
+            if is_part || is_state_tmp {
+                let _ = std::fs::remove_file(&p);
+            }
+        }
+    }
+
+    let state_path = out_dir.join(REMOTE_PROMPT_STATE_FILE);
+    let Ok(raw) = std::fs::read_to_string(&state_path) else {
+        return;
+    };
+    let Ok(mut doc) = serde_json::from_str::<Value>(&raw) else {
+        let _ = std::fs::remove_file(&state_path);
+        return;
+    };
+
+    if let Some(entries) = doc.get_mut("entries").and_then(Value::as_object_mut) {
+        entries.retain(|_, rec| {
+            let rec_jid = rec.get("job_id").and_then(Value::as_i64).unwrap_or(0);
+            rec_jid != job_id
+        });
+        if entries.is_empty() {
+            let _ = std::fs::remove_file(&state_path);
+            return;
+        }
+        if let Some((latest_fp, latest_rec)) = entries
+            .iter()
+            .max_by(|a, b| {
+                let ta = a.1.get("created_at").and_then(Value::as_f64).unwrap_or(0.0);
+                let tb = b.1.get("created_at").and_then(Value::as_f64).unwrap_or(0.0);
+                ta.partial_cmp(&tb).unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|(k, v)| (k.clone(), v.clone()))
+        {
+            let rebuilt = json!({
+                "prompt_id": latest_rec.get("prompt_id").cloned().unwrap_or(Value::Null),
+                "base_url": latest_rec.get("base_url").cloned().unwrap_or_else(|| json!("")),
+                "fingerprint": latest_fp,
+                "created_at": latest_rec.get("created_at").cloned().unwrap_or_else(|| json!(0.0)),
+                "job_id": latest_rec.get("job_id").cloned().unwrap_or_else(|| json!(0)),
+                "entries": doc["entries"].clone(),
+            });
+            let tmp_path = out_dir.join(".remote_prompt_id.json.cleanup.tmp");
+            if let Ok(serialized) = serde_json::to_string_pretty(&rebuilt) {
+                if std::fs::write(&tmp_path, serialized).is_ok() {
+                    let _ = std::fs::rename(&tmp_path, &state_path);
+                }
+            }
+        }
+    } else {
+        let doc_jid = doc.get("job_id").and_then(Value::as_i64).unwrap_or(job_id);
+        if doc_jid == job_id {
+            let _ = std::fs::remove_file(&state_path);
+        }
+    }
+}
+
+fn count_remote_jobs_by_status(conn: &Connection, status: &str) -> i64 {
+    let sql = format!("SELECT COUNT(*) FROM gpu_jobs WHERE status = ?1 AND ({REMOTE_COMFY_SQL_CLAUSE})");
+    conn.query_row(&sql, params![status], |r| r.get(0))
+        .unwrap_or(0)
+}
+
+pub fn count_queued_remote_jobs(conn: &Connection) -> i64 {
+    count_remote_jobs_by_status(conn, "queued")
+}
+
+pub fn count_running_remote_jobs(conn: &Connection) -> i64 {
+    count_remote_jobs_by_status(conn, "running")
+}
+
+pub fn count_active_or_queued_remote_jobs(conn: &Connection) -> i64 {
+    let sql = format!(
+        "SELECT COUNT(*) FROM gpu_jobs WHERE status IN ('queued', 'running') AND ({REMOTE_COMFY_SQL_CLAUSE})"
+    );
+    conn.query_row(&sql, [], |r| r.get(0)).unwrap_or(0)
+}
+
+fn remote_http_client() -> &'static reqwest::Client {
+    static REMOTE_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    REMOTE_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent(SELORSON_USER_AGENT)
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .unwrap_or_default()
+    })
+}
+
+pub(crate) fn attach_remote_bearer(
+    req: reqwest::RequestBuilder,
+    token: Option<&str>,
+) -> Result<reqwest::RequestBuilder, String> {
+    let Some(tok) = token.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(req);
+    };
+    let mut hv = reqwest::header::HeaderValue::from_str(&format!("Bearer {tok}"))
+        .map_err(|_| "Khóa bảo mật Bearer Token chứa ký tự header không hợp lệ.".to_string())?;
+    hv.set_sensitive(true);
+    Ok(req.header(reqwest::header::AUTHORIZATION, hv))
+}
+
+async fn free_remote_comfyui(endpoint: &ResolvedRemoteEndpoint) {
+    let url = format!("{}/free", endpoint.parsed.base_url.trim_end_matches('/'));
+    if let Ok(req) = attach_remote_bearer(
+        remote_http_client()
+            .post(&url)
+            .timeout(std::time::Duration::from_secs(10))
+            .json(&json!({
+                "unload_models": true,
+                "free_memory": true
+            })),
+        endpoint.bearer_token.as_deref(),
+    ) {
+        let _ = req.send().await;
+    }
+}
+
+async fn interrupt_remote_comfyui(endpoint: &ResolvedRemoteEndpoint) {
+    let url = format!("{}/interrupt", endpoint.parsed.base_url.trim_end_matches('/'));
+    if let Ok(req) = attach_remote_bearer(
+        remote_http_client()
+            .post(&url)
+            .timeout(std::time::Duration::from_millis(2500)),
+        endpoint.bearer_token.as_deref(),
+    ) {
+        let _ = req.send().await;
+    }
+}
+
+pub async fn probe_remote_comfy_endpoint(
+    endpoint: &ResolvedRemoteEndpoint,
+    active_target: &str,
+) -> Result<ComfyCloudProbeResult, String> {
+    let base = endpoint.parsed.base_url.trim_end_matches('/');
+    let display = endpoint.parsed.display_url.clone();
+    let tok = endpoint.bearer_token.as_deref();
+
+    let health_url = format!("{base}/selorson/health");
+    let health_req = attach_remote_bearer(remote_http_client().get(&health_url), tok)?;
+    match health_req.send().await {
+        Ok(resp) => {
+            let code = resp.status().as_u16();
+            if code == 401 || code == 403 {
+                return Err(format!(
+                    "Trạm GPU Colab từ chối khóa bảo mật (HTTP {code}) — hãy bấm Chép dòng kết nối (URL#Token) trên Colab rồi dán lại."
+                ));
+            }
+            if code == 530 || code == 502 || code == 503 {
+                return Ok(ComfyCloudProbeResult {
+                    reachable: false,
+                    authenticated: false,
+                    target: active_target.to_string(),
+                    base_url: display,
+                    mode: "offline".to_string(),
+                    message: "Trạm GPU Colab hiện đang tắt hoặc đường hầm đã đóng.".to_string(),
+                });
+            }
+            if resp.status().is_success() {
+                let body = resp.json::<Value>().await.unwrap_or_else(|_| json!({}));
+                if body.get("shutting_down").and_then(Value::as_bool) == Some(true) {
+                    return Ok(ComfyCloudProbeResult {
+                        reachable: false,
+                        authenticated: true,
+                        target: active_target.to_string(),
+                        base_url: display,
+                        mode: "shutting_down".to_string(),
+                        message: "Trạm GPU Colab đang sao lưu Outbox Drive và tắt máy...".to_string(),
+                    });
+                }
+                let mode = body
+                    .get("mode")
+                    .and_then(Value::as_str)
+                    .unwrap_or("colab")
+                    .to_string();
+                let synced = body
+                    .get("outbox_files_synced")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
+                return Ok(ComfyCloudProbeResult {
+                    reachable: true,
+                    authenticated: true,
+                    target: active_target.to_string(),
+                    base_url: display,
+                    mode: mode.clone(),
+                    message: format!(
+                        "Đã kết nối Trạm GPU Colab sẵn sàng (chế độ {mode}, Outbox Drive đã lưu {synced} tệp)."
+                    ),
+                });
+            }
+            if code == 404 {
+                // Hỗ trợ cả kết nối SSH Port Forwarding trực tiếp tới ComfyUI gốc không qua proxy /selorson/health
+                let stats_url = format!("{base}/system_stats");
+                let stats_req = attach_remote_bearer(remote_http_client().get(&stats_url), tok)?;
+                if let Ok(sr) = stats_req.send().await {
+                    if sr.status().as_u16() == 401 || sr.status().as_u16() == 403 {
+                        return Err(format!(
+                            "Máy chủ ComfyUI từ xa từ chối khóa bảo mật (HTTP {}).",
+                            sr.status().as_u16()
+                        ));
+                    }
+                    if sr.status().is_success() {
+                        return Ok(ComfyCloudProbeResult {
+                            reachable: true,
+                            authenticated: true,
+                            target: active_target.to_string(),
+                            base_url: display,
+                            mode: "comfyui_direct".to_string(),
+                            message: "Đã kết nối trực tiếp máy chủ ComfyUI từ xa sẵn sàng.".to_string(),
+                        });
+                    }
+                }
+            }
+            Ok(ComfyCloudProbeResult {
+                reachable: false,
+                authenticated: false,
+                target: active_target.to_string(),
+                base_url: display,
+                mode: "error".to_string(),
+                message: format!("Trạm GPU phản hồi mã HTTP {code}."),
+            })
+        }
+        Err(_) => Ok(ComfyCloudProbeResult {
+            reachable: false,
+            authenticated: false,
+            target: active_target.to_string(),
+            base_url: display,
+            mode: "offline".to_string(),
+            message: "Trạm GPU Colab hiện đang tắt hoặc chưa mở đường hầm kết nối.".to_string(),
+        }),
+    }
+}
+
+pub async fn shutdown_remote_comfy_endpoint(
+    endpoint: &ResolvedRemoteEndpoint,
+    reason: &str,
+) -> Result<ComfyCloudShutdownResult, String> {
+    let clean_reason: String = reason
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect::<String>()
+        .trim()
+        .chars()
+        .take(120)
+        .collect();
+    let final_reason = if clean_reason.is_empty() {
+        "akunarch_done".to_string()
+    } else {
+        clean_reason
+    };
+
+    let url = format!(
+        "{}/selorson/shutdown",
+        endpoint.parsed.base_url.trim_end_matches('/')
+    );
+    let tok = endpoint.bearer_token.as_deref();
+    let mut last_err = String::new();
+
+    for attempt in 0..2 {
+        let req = attach_remote_bearer(
+            remote_http_client()
+                .post(&url)
+                .timeout(std::time::Duration::from_secs(30))
+                .json(&json!({ "reason": final_reason })),
+            tok,
+        )?;
+        match req.send().await {
+            Ok(resp) => {
+                let code = resp.status().as_u16();
+                if resp.status().is_success() {
+                    return Ok(ComfyCloudShutdownResult {
+                        ok: true,
+                        status: "shutting_down".to_string(),
+                        reason: final_reason,
+                        message: "Đã gửi lệnh sao lưu Outbox Drive và tắt máy Colab ngay trong 5 giây."
+                            .to_string(),
+                    });
+                }
+                if code == 530 {
+                    return Ok(ComfyCloudShutdownResult {
+                        ok: true,
+                        status: "already_offline".to_string(),
+                        reason: final_reason,
+                        message: "Đường hầm Cloudflare báo HTTP 530 — máy ảo Colab đã tắt từ trước."
+                            .to_string(),
+                    });
+                }
+                if code == 401 || code == 403 {
+                    return Err(format!(
+                        "Không tắt được Colab do sai khóa bảo mật (HTTP {code}) — hãy mở tab Colab bấm Ngắt kết nối và xóa thời gian chạy để tránh tốn điểm CU."
+                    ));
+                }
+                if code == 404 {
+                    return Err(
+                        "Máy chủ từ xa không hỗ trợ /selorson/shutdown (HTTP 404, có thể đang nối thẳng ComfyUI gốc) — hãy tự tắt máy chủ từ xa để tránh tốn tài nguyên."
+                            .to_string(),
+                    );
+                }
+                last_err = format!(
+                    "Không xác nhận được lệnh tắt Colab (HTTP {code}) — hãy kiểm tra tab Colab và bấm Ngắt kết nối và xóa thời gian chạy để tránh tốn điểm CU."
+                );
+                if !matches!(code, 502 | 503 | 504) || attempt >= 1 {
+                    return Err(last_err);
+                }
+            }
+            Err(e) => {
+                let clean_e = redact_comfy_secrets(&e.to_string(), tok);
+                last_err = format!(
+                    "Không liên lạc được với Trạm GPU Colab để xác nhận tắt máy ({clean_e}) — hãy kiểm tra mạng hoặc mở tab Colab tắt thủ công để tránh tốn điểm CU."
+                );
+                if attempt >= 1 {
+                    return Err(last_err);
+                }
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    }
+
+    Err(last_err)
+}
+
+fn queued_or_running_remote_ids(conn: &Connection, status: &str) -> Vec<i64> {
+    let sql = format!("SELECT id FROM gpu_jobs WHERE status = ?1 AND ({REMOTE_COMFY_SQL_CLAUSE}) ORDER BY id ASC");
+    let Ok(mut stmt) = conn.prepare(&sql) else {
+        return Vec::new();
+    };
+    stmt.query_map(params![status], |r| r.get::<_, i64>(0))
+        .map(|it| it.flatten().collect())
+        .unwrap_or_default()
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CloudReviewResult {
+    pub job: GpuJobRow,
+    pub part_path: String,
+    pub archived_previous: Option<String>,
+}
+
+/// Tên chi tiết an toàn cho `parts/<tên>.glb` (chữ, số, `_`, `-`).
+pub fn sanitize_part_name(raw: &str) -> Result<String, String> {
+    let cleaned: String = raw
+        .trim()
+        .trim_end_matches(".glb")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
+        .collect();
+    let cleaned = cleaned.trim_matches(|c| c == '_' || c == '-' || c == '.').chars().take(80).collect::<String>();
+    if cleaned.is_empty() {
+        return Err("Tên chi tiết trống hoặc không hợp lệ.".to_string());
+    }
+    Ok(cleaned)
+}
+
+/// Các node `KSampler` có `seed` trong workflow API (đổi seed khi Đúc lại).
+pub fn ksampler_seed_nodes(workflow: &Path) -> Vec<String> {
+    let Ok(raw) = std::fs::read_to_string(workflow) else {
+        return Vec::new();
+    };
+    let Ok(Value::Object(map)) = serde_json::from_str::<Value>(&raw) else {
+        return Vec::new();
+    };
+    let mut ids: Vec<String> = map
+        .iter()
+        .filter(|(_, v)| {
+            v.get("class_type").and_then(Value::as_str) == Some("KSampler")
+                && v.get("inputs").and_then(|i| i.get("seed")).is_some_and(Value::is_number)
+        })
+        .map(|(k, _)| k.clone())
+        .collect();
+    ids.sort_by_key(|k| k.parse::<i64>().unwrap_or(i64::MAX));
+    ids
+}
+
 pub fn get_gpu_job_by_id(conn: &Connection, job_id: i64) -> Result<GpuJobRow, String> {
     conn.query_row(
         "SELECT id, project_id, worker_kind, payload_json, status, progress_pct,
@@ -4222,16 +6326,23 @@ mod tests {
             gpu_mutex: Arc::new(Mutex::new(None)),
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
-            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            running_cancel: Default::default(),
             free_vram_reader: fake_free_vram_reader(Ok("16000")),
             internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             vram_hold_started: Default::default(),
+            cloud: Default::default(),
         };
 
         // Enqueue 3 jobs back-to-back
@@ -4293,16 +6404,23 @@ Connection: close
             gpu_mutex: Arc::new(Mutex::new(None)),
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new(format!("http://127.0.0.1:{port}")),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
-            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            running_cancel: Default::default(),
             free_vram_reader: fake_free_vram_reader(Ok("16000")),
             internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             vram_hold_started: Default::default(),
+            cloud: Default::default(),
         };
         let job = queue
             .enqueue(EnqueueGpuJobInput {
@@ -4439,16 +6557,23 @@ Connection: close
             gpu_mutex: Arc::new(Mutex::new(None)),
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: Some(lock_file.clone()),
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
-            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            running_cancel: Default::default(),
             free_vram_reader: fake_free_vram_reader(Ok("16000")),
             internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             vram_hold_started: Default::default(),
+            cloud: Default::default(),
         };
 
         let j1 = queue
@@ -4661,6 +6786,33 @@ OUTPUT={}
         assert_eq!(format_job_warnings(&t.warnings.lock().unwrap()), "Cảnh báo: a | b");
     }
 
+    /// Đọc trọn 1 yêu cầu HTTP (đầu + thân theo Content-Length) rồi mới trả lời: đóng kết nối khi thân còn đang tới
+    /// làm Windows báo `WinError 10054` cho bên gửi (bài test chập chờn khi máy bận).
+    fn read_full_test_request(s: &mut std::net::TcpStream) -> Vec<u8> {
+        use std::io::Read;
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 8192];
+        loop {
+            match s.read(&mut chunk) {
+                Ok(0) | Err(_) => return buf,
+                Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            }
+            let text = String::from_utf8_lossy(&buf);
+            if let Some(h) = text.find("\r\n\r\n") {
+                let clen = text[..h]
+                    .lines()
+                    .find_map(|l| {
+                        let (k, v) = l.split_once(':')?;
+                        k.trim().eq_ignore_ascii_case("content-length").then(|| v.trim().parse::<usize>().ok())?
+                    })
+                    .unwrap_or(0);
+                if buf.len() >= h + 4 + clen {
+                    return buf;
+                }
+            }
+        }
+    }
+
     fn fake_free_vram_reader(result: Result<&'static str, &'static str>) -> FreeVramReader {
         Arc::new(move || {
             Box::pin(async move { result.map(str::to_string).map_err(str::to_string) })
@@ -4707,16 +6859,23 @@ OUTPUT={}
             gpu_mutex: Arc::new(Mutex::new(None)),
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
-            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            running_cancel: Default::default(),
             free_vram_reader: reader,
             internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             vram_hold_started: Default::default(),
+            cloud: Default::default(),
         };
         let low = mk(fake_free_vram_reader(Ok("512")));
         let job = low
@@ -4760,16 +6919,23 @@ OUTPUT={}
             gpu_mutex: Arc::new(Mutex::new(None)),
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
-            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            running_cancel: Default::default(),
             free_vram_reader: reader,
             internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             vram_hold_started: Default::default(),
+            cloud: Default::default(),
         };
         (q, tmp_db)
     }
@@ -4924,16 +7090,23 @@ OUTPUT={}
             gpu_mutex: Arc::new(Mutex::new(None)),
             wakeup: Arc::new(Notify::new()),
             active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
             job_start_notifier: Arc::new(std::sync::OnceLock::new()),
             job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
             personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             personal_lock_path: None,
             filmforge_comfyui_url: Arc::new(ff_url.clone()),
             hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
-            running_cancel: Arc::new(std::sync::Mutex::new(None)),
+            running_cancel: Default::default(),
             free_vram_reader: fake_free_vram_reader(Ok("16000")),
             internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
             vram_hold_started: Default::default(),
+            cloud: Default::default(),
         };
         let job = queue
             .enqueue(EnqueueGpuJobInput {
@@ -5007,5 +7180,917 @@ OUTPUT={}
         let top5 = list_gpu_jobs(&conn, 5).unwrap();
         assert_eq!(top5.len(), 5);
         assert_eq!(top5[0].status, "running", "running job #1 must stay pinned at top of list_gpu_jobs");
+    }
+
+    #[test]
+    fn colab_cloud_config_splits_fragment_blocks_cleartext_http_and_wipes_token_on_host_change() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::db::init_schema(&conn).unwrap();
+
+        let def = get_comfy_cloud_config(&conn);
+        assert_eq!(def.target, "local");
+        assert!(def.auto_shutdown);
+        assert!(!def.has_token);
+
+        let tok_a = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let saved = save_comfy_cloud_config(
+            &conn,
+            SaveComfyCloudConfigInput {
+                connection_input: Some(format!(
+                    "https://alpha-node.trycloudflare.com:443/#{tok_a}"
+                )),
+                ..Default::default()
+            },
+        )
+        .expect("save 1-click connection");
+
+        assert_eq!(saved.target, "remote");
+        assert_eq!(
+            saved.remote_url, "https://alpha-node.trycloudflare.com",
+            "must NOT append :443"
+        );
+        assert!(saved.has_token);
+        assert_eq!(saved.token_preview, "0123••••cdef");
+        assert!(!format!("{saved:?}").contains(tok_a));
+
+        // Đổi auto_shutdown trên cùng host -> giữ nguyên token đã lưu
+        let toggled = save_comfy_cloud_config(
+            &conn,
+            SaveComfyCloudConfigInput {
+                auto_shutdown: Some(false),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(!toggled.auto_shutdown);
+        assert!(toggled.has_token);
+
+        // Chặn http:// ngoài loopback
+        let bad_http = save_comfy_cloud_config(
+            &conn,
+            SaveComfyCloudConfigInput {
+                connection_input: Some(format!("http://alpha-node.trycloudflare.com#{tok_a}")),
+                ..Default::default()
+            },
+        );
+        assert!(bad_http.is_err(), "non-loopback http:// must be rejected");
+
+        // Ruling #1: Đổi sang host khác mà không kèm #token mới -> tự xóa sạch token cũ!
+        let host_changed = save_comfy_cloud_config(
+            &conn,
+            SaveComfyCloudConfigInput {
+                remote_url: Some("https://beta-node.trycloudflare.com".to_string()),
+                token: Some(REDACTED_COMFY_TOKEN_PLACEHOLDER.to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(host_changed.remote_url, "https://beta-node.trycloudflare.com");
+        assert!(!host_changed.has_token, "old token MUST be cleared when host changes without #token");
+        assert_eq!(
+            get_setting(&conn, SETTING_COMFY_REMOTE_TOKEN).unwrap_or_default(),
+            ""
+        );
+        assert!(
+            resolve_remote_comfy_endpoint(&conn).is_err(),
+            "trycloudflare without token must fail endpoint resolution"
+        );
+
+        // Cho phép http:// với loopback SSH Port Forwarding
+        let ssh_saved = save_comfy_cloud_config(
+            &conn,
+            SaveComfyCloudConfigInput {
+                connection_input: Some(format!("http://localhost:18188/#{tok_a}")),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(ssh_saved.remote_url, "http://localhost:18188");
+        let resolved_ssh = resolve_remote_comfy_endpoint(&conn).unwrap();
+        assert_eq!(resolved_ssh.parsed.base_url, "http://127.0.0.1:18188");
+        assert_eq!(resolved_ssh.bearer_token.as_deref(), Some(tok_a));
+    }
+
+    #[test]
+    fn colab_payload_sanitizer_never_freezes_url_or_token_in_db() {
+        let tmp_db = std::env::temp_dir().join(format!(
+            "akunarch_colab_sanitize_{}.db",
+            Utc::now().timestamp_nanos_opt().unwrap_or(301)
+        ));
+        let conn = open_akunarch_db_at(&tmp_db).unwrap();
+        let secret = "deadbeef00112233445566778899aabbccddeeff00112233445566778899aabb";
+        save_comfy_cloud_config(
+            &conn,
+            SaveComfyCloudConfigInput {
+                connection_input: Some(format!("https://vault.trycloudflare.com#{secret}")),
+                auto_shutdown: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        drop(conn);
+
+        let queue = GpuJobQueue {
+            db_path: tmp_db.clone(),
+            gpu_mutex: Arc::new(Mutex::new(None)),
+            wakeup: Arc::new(Notify::new()),
+            active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
+            job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
+            personal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            personal_lock_path: None,
+            filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Default::default(),
+            free_vram_reader: fake_free_vram_reader(Ok("16000")),
+            internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            vram_hold_started: Default::default(),
+            cloud: Default::default(),
+        };
+
+        // Từ chối target sai dạng URL#token mà không làm lộ secret trong câu báo lỗi
+        let bad_target = queue.enqueue(EnqueueGpuJobInput {
+            project_id: None,
+            worker_kind: "comfyui".into(),
+            payload: json!({
+                "mode": "comfy_workflow",
+                "target": format!("https://vault.trycloudflare.com#{secret}"),
+                "workflow": "wf.api.json"
+            }),
+        });
+        let err_msg = bad_target.unwrap_err();
+        assert!(!err_msg.contains(secret), "error must never echo secret: {err_msg}");
+
+        // Enqueue không truyền target (tự lấy target='remote' từ studio_settings) kèm các khóa nhạy cảm thừa -> DB sạch 100%
+        let row = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "comfyui".into(),
+                payload: json!({
+                    "mode": "comfy_workflow",
+                    "workflow": "wf.api.json",
+                    "remote_url": "https://vault.trycloudflare.com",
+                    "comfy_remote_token": secret,
+                    "token": secret,
+                    "bearer_token": secret,
+                    "authorization": format!("Bearer {secret}")
+                }),
+            })
+            .unwrap();
+
+        assert_eq!(row.payload.get("target").and_then(Value::as_str), Some("remote"));
+        let conn = open_akunarch_db_at(&tmp_db).unwrap();
+        let raw_payload_db: String = conn
+            .query_row(
+                "SELECT payload_json FROM gpu_jobs WHERE id = ?1",
+                params![row.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(!raw_payload_db.contains("trycloudflare.com"), "URL leaked into DB: {raw_payload_db}");
+        assert!(!raw_payload_db.contains(secret), "Token leaked into DB: {raw_payload_db}");
+
+        let _ = std::fs::remove_file(&tmp_db);
+    }
+
+    #[tokio::test]
+    async fn colab_remote_lane_runs_parallel_unblocked_by_local_holds_preserves_webgl_and_auto_shuts_down() {
+        use std::io::{Read, Write};
+
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "akunarch_colab_e2e_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(302)
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let tmp_db = tmp_dir.join("akunarch.db");
+        let wf_file = tmp_dir.join("trellis2.api.json");
+        let out_dir = tmp_dir.join("out");
+        std::fs::write(
+            &wf_file,
+            r#"{"122":{"class_type":"LoadImage","inputs":{"image":"x.png"}}}"#,
+        )
+        .unwrap();
+
+        // 1. Máy chủ giả :8189 luôn báo BẬN để chặn Làn Local
+        let personal_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let personal_port = personal_listener.local_addr().unwrap().port();
+        let stop_srv = Arc::new(AtomicBool::new(false));
+        let stop_p = stop_srv.clone();
+        personal_listener.set_nonblocking(true).unwrap();
+        let personal_thread = std::thread::spawn(move || {
+            while !stop_p.load(Ordering::SeqCst) {
+                match personal_listener.accept() {
+                    Ok((mut s, _)) => {
+                        let mut buf = [0u8; 1024];
+                        let _ = s.read(&mut buf);
+                        let _ = s.write_all(
+                            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
+                        );
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
+        // 2. Máy chủ giả Colab Auth Reverse Proxy kiểm tra chặt Bearer Token + User-Agent + Shutdown
+        let colab_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let colab_port = colab_listener.local_addr().unwrap().port();
+        let expected_token = "f0e1d2c3b4a5968778695a4b3c2d1e0ff0e1d2c3b4a5968778695a4b3c2d1e0f";
+        let shutdown_reasons: Arc<std::sync::Mutex<Vec<String>>> = Default::default();
+        let shutdown_reasons_srv = shutdown_reasons.clone();
+        let prompt_seq = Arc::new(AtomicUsize::new(0));
+        let prompt_seq_srv = prompt_seq.clone();
+        let stop_c = stop_srv.clone();
+        colab_listener.set_nonblocking(true).unwrap();
+
+        let colab_thread = std::thread::spawn(move || {
+            while !stop_c.load(Ordering::SeqCst) {
+                match colab_listener.accept() {
+                    Ok((mut s, _)) => {
+                        s.set_nonblocking(false).ok();
+                        s.set_read_timeout(Some(std::time::Duration::from_secs(2))).ok();
+                        let mut buf = vec![0u8; 16384];
+                        let mut total = 0usize;
+                        loop {
+                            match s.read(&mut buf[total..]) {
+                                Ok(0) => break,
+                                Ok(n) => {
+                                    total += n;
+                                    let head_str = String::from_utf8_lossy(&buf[..total]);
+                                    if let Some(hdr_end) = head_str.find("\r\n\r\n") {
+                                        let body_start = hdr_end + 4;
+                                        let clen = head_str[..hdr_end]
+                                            .lines()
+                                            .find_map(|l| {
+                                                let (k, v) = l.split_once(':')?;
+                                                k.trim()
+                                                    .eq_ignore_ascii_case("content-length")
+                                                    .then(|| v.trim().parse::<usize>().ok())
+                                                    .flatten()
+                                            })
+                                            .unwrap_or(0);
+                                        if total >= body_start + clen {
+                                            break;
+                                        }
+                                    }
+                                    if total == buf.len() {
+                                        break;
+                                    }
+                                }
+                                Err(_) => break,
+                            }
+                        }
+                        let req_text = String::from_utf8_lossy(&buf[..total]);
+                        let mut lines = req_text.lines();
+                        let req_line = lines.next().unwrap_or("");
+                        let parts: Vec<&str> = req_line.split_whitespace().collect();
+                        let (method, path) = if parts.len() >= 2 {
+                            (parts[0], parts[1])
+                        } else {
+                            ("", "")
+                        };
+                        let lower_req = req_text.to_ascii_lowercase();
+                        let want_auth = format!("authorization: bearer {expected_token}");
+                        let want_ua = format!("user-agent: {}", SELORSON_USER_AGENT.to_ascii_lowercase());
+                        if !lower_req.contains(&want_auth) || !lower_req.contains(&want_ua) {
+                            let _ = s.write_all(
+                                b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 25\r\nConnection: close\r\n\r\n{\"error\":\"unauthorized\"}",
+                            );
+                            continue;
+                        }
+                        let body_slice = req_text
+                            .split_once("\r\n\r\n")
+                            .map(|(_, b)| b)
+                            .unwrap_or("");
+
+                        let write_json = |stream: &mut std::net::TcpStream, body: &str| {
+                            let resp = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                                body.len(),
+                                body
+                            );
+                            let _ = stream.write_all(resp.as_bytes());
+                        };
+
+                        if method == "POST" && path == "/prompt" {
+                            let seq = prompt_seq_srv.fetch_add(1, Ordering::SeqCst) + 1;
+                            write_json(&mut s, &format!(r#"{{"prompt_id":"pid-{seq}"}}"#));
+                        } else if method == "GET" && path.starts_with("/history/") {
+                            let pid = path.trim_start_matches("/history/");
+                            let hist = json!({
+                                pid: {
+                                    "status": { "completed": true, "status_str": "success", "messages": [] },
+                                    "outputs": {
+                                        "322": {
+                                            "3d": [{ "filename": "cloud_part.glb", "subfolder": "3d", "type": "output" }]
+                                        }
+                                    }
+                                }
+                            });
+                            write_json(&mut s, &hist.to_string());
+                        } else if method == "GET" && path.starts_with("/view?") {
+                            let glb_bytes = b"glTF\x02\x00\x00\x00colab_mesh";
+                            let hdr = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: model/gltf-binary\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                glb_bytes.len()
+                            );
+                            let _ = s.write_all(hdr.as_bytes());
+                            let _ = s.write_all(glb_bytes);
+                        } else if method == "POST" && path == "/free" {
+                            // ComfyUI v0.45.0 trả HTTP 200 thân rỗng (b"") cho POST /free
+                            let _ = s.write_all(
+                                b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                            );
+                        } else if method == "POST" && path == "/selorson/shutdown" {
+                            let v: Value = serde_json::from_str(body_slice).unwrap_or_else(|_| json!({}));
+                            let r = v.get("reason").and_then(Value::as_str).unwrap_or("").to_string();
+                            shutdown_reasons_srv.lock().unwrap().push(r);
+                            write_json(&mut s, r#"{"ok":true,"status":"shutting_down"}"#);
+                        } else if method == "GET" && path == "/selorson/health" {
+                            write_json(&mut s, r#"{"ok":true,"mode":"trellis2","outbox_files_synced":2}"#);
+                        } else {
+                            let _ = s.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
+        {
+            let conn = open_akunarch_db_at(&tmp_db).unwrap();
+            save_comfy_cloud_config(
+                &conn,
+                SaveComfyCloudConfigInput {
+                    connection_input: Some(format!("http://127.0.0.1:{colab_port}#{expected_token}")),
+                    target: Some("remote".to_string()),
+                    auto_shutdown: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        }
+
+        let webgl_teardowns = Arc::new(AtomicUsize::new(0));
+        let webgl_td_cb = webgl_teardowns.clone();
+
+        let queue = GpuJobQueue {
+            db_path: tmp_db.clone(),
+            gpu_mutex: Arc::new(Mutex::new(None)),
+            wakeup: Arc::new(Notify::new()),
+            active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
+            job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
+            personal_comfyui_url: Arc::new(format!("http://127.0.0.1:{personal_port}")),
+            personal_lock_path: None,
+            filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Default::default(),
+            // Máy nhà chỉ còn 256 MB VRAM trống -> Làn Local bị giữ, Làn Remote vẫn chạy 100%!
+            free_vram_reader: fake_free_vram_reader(Ok("256")),
+            internal_comfyui_url: Arc::new("http://127.0.0.1:9".to_string()),
+            vram_hold_started: Default::default(),
+            cloud: Default::default(),
+        };
+        queue.set_job_start_notifier(Box::new(move |_| {
+            webgl_td_cb.fetch_add(1, Ordering::SeqCst);
+            true
+        }));
+
+        // Probe kết nối mây trước khi chạy
+        let probe = queue.probe_cloud_endpoint().await.unwrap();
+        assert!(probe.reachable && probe.authenticated);
+        assert_eq!(probe.mode, "trellis2");
+
+        // Xếp 1 job Blender nội bộ + 2 job Remote TRELLIS.2 nối tiếp
+        let local_job = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "blender".into(),
+                payload: json!({ "mode": "probe" }),
+            })
+            .unwrap();
+        let rem1 = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "comfyui".into(),
+                payload: json!({
+                    "mode": "comfy_workflow",
+                    "target": "remote",
+                    "workflow": wf_file.to_string_lossy(),
+                    "out_dir": out_dir.to_string_lossy(),
+                    "prefix": "part1"
+                }),
+            })
+            .unwrap();
+        let rem2 = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "comfyui".into(),
+                payload: json!({
+                    "mode": "comfy_workflow",
+                    "target": "remote",
+                    "workflow": wf_file.to_string_lossy(),
+                    "out_dir": out_dir.to_string_lossy(),
+                    "prefix": "part2"
+                }),
+            })
+            .unwrap();
+        // Đợt 2: Làn Remote chỉ nhận việc anh đã tick đẩy lên mây.
+        queue.approve_remote_jobs(&[rem1.id, rem2.id]);
+
+        // Làn Local bị giữ bởi :8189 đang bật
+        assert!(!queue.try_process_next_queued_job().await);
+        assert_eq!(queue.get_job(local_job.id).unwrap().status, "queued");
+
+        // Làn Remote chạy rem1 xong ngay, KHÔNG tháo WebGL 3D, CHƯA gửi shutdown vì còn rem2 đang chờ!
+        assert!(queue.try_process_next_remote_job().await);
+        let r1_done = queue.get_job(rem1.id).unwrap();
+        assert_eq!(r1_done.status, "completed", "rem1 err: {}", r1_done.error_log);
+        assert_eq!(r1_done.vram_peak_mb, 0);
+        assert!(Path::new(&r1_done.output_path).is_file());
+        assert_eq!(webgl_teardowns.load(Ordering::SeqCst), 0, "Remote job MUST NOT tear down 3D WebGL stage");
+        assert!(
+            shutdown_reasons.lock().unwrap().is_empty(),
+            "Must NOT shut down Colab while rem2 is still queued"
+        );
+
+        // Làn Remote chạy tiếp rem2 xong -> hàng đợi Remote cạn sạch -> TỰ ĐỘNG gửi POST /selorson/shutdown {"reason":"akunarch_done"}!
+        assert!(queue.try_process_next_remote_job().await);
+        let r2_done = queue.get_job(rem2.id).unwrap();
+        assert_eq!(r2_done.status, "completed", "rem2 err: {}", r2_done.error_log);
+        assert!(Path::new(&r2_done.output_path).is_file());
+        assert_eq!(webgl_teardowns.load(Ordering::SeqCst), 0);
+        assert_eq!(
+            *shutdown_reasons.lock().unwrap(),
+            vec!["akunarch_done".to_string()]
+        );
+
+        // Local job vẫn nằm nguyên ở 'queued' chờ :8189, không bị Làn Remote đụng nhầm
+        assert_eq!(queue.get_job(local_job.id).unwrap().status, "queued");
+
+        stop_srv.store(true, Ordering::SeqCst);
+        personal_thread.join().unwrap();
+        colab_thread.join().unwrap();
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn colab_audit_config_edge_cases_ipv6_non_hex_redaction_and_case_insensitive_sanitize() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::db::init_schema(&conn).unwrap();
+
+        // 1. IPv6 loopback SSH Port Forwarding
+        let ipv6 = parse_remote_comfy_url("http://[::1]:18188/").expect("parse IPv6 loopback");
+        assert!(ipv6.is_local);
+        assert_eq!(ipv6.base_url, "http://[::1]:18188");
+        assert_eq!(ipv6.port, 18188);
+
+        // 2. connection_input: Some("") không được che khuất remote_url hợp lệ
+        let saved_ssh = save_comfy_cloud_config(
+            &conn,
+            SaveComfyCloudConfigInput {
+                connection_input: Some("   ".to_string()),
+                remote_url: Some("http://[::1]:18188".to_string()),
+                target: Some("remote".to_string()),
+                ..Default::default()
+            },
+        )
+        .expect("empty connection_input must fall back to remote_url");
+        assert_eq!(saved_ssh.remote_url, "http://[::1]:18188");
+        assert_eq!(saved_ssh.target, "remote");
+
+        // 3. Từ chối dấu '#' rỗng phía sau thay vì lặng lẽ bỏ qua
+        let empty_frag = save_comfy_cloud_config(
+            &conn,
+            SaveComfyCloudConfigInput {
+                connection_input: Some("https://alpha.trycloudflare.com#".to_string()),
+                ..Default::default()
+            },
+        );
+        assert!(empty_frag.is_err(), "trailing empty # must error");
+
+        // 4. Che sạch khóa không phải hex sau '#' và sau 'Bearer '
+        let non_hex_tok = "Secr3t_T0k3n_Base64Url-XYZ_9876543210";
+        let leaked = format!(
+            "Lỗi tại https://node.trycloudflare.com#{non_hex_tok} (Authorization: Bearer {non_hex_tok})"
+        );
+        let masked = redact_comfy_secrets(&leaked, None);
+        assert!(!masked.contains(non_hex_tok), "unredacted token: {masked}");
+        assert!(masked.contains("#[REDACTED]"), "{masked}");
+
+        // 5. Lọc không phân biệt hoa thường cho mọi khóa nhạy cảm trong payload_json
+        let clean = sanitize_job_payload_for_db(
+            &conn,
+            "comfyui",
+            &json!({
+                "mode": "comfy_workflow",
+                "workflow": "wf.api.json",
+                "Token": non_hex_tok,
+                "AUTHORIZATION": format!("Bearer {non_hex_tok}"),
+                "Remote_Url": "https://node.trycloudflare.com",
+                "Connection_Input": format!("https://node.trycloudflare.com#{non_hex_tok}")
+            }),
+        )
+        .unwrap();
+        let dumped = clean.to_string();
+        assert!(!dumped.contains(non_hex_tok), "{dumped}");
+        assert!(!dumped.contains("trycloudflare.com"), "{dumped}");
+        assert_eq!(clean.get("target").and_then(Value::as_str), Some("remote"));
+
+        // 6. comfy_workflow_remote_args chỉ gắn --free-after khi release_vram_after == true
+        let args_keep_warm = comfy_workflow_remote_args(
+            &json!({ "workflow": "a.api.json" }),
+            Path::new(r"E:\out"),
+            "https://node.trycloudflare.com",
+        )
+        .unwrap();
+        assert!(!args_keep_warm.iter().any(|a| a == "--free-after"));
+        let args_free = comfy_workflow_remote_args(
+            &json!({ "workflow": "a.api.json", "release_vram_after": true }),
+            Path::new(r"E:\out"),
+            "https://node.trycloudflare.com",
+        )
+        .unwrap();
+        assert!(args_free.iter().any(|a| a == "--free-after"));
+    }
+
+    #[tokio::test]
+    async fn colab_audit_probe_shutting_down_and_shutdown_honesty_404_530_502_retry() {
+        use std::io::{Read, Write};
+
+        let mode_code = Arc::new(AtomicUsize::new(0));
+        let mode_srv = mode_code.clone();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let hits_srv = hits.clone();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_srv = stop.clone();
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+
+        let srv = std::thread::spawn(move || {
+            while !stop_srv.load(Ordering::SeqCst) {
+                match listener.accept() {
+                    Ok((mut s, _)) => {
+                        let mut buf = [0u8; 2048];
+                        let n = s.read(&mut buf).unwrap_or(0);
+                        let req = String::from_utf8_lossy(&buf[..n]);
+                        let h = hits_srv.fetch_add(1, Ordering::SeqCst);
+                        let m = mode_srv.load(Ordering::SeqCst);
+                        if req.starts_with("GET /selorson/health") {
+                            let body = r#"{"ok":true,"mode":"trellis2","shutting_down":true}"#;
+                            let resp = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                                body.len(),
+                                body
+                            );
+                            let _ = s.write_all(resp.as_bytes());
+                        } else if m == 404 {
+                            let _ = s.write_all(
+                                b"HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
+                            );
+                        } else if m == 530 {
+                            let _ = s.write_all(
+                                b"HTTP/1.1 530 Origin DNS Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                            );
+                        } else if m == 502 {
+                            if h == 0 {
+                                let _ = s.write_all(
+                                    b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                                );
+                            } else {
+                                let body = r#"{"ok":true,"status":"shutting_down"}"#;
+                                let resp = format!(
+                                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                                    body.len(),
+                                    body
+                                );
+                                let _ = s.write_all(resp.as_bytes());
+                            }
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
+        let ep = ResolvedRemoteEndpoint {
+            parsed: parse_remote_comfy_url(&format!("http://127.0.0.1:{port}")).unwrap(),
+            bearer_token: Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into()),
+            auto_shutdown: true,
+        };
+
+        // 1. /selorson/health báo shutting_down: true -> reachable == false
+        let pr = probe_remote_comfy_endpoint(&ep, "remote").await.unwrap();
+        assert!(!pr.reachable && pr.authenticated);
+        assert_eq!(pr.mode, "shutting_down");
+
+        // 2. HTTP 404 không được báo khống already_offline
+        mode_code.store(404, Ordering::SeqCst);
+        let e404 = shutdown_remote_comfy_endpoint(&ep, "akunarch_manual").await;
+        assert!(e404.is_err(), "HTTP 404 must return Err so user does not burn CU");
+
+        // 3. HTTP 530 của Cloudflare -> already_offline hợp lệ
+        mode_code.store(530, Ordering::SeqCst);
+        let r530 = shutdown_remote_comfy_endpoint(&ep, "akunarch_manual").await.unwrap();
+        assert_eq!(r530.status, "already_offline");
+
+        // 4. HTTP 502 thoáng qua -> tự thử lại lần 2 và thành công
+        hits.store(0, Ordering::SeqCst);
+        mode_code.store(502, Ordering::SeqCst);
+        let r_retry = shutdown_remote_comfy_endpoint(&ep, "akunarch_done").await.unwrap();
+        assert_eq!(r_retry.status, "shutting_down");
+        assert!(hits.load(Ordering::SeqCst) >= 2);
+
+        stop.store(true, Ordering::SeqCst);
+        srv.join().unwrap();
+
+        // 5. Mất mạng / cổng đóng -> trả Err trung thực thay vì báo giả "0 tốn điểm CU"
+        let dead_err = shutdown_remote_comfy_endpoint(&ep, "akunarch_manual").await;
+        assert!(dead_err.is_err(), "connection failure must return Err");
+    }
+
+    #[tokio::test]
+    async fn colab_audit_scoped_cancel_cleanup_warm_batching_and_retry_auto_shutdown() {
+        use std::io::Write;
+
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "akunarch_colab_audit_batch_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(309)
+        ));
+        let out_dir = tmp_dir.join("out");
+        std::fs::create_dir_all(&out_dir).unwrap();
+
+        // 1. Kiểm thử dọn tệp theo đúng job_id khi hủy (giữ nguyên prompt_id của job anh em)
+        let part_file = out_dir.join(".part_b_3d_mesh.glb.9999.part");
+        let tmp_state = out_dir.join(".remote_prompt_id.json.9999.tmp");
+        let state_file = out_dir.join(".remote_prompt_id.json");
+        std::fs::write(&part_file, b"partial").unwrap();
+        std::fs::write(&tmp_state, b"{}").unwrap();
+        std::fs::write(
+            &state_file,
+            json!({
+                "prompt_id": "pid-b",
+                "base_url": "https://node.trycloudflare.com",
+                "fingerprint": "fp-b",
+                "created_at": 200.0,
+                "job_id": 102,
+                "entries": {
+                    "fp-a": {
+                        "prompt_id": "pid-a",
+                        "base_url": "https://node.trycloudflare.com",
+                        "created_at": 100.0,
+                        "job_id": 101
+                    },
+                    "fp-b": {
+                        "prompt_id": "pid-b",
+                        "base_url": "https://node.trycloudflare.com",
+                        "created_at": 200.0,
+                        "job_id": 102
+                    }
+                }
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        cleanup_cancelled_remote_job_files(&out_dir, 102);
+        assert!(!part_file.exists(), ".part file must be removed");
+        assert!(!tmp_state.exists(), ".tmp state file must be removed");
+        let kept: Value = serde_json::from_str(&std::fs::read_to_string(&state_file).unwrap()).unwrap();
+        assert_eq!(kept["prompt_id"], "pid-a");
+        assert!(kept["entries"].get("fp-a").is_some());
+        assert!(kept["entries"].get("fp-b").is_none());
+        cleanup_cancelled_remote_job_files(&out_dir, 101);
+        assert!(!state_file.exists(), "state file unlinked when last entry removed");
+
+        // 2. Kiểm thử:
+        //    - Mẻ [Job #1 lỗi, Job #2 thành công] KHÔNG tắt Colab sớm.
+        //    - Xếp tiếp Job #3 (thử lại thành công) -> TỰ ĐỘNG gửi POST /selorson/shutdown!
+        //    - Cùng workflow không gọi /free thừa; đổi sang workflow khác mới gọi /free trước khi chạy.
+        let tmp_db = tmp_dir.join("akunarch.db");
+        let wf_a = tmp_dir.join("trellis_a.api.json");
+        let wf_b = tmp_dir.join("flux_b.api.json");
+        std::fs::write(&wf_a, r#"{"1":{"class_type":"LoadImage","inputs":{"image":"a.png"}}}"#).unwrap();
+        std::fs::write(&wf_b, r#"{"2":{"class_type":"KSampler","inputs":{"seed":1}}}"#).unwrap();
+
+        let fail_next_prompt = Arc::new(AtomicBool::new(true));
+        let fail_srv = fail_next_prompt.clone();
+        let free_calls = Arc::new(AtomicUsize::new(0));
+        let free_srv = free_calls.clone();
+        let shutdown_calls = Arc::new(AtomicUsize::new(0));
+        let shutdown_srv = shutdown_calls.clone();
+        let seq = Arc::new(AtomicUsize::new(0));
+        let seq_srv = seq.clone();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_srv = stop.clone();
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        listener.set_nonblocking(true).unwrap();
+        let tok = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+
+        let srv = std::thread::spawn(move || {
+            while !stop_srv.load(Ordering::SeqCst) {
+                match listener.accept() {
+                    Ok((mut s, _)) => {
+                        s.set_nonblocking(false).ok();
+                        s.set_read_timeout(Some(std::time::Duration::from_secs(2))).ok();
+                        let buf = read_full_test_request(&mut s);
+                        let req = String::from_utf8_lossy(&buf);
+                        let first = req.lines().next().unwrap_or("");
+                        let parts: Vec<&str> = first.split_whitespace().collect();
+                        let (m, p) = if parts.len() >= 2 { (parts[0], parts[1]) } else { ("", "") };
+                        let write_json = |st: &mut std::net::TcpStream, body: &str| {
+                            let r = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                                body.len(),
+                                body
+                            );
+                            let _ = st.write_all(r.as_bytes());
+                        };
+                        if m == "POST" && p == "/prompt" {
+                            if fail_srv.swap(false, Ordering::SeqCst) {
+                                write_json(&mut s, r#"{"node_errors":{"1":"simulated_err"}}"#);
+                            } else {
+                                let id = seq_srv.fetch_add(1, Ordering::SeqCst) + 1;
+                                write_json(&mut s, &format!(r#"{{"prompt_id":"ok-{id}"}}"#));
+                            }
+                        } else if m == "GET" && p.starts_with("/history/") {
+                            let pid = p.trim_start_matches("/history/");
+                            let h = json!({
+                                pid: {
+                                    "status": { "completed": true, "status_str": "success", "messages": [] },
+                                    "outputs": { "9": { "images": [{ "filename": "out.png", "subfolder": "", "type": "output" }] } }
+                                }
+                            });
+                            write_json(&mut s, &h.to_string());
+                        } else if m == "GET" && p.starts_with("/view?") {
+                            let bytes = b"\x89PNG\r\n\x1a\n";
+                            let hdr = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                bytes.len()
+                            );
+                            let _ = s.write_all(hdr.as_bytes());
+                            let _ = s.write_all(bytes);
+                        } else if m == "POST" && p == "/free" {
+                            free_srv.fetch_add(1, Ordering::SeqCst);
+                            let _ = s.write_all(
+                                b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                            );
+                        } else if m == "POST" && p == "/selorson/shutdown" {
+                            shutdown_srv.fetch_add(1, Ordering::SeqCst);
+                            write_json(&mut s, r#"{"ok":true,"status":"shutting_down"}"#);
+                        } else {
+                            write_json(&mut s, r#"{"queue_running":[],"queue_pending":[]}"#);
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
+        {
+            let conn = open_akunarch_db_at(&tmp_db).unwrap();
+            save_comfy_cloud_config(
+                &conn,
+                SaveComfyCloudConfigInput {
+                    connection_input: Some(format!("http://127.0.0.1:{port}#{tok}")),
+                    target: Some("remote".into()),
+                    auto_shutdown: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        }
+
+        let queue = GpuJobQueue {
+            db_path: tmp_db.clone(),
+            gpu_mutex: Arc::new(Mutex::new(None)),
+            wakeup: Arc::new(Notify::new()),
+            active_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_mutex: Arc::new(Mutex::new(None)),
+            remote_wakeup: Arc::new(Notify::new()),
+            active_remote_jobs_counter: Arc::new(AtomicUsize::new(0)),
+            remote_hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            remote_batch_had_failure: Arc::new(AtomicBool::new(false)),
+            unsettled_remote_dirs: Default::default(),
+            job_start_notifier: Arc::new(std::sync::OnceLock::new()),
+            job_finish_notifier: Arc::new(std::sync::OnceLock::new()),
+            personal_comfyui_url: Arc::new("http://127.0.0.1:9".into()),
+            personal_lock_path: None,
+            filmforge_comfyui_url: Arc::new("http://127.0.0.1:9".into()),
+            hold_retry_scheduled: Arc::new(AtomicBool::new(false)),
+            running_cancel: Default::default(),
+            free_vram_reader: fake_free_vram_reader(Ok("16000")),
+            internal_comfyui_url: Arc::new("http://127.0.0.1:9".into()),
+            vram_hold_started: Default::default(),
+            cloud: Default::default(),
+        };
+
+        // Xếp mẻ 2 job cùng workflow wf_a: Job #1 sẽ lỗi, Job #2 sẽ thành công
+        let j1 = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "comfyui".into(),
+                payload: json!({
+                    "mode": "comfy_workflow",
+                    "target": "remote",
+                    "workflow": wf_a.to_string_lossy(),
+                    "out_dir": out_dir.to_string_lossy(),
+                    "prefix": "j1"
+                }),
+            })
+            .unwrap();
+        let j2 = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "comfyui".into(),
+                payload: json!({
+                    "mode": "comfy_workflow",
+                    "target": "remote",
+                    "workflow": wf_a.to_string_lossy(),
+                    "out_dir": out_dir.to_string_lossy(),
+                    "prefix": "j2"
+                }),
+            })
+            .unwrap();
+        queue.approve_remote_jobs(&[j1.id, j2.id]);
+
+        assert!(queue.try_process_next_remote_job().await);
+        assert_eq!(queue.get_job(j1.id).unwrap().status, "failed");
+        assert!(queue.try_process_next_remote_job().await);
+        let j2_row = queue.get_job(j2.id).unwrap();
+        assert_eq!(j2_row.status, "completed", "j2 err: {}", j2_row.error_log);
+        assert_eq!(
+            free_calls.load(Ordering::SeqCst),
+            0,
+            "Same workflow in batch must stay warm (0 /free calls)"
+        );
+        assert_eq!(
+            shutdown_calls.load(Ordering::SeqCst),
+            0,
+            "Batch with failed job j1 MUST NOT auto-shutdown Colab prematurely"
+        );
+        // Kể cả khi vòng lặp rỗng quét qua, cờ lỗi mẻ trước vẫn không bị xóa nhầm trước khi có mẻ mới
+        assert!(!queue.try_process_next_remote_job().await);
+
+        // Bây giờ người dùng xếp Job #3 thử lại (đổi sang wf_b để kiểm tra luôn POST /free khi đổi họ model!)
+        let j3 = queue
+            .enqueue(EnqueueGpuJobInput {
+                project_id: None,
+                worker_kind: "comfyui".into(),
+                payload: json!({
+                    "mode": "comfy_workflow",
+                    "target": "remote",
+                    "workflow": wf_b.to_string_lossy(),
+                    "out_dir": out_dir.to_string_lossy(),
+                    "prefix": "j3_retry"
+                }),
+            })
+            .unwrap();
+        queue.approve_remote_jobs(&[j3.id]);
+        assert!(queue.try_process_next_remote_job().await);
+        assert_eq!(queue.get_job(j3.id).unwrap().status, "completed");
+        assert_eq!(
+            free_calls.load(Ordering::SeqCst),
+            1,
+            "Switching wf_a -> wf_b MUST call POST /free once before running wf_b"
+        );
+        assert_eq!(
+            shutdown_calls.load(Ordering::SeqCst),
+            1,
+            "Retry job j3 completing clean MUST trigger POST /selorson/shutdown"
+        );
+
+        stop.store(true, Ordering::SeqCst);
+        srv.join().unwrap();
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }
