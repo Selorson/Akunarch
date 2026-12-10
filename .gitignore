@@ -36,3 +36,13 @@ projects/**
 !projects/*/clockwork/*.json
 !projects/*/stage_vn/
 !projects/*/stage_vn/*.json
+
+# --- Xưởng Thế Giới Mở: dữ liệu sinh lại được bằng bin/scripts/world (chỉ giữ đường bay) ---
+world/**
+!world/flycam/
+!world/flycam/*.json
+docs/the-gioi-mo/renders/
+
+# --- repo ngoài + nháp (không vào git) ---
+mcp/mcp-for-blender/
+scratch/
