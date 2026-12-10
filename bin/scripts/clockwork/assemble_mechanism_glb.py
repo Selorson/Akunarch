@@ -167,6 +167,12 @@ def build_scene(slug: str, mech_path: Path):
 def main():
     a = parse_args()
     slug, mech_path, out = a["slug"], Path(a["mech"]), Path(a["out"]).resolve()
+    raw_head = json.loads(mech_path.read_text(encoding="utf-8"))
+    if raw_head.get("mode") == "horological_idle":
+        mod_name = slug.replace("-", "_") + "_mechanism_parts"
+        mod = importlib.import_module(mod_name)
+        mod.export_horological_idle_glb(slug, mech_path, out)
+        return
     baked_dir: Path | None = None
     try:
         scene, t0, mech, n_anim, n_parts = build_scene(slug, mech_path)

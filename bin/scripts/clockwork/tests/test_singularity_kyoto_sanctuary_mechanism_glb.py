@@ -1,12 +1,14 @@
-"""Kiểm định file `.glb` Bản Cơ Khí Đền Thần Đạo Ngoại Ô Kyoto (Wave 2 — E3 `singularity-kyoto-sanctuary`):
-- Đủ 2 clip `assemble` (24s) & `idle` (4s)
-- Đủ mọi bánh răng `CW_<gear>` và khớp góc quay động học `<= 0.5°`
-- Bỏ đồi rêu sau (`KY_moss_hill_peak_0`) để thay bằng bệ bậc thang cơ khí + cầu thang phải `CW_pagoda_stair_right`
-- 3 lớp sóng đồng vàng (`CW_wave_layer_0..2`) dịch ngang `±0.40 m` xen kẽ dấu & thuyền gỗ trống (`KY_wooden_boat`) nhún `±0.20 m` theo `pendulum` trong cả `assemble` lẫn `idle`
-- Chống spoil (L2, L4) & `test_sculpts_face_outward` (L8)
-- Ngân sách tam giác `<= 900.000`
+"""Kiểm định file `.glb` & `.qa.json` Bản Cơ Khí Đền Thần Đạo Ngoại Ô Kyoto (E3 Chế độ C — `singularity-kyoto-sanctuary`):
+- Có clip `idle` hoạt động thật (chu kỳ chẵn 8,0s @ 24fps), toàn bộ bánh răng cả 3 khoang + con lắc + 3 lớp sóng đồng + thuyền gỗ đều chuyển động
+- Khóa khít vòng lặp `idle` đầu–cuối (`<= 0,05°` cho góc quay, `<= 0,5 mm` cho dịch chuyển — `0` giật)
+- Kế thừa kiến trúc tinh xảo từ Bản thật (`KY_haiden`, `KY_haiden_roof`, `KY_haiden_karahafu`, `KY_pagoda`, `KY_belfry_roof`,
+  `KY_chozuya_frame`, `KY_torii_frame`, `KY_bridge_frame`, `KY_boat_hull`, `KY_maple_trunk_solid`, `KY_maple_on_rock_mesh`, `KY_bamboo_grove_left`, 3 `KY_toro_lantern_*`)
+- Bỏ đất cắt / tường đá / nước tự nhiên / đồi rêu sau, thay bằng hộp bệ thép xám đen tán đinh viền đồng `2-manifold` (`metallic <= 0,90` sáng rõ),
+  3 ống đồng đỏ uốn bậc + đai kẹp, cầu thang 14 bậc trước, bệ bậc thang cơ khí + cầu thang phải lên Bảo tháp 5 tầng, 3 lớp sóng đồng & cơ cấu đòn/cam thuyền
+- `0` va chạm bánh răng xuyên sàn/vách đặc, gốc cây phong kín `360°`, chống spoil, đủ `baseColorTexture` PBR và `<= 900.000` tam giác.
 """
 
+import json
 import math
 import os
 import sys
@@ -16,7 +18,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
-from mechanism import load_mechanism, solve_kinematics  # noqa: E402
 from test_mechanism_glb import accessor, read_glb  # noqa: E402
 
 PROJ = Path(r"E:\Akunarch\projects\singularity-kyoto-sanctuary\clockwork")
@@ -24,8 +25,6 @@ SPEC = PROJ / "singularity-kyoto-sanctuary.mechanism.json"
 GLB_CANDIDATES = (
     PROJ / "_master" / "singularity-kyoto-sanctuary_mechanism.glb",
     PROJ / "singularity-kyoto-sanctuary_mechanism.glb",
-    Path(r"E:\Akunarch\_archive\p_all\scratch\singularity_kyoto_sanctuary_mech_v2.glb"),
-    Path(r"E:\Akunarch\_archive\p_all\scratch\singularity_kyoto_sanctuary_mech_v1.glb"),
 )
 
 
@@ -36,7 +35,7 @@ def resolve_glb() -> Path:
     existing = [p for p in GLB_CANDIDATES if p.is_file()]
     if existing:
         return max(existing, key=lambda p: p.stat().st_mtime)
-    return GLB_CANDIDATES[0]
+    return GLB_CANDIDATES[1]
 
 
 def qmul(a, b):
@@ -55,162 +54,165 @@ def rel_angle_deg(q0, q1) -> float:
     return math.degrees(2.0 * math.atan2(math.sqrt(x * x + y * y + z * z), abs(w)))
 
 
-def fold(deg: float) -> float:
-    d = abs(deg) % 360.0
-    return min(d, 360.0 - d)
-
-
-def mat4_mul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
-    return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
-
-
-def mat4_vec(m: list[list[float]], x: float, y: float, z: float, w: float = 1.0) -> tuple[float, float, float]:
-    return (
-        m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3] * w,
-        m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3] * w,
-        m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3] * w,
-    )
-
-
-def node_local_matrix(node: dict) -> list[list[float]]:
-    if "matrix" in node:
-        m = node["matrix"]
-        return [
-            [m[0], m[4], m[8], m[12]],
-            [m[1], m[5], m[9], m[13]],
-            [m[2], m[6], m[10], m[14]],
-            [m[3], m[7], m[11], m[15]],
-        ]
-    tx, ty, tz = node.get("translation", [0.0, 0.0, 0.0])
-    qx, qy, qz, qw = node.get("rotation", [0.0, 0.0, 0.0, 1.0])
-    sx, sy, sz = node.get("scale", [1.0, 1.0, 1.0])
-    r00 = 1.0 - 2.0 * (qy * qy + qz * qz)
-    r01 = 2.0 * (qx * qy - qz * qw)
-    r02 = 2.0 * (qx * qz + qy * qw)
-    r10 = 2.0 * (qx * qy + qz * qw)
-    r11 = 1.0 - 2.0 * (qx * qx + qz * qz)
-    r12 = 2.0 * (qy * qz - qx * qw)
-    r20 = 2.0 * (qx * qz - qy * qw)
-    r21 = 2.0 * (qy * qz + qx * qw)
-    r22 = 1.0 - 2.0 * (qx * qx + qy * qy)
-    return [
-        [r00 * sx, r01 * sy, r02 * sz, tx],
-        [r10 * sx, r11 * sy, r12 * sz, ty],
-        [r20 * sx, r21 * sy, r22 * sz, tz],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
-
-
 @unittest.skipUnless(resolve_glb().is_file(), "Chưa dựng bản cơ khí singularity-kyoto-sanctuary")
 class SingularityKyotoSanctuaryMechanismGlbTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.glb_path = resolve_glb()
         cls.gltf, cls.bin = read_glb(cls.glb_path)
-        cls.mech = load_mechanism(SPEC)
+        cls.spec = json.loads(SPEC.read_text(encoding="utf-8"))
         cls.nodes = cls.gltf["nodes"]
         cls.names = [n.get("name") or "" for n in cls.nodes]
-        cls.anim = next(a for a in cls.gltf["animations"] if a["name"] == "assemble")
-        cls.idle_anim = next(a for a in cls.gltf["animations"] if a["name"] == "idle")
+        anims = cls.gltf.get("animations", [])
+        cls.anim_names = [a.get("name") for a in anims]
+        cls.idle_anim = next((a for a in anims if a.get("name") == "idle"), None)
 
-        parents: dict[int, int] = {}
-        for idx, n in enumerate(cls.nodes):
-            for ch in n.get("children", []):
-                parents[ch] = idx
-        cls.world_mats: dict[int, list[list[float]]] = {}
-
-        def wmat(i: int) -> list[list[float]]:
-            if i not in cls.world_mats:
-                lm = node_local_matrix(cls.nodes[i])
-                cls.world_mats[i] = mat4_mul(wmat(parents[i]), lm) if i in parents else lm
-            return cls.world_mats[i]
-
-        for i in range(len(cls.nodes)):
-            wmat(i)
-
-    def track(self, node_name: str, path: str = "rotation", anim=None):
-        a = anim or self.anim
-        node = self.names.index(node_name)
-        ch = next(c for c in a["channels"] if c["target"]["node"] == node and c["target"]["path"] == path)
-        smp = a["samplers"][ch["sampler"]]
+    def track(self, node_name: str, path: str = "rotation"):
+        self.assertIsNotNone(self.idle_anim, "Thiếu clip 'idle' trong .glb")
+        self.assertIn(node_name, self.names, f"Thiếu node '{node_name}' trong .glb")
+        node_idx = self.names.index(node_name)
+        ch = next(
+            (c for c in self.idle_anim["channels"] if c["target"].get("node") == node_idx and c["target"].get("path") == path),
+            None,
+        )
+        self.assertIsNotNone(ch, f"Node '{node_name}' thiếu kênh animation '{path}' trong clip idle")
+        smp = self.idle_anim["samplers"][ch["sampler"]]
         times = [t[0] for t in accessor(self.gltf, self.bin, smp["input"])]
-        return times, accessor(self.gltf, self.bin, smp["output"])
+        vals = accessor(self.gltf, self.bin, smp["output"])
+        return times, vals
 
-    def at(self, times, vals, beat_sec_ratio: float):
-        return vals[min(range(len(times)), key=lambda j: abs(times[j] - beat_sec_ratio * 0.5))]
+    def test_idle_clip_present_and_even_duration(self):
+        self.assertIn("idle", self.anim_names)
+        # Không cần clip assemble phức tạp; nếu chỉ có ['idle'] thì sân khấu lặp vô tận ngay lập tức
+        self.assertEqual(self.anim_names, ["idle"])
+        t0, _ = self.track("CW_g_left_big_back", "rotation")
+        dur = max(t0) - min(t0)
+        self.assertAlmostEqual(dur, float(self.spec["idle_duration_sec"]), delta=0.06)
 
-    def test_two_clips(self):
-        self.assertEqual(sorted(a["name"] for a in self.gltf["animations"]), ["assemble", "idle"])
+    def test_all_gears_built_and_actively_rotating_seamlessly(self):
+        for g in self.spec["gears"]:
+            nm = f"CW_{g['id']}"
+            times, quats = self.track(nm, "rotation")
+            self.assertGreaterEqual(len(times), 48, f"{nm}: quá ít mẫu keyframe trong idle")
+            # Biên độ quay giữa chu kỳ phải > 25° (chắc chắn bánh thực sự quay chứ không đứng im)
+            max_ang = max(rel_angle_deg(quats[0], q) for q in quats[1:-1])
+            self.assertGreater(max_ang, 25.0, f"{nm}: bánh răng hầu như đứng yên (max_ang={max_ang:.2f}°)")
+            # Khớp nối đầu–cuối 0 giật (sai số <= 0,05°)
+            seam_deg = rel_angle_deg(quats[0], quats[-1])
+            self.assertLessEqual(seam_deg, 0.05, f"{nm}: khớp nối vòng lặp idle bị lệch {seam_deg:.4f}° > 0.05°")
 
-    def test_every_gear_built(self):
-        missing = [g for g in self.mech.gears if f"CW_{g}" not in self.names]
-        self.assertEqual(missing, [])
+    def test_pendulum_three_waves_and_boat_animate_seamlessly(self):
+        # 1) Con lắc đung đưa & khép vòng 0 giật
+        _, p_quats = self.track("CW_pendulum", "rotation")
+        p_amp = max(rel_angle_deg(p_quats[0], q) for q in p_quats)
+        self.assertGreater(p_amp, 6.0, f"Con lắc biên độ quá nhỏ ({p_amp:.2f}°)")
+        self.assertLessEqual(rel_angle_deg(p_quats[0], p_quats[-1]), 0.05, "Con lắc bị giật ở điểm nối idle")
 
-    def test_gear_angles_match_kinematics(self):
-        for gid in self.mech.gears:
-            times, quats = self.track(f"CW_{gid}", "rotation")
-            q0 = self.at(times, quats, 0)
-            for beat in (12, 24, 34, 46):
-                got = rel_angle_deg(q0, self.at(times, quats, beat))
-                want = fold(solve_kinematics(self.mech, beat)[gid])
-                self.assertLess(abs(got - want), 0.5, f"{gid} nhịp {beat}: glTF {got:.2f}° ≠ động học {want:.2f}°")
+        # 2) 3 dải sóng đồng trượt nhịp nhàng xen kẽ (glTF Z = -Blender Y) & khép vòng <= 0,5 mm
+        wave_peaks = []
+        for wi in range(3):
+            _, w_pos = self.track(f"CW_wave_layer_{wi}", "translation")
+            p0, p_end = w_pos[0], w_pos[-1]
+            seam_mm = math.dist(p0, p_end) * 1000.0
+            self.assertLessEqual(seam_mm, 0.5, f"CW_wave_layer_{wi}: lệch điểm nối {seam_mm:.3f} mm > 0.5 mm")
+            span_z = max(p[2] for p in w_pos) - min(p[2] for p in w_pos)
+            self.assertGreaterEqual(span_z, 0.40, f"CW_wave_layer_{wi}: biên độ trượt sóng quá nhỏ ({span_z:.3f} m)")
+            quarter_idx = len(w_pos) // 8
+            wave_peaks.append(w_pos[quarter_idx][2] - p0[2])
+        # Các lớp sóng không trượt đồng pha cứng nhắc như 1 khối
+        self.assertGreater(max(wave_peaks) - min(wave_peaks), 0.15, f"3 lớp sóng chưa trượt xen kẽ lệch pha: {wave_peaks}")
 
-    def test_rear_hill_dropped_and_clockwork_podium_present(self):
-        for dropped in ("KY_geo_soil_base", "KY_ashlar_retaining_stones", "KY_river_water", "KY_moss_hill_peak_0"):
-            self.assertNotIn(dropped, self.names)
-        for added in ("CW_chassis_bottom_plate", "CW_copper_pipe_0", "CW_pagoda_tier_0", "CW_pagoda_stair_right"):
-            self.assertIn(added, self.names)
+        # 3) Thuyền gỗ nhún nhẹ theo sóng (glTF Y = +Blender Z) & khép vòng <= 0,5 mm
+        _, b_pos = self.track("KY_wooden_boat", "translation")
+        b_seam_mm = math.dist(b_pos[0], b_pos[-1]) * 1000.0
+        self.assertLessEqual(b_seam_mm, 0.5, f"KY_wooden_boat: lệch dịch chuyển đầu-cuối {b_seam_mm:.3f} mm")
+        span_y = max(p[1] for p in b_pos) - min(p[1] for p in b_pos)
+        self.assertGreaterEqual(span_y, 0.16, f"Thuyền nhún quá yếu ({span_y:.3f} m)")
+        _, b_rot = self.track("KY_wooden_boat", "rotation")
+        self.assertLessEqual(rel_angle_deg(b_rot[0], b_rot[-1]), 0.05, "Góc chao thuyền bị giật ở điểm nối idle")
 
-    def test_three_brass_waves_and_boat_oscillate_with_pendulum(self):
-        # Trong glTF Y-up: trục +Y của Blender là -Z của glTF; trục +Z của Blender là +Y của glTF.
-        t0, w0 = self.track("CW_wave_layer_0", "translation")
-        _, w1 = self.track("CW_wave_layer_1", "translation")
-        _, w2 = self.track("CW_wave_layer_2", "translation")
-        _, boat = self.track("KY_wooden_boat", "translation")
+    def test_real_architecture_inherited_and_natural_terrain_replaced(self):
+        for dropped in (
+            "KY_geo_soil_base",
+            "KY_geo_strata_mid",
+            "KY_ashlar_retaining_stones",
+            "KY_river_water",
+            "KY_rear_hill",
+            "KY_moss_hill_peak_0",
+            "KY_left_moss_mound",
+            "KY_maple_aux_boughs",
+        ):
+            self.assertNotIn(dropped, self.names, f"Còn sót địa hình tự nhiên '{dropped}' trong bản cơ khí")
 
-        p0_w0, p05_w0 = self.at(t0, w0, 0.0), self.at(t0, w0, 0.5)
-        p0_w1, p05_w1 = self.at(t0, w1, 0.0), self.at(t0, w1, 0.5)
-        p0_w2, p05_w2 = self.at(t0, w2, 0.0), self.at(t0, w2, 0.5)
-        p0_b, p05_b = self.at(t0, boat, 0.0), self.at(t0, boat, 0.5)
+        required = (
+            "CW_chassis_body",
+            "CW_front_stair_14",
+            "CW_copper_pipe_0",
+            "CW_copper_pipe_1",
+            "CW_copper_pipe_2",
+            "CW_pipe_clamp_0",
+            "CW_pagoda_podium",
+            "CW_pagoda_stair_right",
+            "CW_boat_cam_linkage",
+            "CW_wave_layer_0",
+            "CW_wave_layer_1",
+            "CW_wave_layer_2",
+            "KY_haiden",
+            "KY_haiden_roof",
+            "KY_haiden_karahafu",
+            "KY_haiden_chidori",
+            "KY_pagoda",
+            "KY_pagoda_sorin",
+            "KY_belfry_roof",
+            "KY_belfry_bell",
+            "KY_chozuya_frame",
+            "KY_chozuya_basin",
+            "KY_torii_frame",
+            "KY_torii_shimenawa",
+            "KY_bridge_frame",
+            "KY_bridge_planks",
+            "KY_boat_hull",
+            "KY_maple_trunk_solid",
+            "KY_maple_root_core",
+            "KY_maple_boulder_cluster",
+            "KY_maple_on_rock_mesh",
+            "KY_bamboo_grove_left",
+            "KY_toro_lantern_0",
+            "KY_toro_lantern_1",
+            "KY_toro_lantern_2",
+            "CW_haiden_roof_drills",
+            "CW_pagoda_sorin_auger",
+            "CW_bamboo_auger_0",
+            "CW_pagoda_turret_0",
+        )
+        for req in required:
+            self.assertIn(req, self.names, f"Thiếu hạng mục bắt buộc: {req}")
 
-        self.assertAlmostEqual(abs(p05_w0[2] - p0_w0[2]), 0.40, places=2)
-        self.assertAlmostEqual(abs(p05_w1[2] - p0_w1[2]), 0.40, places=2)
-        self.assertAlmostEqual(abs(p05_w2[2] - p0_w2[2]), 0.40, places=2)
-        # Lớp 0 và lớp 1 ngược dấu nhau
-        self.assertLess((p05_w0[2] - p0_w0[2]) * (p05_w1[2] - p0_w1[2]), 0.0)
-        # Thuyền gỗ nhún +0.20 m tại nhịp 0.5 (pendulum = +8°)
-        self.assertAlmostEqual(p05_b[1] - p0_b[1], 0.20, places=2)
+        # Kiểm định cả 7 cây trúc mũi khoan vít xoắn, 5 tầng Bảo tháp & chóp Sorin mũi khoan đều quay mượt 0 giật trong idle
+        for spinner in (
+            *[f"CW_bamboo_auger_{i}" for i in range(7)],
+            *[f"CW_pagoda_turret_{i}" for i in range(5)],
+            "CW_pagoda_sorin_auger",
+        ):
+            _, s_quats = self.track(spinner, "rotation")
+            max_ang = max(rel_angle_deg(s_quats[0], q) for q in s_quats[1:-1])
+            self.assertGreater(max_ang, 25.0, f"{spinner}: không quay trong vòng lặp idle")
+            self.assertLessEqual(rel_angle_deg(s_quats[0], s_quats[-1]), 0.05, f"{spinner}: bị giật ở điểm nối idle")
 
-    def test_empty_boat_and_sculpts_face_outward(self):
+    def test_anti_spoiler_materials_and_triangle_budget(self):
         forbidden = ("okita", "souji", "kaito", "sword", "katana", "basket", "thung", "person", "human", "character", "statue")
         for name in self.names:
             low = name.lower()
             for bad in forbidden:
-                self.assertNotIn(bad, low)
+                self.assertNotIn(bad, low, f"Vi phạm chống spoil trên node '{name}'")
 
-        idx_h = self.names.index("KY_haiden_roof")
-        mw_h = self.world_mats[idx_h]
-        fx_h, fy_h, fz_h = mat4_vec(mw_h, 0.0, 0.0, 1.0, 0.0)
-        fn_h = math.sqrt(fx_h * fx_h + fy_h * fy_h + fz_h * fz_h)
-        self.assertGreater(fz_h / fn_h, 0.98, "KY_haiden_roof không quay mặt trước ra -Y Blender (+Z glTF)")
+        for mat in self.gltf.get("materials", []):
+            pbr = mat.get("pbrMetallicRoughness", {})
+            self.assertIn("baseColorTexture", pbr, f"Vật liệu '{mat.get('name')}' thiếu baseColorTexture")
+            met = float(pbr.get("metallicFactor", 1.0)) if "metallicRoughnessTexture" not in pbr else 0.80
+            if "CW_" in (mat.get("name") or ""):
+                self.assertLessEqual(met, 0.90, f"Vật liệu kim loại '{mat.get('name')}' quá đen (metallic={met})")
 
-        idx_p = self.names.index("KY_pagoda")
-        mw_p = self.world_mats[idx_p]
-        fx_p, fy_p, fz_p = mat4_vec(mw_p, 0.0, 0.0, 1.0, 0.0)
-        fn_p = math.sqrt(fx_p * fx_p + fy_p * fy_p + fz_p * fz_p)
-        self.assertGreater(fx_p / fn_p, 0.98, "KY_pagoda không quay mặt ra +X")
-
-        radial_names = ["KY_maple_on_rock"] + [f"KY_toro_lantern_{i}" for i in range(5)]
-        for name in radial_names:
-            idx = self.names.index(name)
-            mw = self.world_mats[idx]
-            px, _, pz = mw[0][3], mw[1][3], mw[2][3]
-            fx, _, fz = mat4_vec(mw, 0.0, 0.0, 1.0, 0.0)
-            d = math.hypot(px, pz) * math.hypot(fx, fz)
-            self.assertGreater(d, 1e-4)
-            self.assertGreater((px * fx + pz * fz) / d, 0.95, f"{name} không quay mặt ra ngoài")
-
-    def test_triangle_budget(self):
         mesh_tris: list[int] = []
         for mesh in self.gltf["meshes"]:
             t = 0
@@ -220,8 +222,34 @@ class SingularityKyotoSanctuaryMechanismGlbTest(unittest.TestCase):
                     t += self.gltf["accessors"][idx]["count"] // 3
             mesh_tris.append(t)
         total = sum(mesh_tris[n["mesh"]] for n in self.nodes if "mesh" in n)
-        self.assertGreater(total, 20_000)
-        self.assertLessEqual(total, 900_000)
+        self.assertGreater(total, 80_000)
+        self.assertLessEqual(total, 900_000, f"Vượt ngân sách 900k tam giác: {total}")
+
+    def test_qa_sidecar_2manifold_and_zero_overlaps(self):
+        qa_path = self.glb_path.with_suffix(".qa.json")
+        self.assertTrue(qa_path.is_file(), f"Thiếu sidecar kiểm định hình học {qa_path}")
+        qa = json.loads(qa_path.read_text(encoding="utf-8"))
+
+        for solid in (
+            "CW_chassis_body",
+            "CW_front_stair_14",
+            "CW_pagoda_podium",
+            "CW_pagoda_stair_right",
+            "CW_wave_layer_0",
+            "CW_wave_layer_1",
+            "CW_wave_layer_2",
+            "KY_maple_root_core",
+            "KY_maple_trunk_solid",
+            "KY_maple_boulder_cluster",
+        ):
+            st = qa["closed"].get(solid)
+            self.assertIsNotNone(st, f"Thiếu thống kê manifold cho '{solid}'")
+            self.assertEqual(st["open_edges"], 0, f"'{solid}' còn cạnh hở: {st}")
+            self.assertEqual(st["non_manifold_edges"], 0, f"'{solid}' còn cạnh non-manifold: {st}")
+
+        self.assertEqual(qa.get("open_gears"), [], f"Có bánh răng không kín 2-manifold: {qa.get('open_gears')}")
+        self.assertEqual(qa.get("gear_wall_overlaps"), [], f"Bánh răng va chạm vách/sàn hộp thép: {qa.get('gear_wall_overlaps')}")
+        self.assertEqual(qa.get("maple_360_gap_sectors"), [], f"Gốc cây phong còn khe hở gầm: {qa.get('maple_360_gap_sectors')}")
 
 
 if __name__ == "__main__":

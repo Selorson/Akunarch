@@ -1,228 +1,425 @@
-"""Kiểm tra file `.glb` bản cơ khí Nhà & Xưởng Rèn Thép Wootz Dưới Gốc Me Của Cha Con Kalyan – Dona
-(E4-A `singularity-ganges-kalyan`).
+r"""Kiểm định TDD file `.glb` & `.qa.json` BẢN CƠ KHÍ Nhà & Xưởng Rèn Thép Wootz Dưới Gốc Me Của Cha Con Kalyan – Dona
+(E4-A `singularity-ganges-kalyan`, Chế độ C bám sát `concept_house_e4a_kalyan_forge_clockwork_hero.jpg` & kế thừa tinh hoa Bản thật):
 
-Chạy:
-  python -m unittest discover -s E:\\Akunarch\\bin\\scripts\\clockwork\\tests -p "test_singularity_ganges_kalyan_mechanism_glb.py" -v
+1. Bảo toàn tuyệt đối 100% Bản thật (`singularity-ganges-kalyan.glb` SHA-256 `deaf08833a8e37b7...`, `preview_render_path`, `glb_path`).
+2. Clip `idle` (8,0s @ 24fps) mượt mà trên toàn bộ bánh răng 5 vùng, vít me đe, trục cam búa máy + bánh đà, chồng nồi nấu Ukku,
+   2 tuabin ống thông khói mái giáp, đôi ống bễ thổi lò, con lắc, 3 lớp sóng đồng sông Hằng trượt mượt & thuyền cơ khí (`seam <= 0,05° / <= 0,5 mm`).
+3. Kế thừa tinh hoa Bản thật + Cơ khí hóa sâu:
+   - Ngôi nhà chữ L nối liền 1 khối (`CW_l_workshop_plinth`, `CW_straw_sleeping_bunk`), mái giáp đồng–thép gân nổi (`CW_armored_gable_roof`, `CW_roof_standing_ribs`).
+   - Cửa lò Wootz vòm đồng tán đinh quay đúng hướng sang trái về phía đe (`furnace_mouth_to_anvil_dot >= 0,90`) + dàn bánh răng dẫn động đôi ống bễ thổi lò.
+   - Đe rèn 292 TCN dáng dẹp (`CW_anvil_292bce`) trên bệ rễ đồng khoét hở mặt trước (`CW_anvil_bronze_pedestal`, cấm hộp sắt kín) + trục cam búa máy & bánh đà + đúng 1 búa rèn tay thủ công.
+   - Cây Me cổ thụ đồng tán đinh tròn đầy `360°` (`canopy_xy_aspect >= 0,82`, `tree_detached_islands == 0`, `0` cành ống phụ rời lơ lửng!).
+   - Chống spoil 100%: `0` vũ khí (`talwar/spear/sword/weapon`), `0` nhân vật, `4` bảng đồng trơn không chữ (`CW_brass_plaque_blank_0..3`), đủ nông cụ & dao rựa thép Wootz.
+4. Kín `2-manifold` (`open_edges == 0, non_manifold_edges == 0`), `gear_wall_overlaps == []`, `<= 900.000` tam giác, đủ `baseColorTexture` PBR (`metallic <= 0,90`).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
-import struct
 import sys
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from mechanism import load_mechanism, solve_kinematics  # noqa: E402
+sys.path.insert(0, str(HERE))
+from test_mechanism_glb import accessor, read_glb  # noqa: E402
 
 PROJ = Path(r"E:\Akunarch\projects\singularity-ganges-kalyan\clockwork")
+PROJ_JSON = PROJ.parent / "project.akun.json"
 SPEC = PROJ / "singularity-ganges-kalyan.mechanism.json"
-SCRATCH_GLB = Path(r"E:\Akunarch\_archive\p_all\scratch\singularity_ganges_kalyan_mech_v1.glb")
-SCRATCH_GLB_V2 = Path(r"E:\Akunarch\_archive\p_all\scratch\singularity_ganges_kalyan_mech_v2.glb")
+REAL_GLB = PROJ / "singularity-ganges-kalyan.glb"
+REAL_PREVIEW = PROJ / "singularity-ganges-kalyan_preview_1080p.png"
+EXPECTED_REAL_GLB_SHA256 = "deaf08833a8e37b75ee08662b7604af4bd37df633790554bb68223df96296dd9"
+EXPECTED_REAL_PREVIEW_SHA256 = "4bec2bec96b5af585901408594f2a7e73a5c0fbf33814813c1b130b0994eaf6c"
+
+GLB_CANDIDATES = (
+    PROJ / "_master" / "singularity-ganges-kalyan_mechanism.glb",
+    PROJ / "singularity-ganges-kalyan_mechanism.glb",
+)
 
 
-def glb_path() -> Path:
-    if os.environ.get("GANGES_KALYAN_MECH_GLB"):
-        return Path(os.environ["GANGES_KALYAN_MECH_GLB"])
-    master = PROJ / "_master" / "singularity-ganges-kalyan_mechanism.glb"
-    runtime = PROJ / "singularity-ganges-kalyan_mechanism.glb"
-    found = [p for p in (master, runtime, SCRATCH_GLB_V2, SCRATCH_GLB) if p.is_file()]
-    return max(found, key=lambda p: p.stat().st_mtime) if found else SCRATCH_GLB_V2
+def resolve_glb() -> Path:
+    env = os.environ.get("GANGES_KALYAN_MECH_GLB")
+    if env:
+        return Path(env)
+    existing = [p for p in GLB_CANDIDATES if p.is_file()]
+    if existing:
+        return max(existing, key=lambda p: p.stat().st_mtime)
+    return GLB_CANDIDATES[1]
 
 
-def read_glb(path: Path) -> tuple[dict, bytes]:
-    raw = path.read_bytes()
-    magic, ver, _ = struct.unpack_from("<4sII", raw, 0)
-    assert magic == b"glTF" and ver == 2
-    j_len, j_type = struct.unpack_from("<II", raw, 12)
-    assert j_type == 0x4E4F534A
-    gltf = json.loads(raw[20 : 20 + j_len].decode("utf-8"))
-    b_off = 20 + j_len
-    b_len, b_type = struct.unpack_from("<II", raw, b_off)
-    assert b_type == 0x004E4942
-    return gltf, raw[b_off + 8 : b_off + 8 + b_len]
+def qmul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    )
 
 
-def accessor_floats(gltf: dict, blob: bytes, acc_idx: int) -> list[tuple[float, ...]]:
-    acc = gltf["accessors"][acc_idx]
-    bv = gltf["bufferViews"][acc["bufferView"]]
-    off = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
-    n = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}[acc["type"]]
-    fmt = "<" + "f" * n
-    stride = bv.get("byteStride", 4 * n)
-    return [struct.unpack_from(fmt, blob, off + i * stride) for i in range(acc["count"])]
+def rel_angle_deg(q0, q1) -> float:
+    x, y, z, w = qmul(q1, (-q0[0], -q0[1], -q0[2], q0[3]))
+    return math.degrees(2.0 * math.atan2(math.sqrt(x * x + y * y + z * z), abs(w)))
 
 
-def quat_angle_deg(q0: tuple[float, ...], q1: tuple[float, ...]) -> float:
-    dot = abs(sum(a * b for a, b in zip(q0, q1)))
-    return math.degrees(2.0 * math.acos(min(1.0, dot)))
-
-
-def _mat(nd):
-    if "matrix" in nd:
-        m = nd["matrix"]
-        return [[m[c * 4 + r] for c in range(4)] for r in range(4)]
-    tx, ty, tz = nd.get("translation", [0, 0, 0])
-    qx, qy, qz, qw = nd.get("rotation", [0, 0, 0, 1])
-    sx, sy, sz = nd.get("scale", [1, 1, 1])
-    r = [
-        [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
-        [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
-        [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)],
-    ]
-    return [
-        [r[0][0] * sx, r[0][1] * sy, r[0][2] * sz, tx],
-        [r[1][0] * sx, r[1][1] * sy, r[1][2] * sz, ty],
-        [r[2][0] * sx, r[2][1] * sy, r[2][2] * sz, tz],
-        [0, 0, 0, 1],
-    ]
-
-
-def _mul(a, b):
-    return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
-
-
-def world_node_mats(g: dict) -> dict[str, list[list[float]]]:
-    node_mats = {}
-
-    def walk(i, pm):
-        nd = g["nodes"][i]
-        m = _mul(pm, _mat(nd))
-        nm = nd.get("name", "")
-        if nm:
-            node_mats[nm] = m
-        for c in nd.get("children", []):
-            walk(c, m)
-
-    eye = [[1 if i == j else 0 for j in range(4)] for i in range(4)]
-    for r in g["scenes"][g.get("scene", 0)]["nodes"]:
-        walk(r, eye)
-    return node_mats
-
-
+@unittest.skipUnless(resolve_glb().is_file(), "Chưa dựng bản cơ khí singularity-ganges-kalyan")
 class SingularityGangesKalyanMechanismGlbTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.path = glb_path()
-        if not cls.path.is_file():
-            raise unittest.SkipTest(f"Chưa có {cls.path}")
-        cls.gltf, cls.blob = read_glb(cls.path)
-        cls.mech = load_mechanism(SPEC)
-        cls.nodes = {n["name"]: i for i, n in enumerate(cls.gltf["nodes"]) if "name" in n}
-        cls.anims = {a["name"]: a for a in cls.gltf.get("animations", [])}
-        cls.node_mats = world_node_mats(cls.gltf)
+        cls.glb_path = resolve_glb()
+        cls.gltf, cls.bin = read_glb(cls.glb_path)
+        cls.spec = json.loads(SPEC.read_text(encoding="utf-8"))
+        cls.nodes = cls.gltf["nodes"]
+        cls.names = [n.get("name") or "" for n in cls.nodes]
+        cls.mat_names = [m.get("name") or "" for m in cls.gltf.get("materials", [])]
+        anims = cls.gltf.get("animations", [])
+        cls.anim_names = [a.get("name") for a in anims]
+        cls.idle_anim = next((a for a in anims if a.get("name") == "idle"), None)
 
-    def rot_track(self, anim_name: str, node_name: str) -> list[tuple[float, tuple[float, ...]]] | None:
-        anim = self.anims[anim_name]
-        ni = self.nodes[node_name]
-        ch = next((c for c in anim["channels"] if c["target"]["node"] == ni and c["target"]["path"] == "rotation"), None)
-        if ch is None:
-            return None
-        sp = anim["samplers"][ch["sampler"]]
-        ts = [t[0] for t in accessor_floats(self.gltf, self.blob, sp["input"])]
-        qs = accessor_floats(self.gltf, self.blob, sp["output"])
-        return list(zip(ts, qs))
+    def track(self, node_name: str, path: str = "rotation"):
+        self.assertIsNotNone(self.idle_anim, "Thiếu clip 'idle' trong .glb")
+        self.assertIn(node_name, self.names, f"Thiếu node '{node_name}' trong .glb")
+        node_idx = self.names.index(node_name)
+        ch = next(
+            (c for c in self.idle_anim["channels"] if c["target"].get("node") == node_idx and c["target"].get("path") == path),
+            None,
+        )
+        self.assertIsNotNone(ch, f"Node '{node_name}' thiếu kênh animation '{path}' trong clip idle")
+        smp = self.idle_anim["samplers"][ch["sampler"]]
+        times = [t[0] for t in accessor(self.gltf, self.bin, smp["input"])]
+        vals = accessor(self.gltf, self.bin, smp["output"])
+        return times, vals
 
-    def test_two_clips_and_durations(self):
-        self.assertEqual(set(self.anims.keys()), {"assemble", "idle"})
-        t_ass = [t for t, _ in self.rot_track("assemble", "CW_g_esc")]
-        t_idl = [t for t, _ in self.rot_track("idle", "CW_g_esc")]
-        self.assertAlmostEqual(t_ass[-1] - t_ass[0], 24.0, places=2)
-        self.assertAlmostEqual(t_idl[-1] - t_idl[0], 4.0, places=2)
+    def test_01_real_monument_strictly_preserved(self):
+        self.assertTrue(REAL_GLB.is_file(), "Mất file .glb của Bản thật!")
+        self.assertTrue(REAL_PREVIEW.is_file(), "Mất ảnh preview_1080p của Bản thật!")
+        real_sha = hashlib.sha256(REAL_GLB.read_bytes()).hexdigest()
+        prev_sha = hashlib.sha256(REAL_PREVIEW.read_bytes()).hexdigest()
+        self.assertEqual(real_sha, EXPECTED_REAL_GLB_SHA256, "File .glb Bản thật bị thay đổi SHA-256!")
+        self.assertEqual(prev_sha, EXPECTED_REAL_PREVIEW_SHA256, "Ảnh preview Bản thật bị thay đổi SHA-256!")
 
-    def test_all_gears_and_clockwork_parts_present(self):
-        for gid in self.mech.gears:
-            self.assertIn(f"CW_{gid}", self.nodes, f"Thiếu bánh răng CW_{gid}")
-        for nm in (
-            "CW_steel_base",
-            "CW_trip_hammer",
-            "CW_crucible_stack",
-            "CW_pendulum",
-            "CW_cd_hammer_drum",
-            "SGK_wooden_boat",
-            "SGK_quench_trough",
-            "SGK_anvil_stump",
-            "SGK_ukku_furnace",
-            "SGK_tamarind_tree",
-            "SGK_thatch_roof",
+        manifest = json.loads(PROJ_JSON.read_text(encoding="utf-8"))
+        cw = manifest.get("clockwork", {})
+        self.assertEqual(Path(cw.get("glb_path", "")), REAL_GLB, "clockwork.glb_path của Bản thật bị ghi đè!")
+        self.assertEqual(Path(cw.get("preview_render_path", "")), REAL_PREVIEW, "preview_render_path của Bản thật bị ghi đè!")
+
+    def test_02_idle_clip_present_and_even_duration(self):
+        self.assertEqual(self.anim_names, ["idle"], f"Chỉ xuất duy nhất clip ['idle'] theo chuẩn Chế độ C: {self.anim_names}")
+        first_gear = f"CW_{self.spec['gears'][0]['id']}"
+        t0, _ = self.track(first_gear, "rotation")
+        dur = max(t0) - min(t0)
+        self.assertAlmostEqual(dur, float(self.spec["idle_duration_sec"]), delta=0.06)
+
+    def test_03_all_gears_and_spinners_rotate_seamlessly(self):
+        for g in self.spec["gears"]:
+            nm = f"CW_{g['id']}"
+            times, quats = self.track(nm, "rotation")
+            self.assertGreaterEqual(len(times), 96, f"{nm}: quá ít mẫu keyframe")
+            max_ang = max(rel_angle_deg(quats[0], q) for q in quats[1:-1])
+            self.assertGreater(max_ang, 30.0, f"{nm}: bánh răng đứng im ({max_ang:.2f}°)")
+            seam_deg = rel_angle_deg(quats[0], quats[-1])
+            self.assertLessEqual(seam_deg, 0.05, f"{nm}: giật điểm nối idle {seam_deg:.4f}° > 0.05°")
+
+        for sp in self.spec["spinners"]:
+            nm = sp["part"]
+            times, quats = self.track(nm, "rotation")
+            self.assertGreaterEqual(len(times), 96)
+            max_ang = max(rel_angle_deg(quats[0], q) for q in quats[1:-1])
+            self.assertGreater(max_ang, 30.0, f"{nm}: trục xoay đứng im ({max_ang:.2f}°)")
+            seam_deg = rel_angle_deg(quats[0], quats[-1])
+            self.assertLessEqual(seam_deg, 0.05, f"{nm}: giật điểm nối idle {seam_deg:.4f}° > 0.05°")
+
+    def test_04_bellows_hammer_pendulum_ganges_waves_and_boat_animate_seamlessly(self):
+        for osc_part, min_deg in (
+            ("CW_pendulum", 6.0),
+            ("CW_trip_hammer_arm", 10.0),
+            ("CW_anvil_rocker_link", 8.0),
+            ("CW_forge_bellows_top_L", 5.5),
+            ("CW_forge_bellows_top_R", 5.5),
         ):
-            self.assertIn(nm, self.nodes, f"Thiếu bộ phận cơ khí: {nm}")
+            _, quats = self.track(osc_part, "rotation")
+            amp = max(rel_angle_deg(quats[0], q) for q in quats)
+            self.assertGreater(amp, min_deg, f"{osc_part}: biên độ dao động quá nhỏ ({amp:.2f}°)")
+            self.assertLessEqual(rel_angle_deg(quats[0], quats[-1]), 0.05, f"{osc_part}: giật góc nối đầu-cuối")
 
-    def test_anti_spoil_and_no_iron_box_under_anvil(self):
-        forbidden = [
-            n
-            for n in self.nodes
-            if any(k in n.lower() for k in ("kalyan", "dona", "iron_box", "secret_box", "chest", "meteor", "gold_stone"))
-        ]
-        self.assertEqual(forbidden, [], f"Vi phạm chống spoil L2/L3: {forbidden}")
+        for wi in range(3):
+            nm = f"CW_ganges_wave_{wi}"
+            _, w_pos = self.track(nm, "translation")
+            seam_mm = math.dist(w_pos[0], w_pos[-1]) * 1000.0
+            self.assertLessEqual(seam_mm, 0.5, f"{nm}: lệch điểm nối sóng đồng {seam_mm:.3f} mm")
+            span = max(math.dist(w_pos[0], p) for p in w_pos)
+            self.assertGreaterEqual(span, 0.18, f"{nm}: sóng đồng sông Hằng trượt quá yếu ({span:.3f} m)")
 
-    def test_gear_angles_match_kinematics(self):
-        for gid in self.mech.gears:
-            track = self.rot_track("assemble", f"CW_{gid}")
-            self.assertIsNotNone(track, f"Thiếu track assemble cho {gid}")
-            q0 = track[0][1]
-            for beat in (12, 24, 34, 46):
-                _, qb = min(track, key=lambda tq: abs(tq[0] - beat * 0.5))
-                got = quat_angle_deg(q0, qb)
-                d = abs(solve_kinematics(self.mech, beat)[gid]) % 360.0
-                want = min(d, 360.0 - d)
-                self.assertLess(abs(got - want), 0.5, f"{gid} nhịp {beat}: glTF {got:.2f}° != động học {want:.2f}°")
+        _, b_pos = self.track("CW_river_boat", "translation")
+        self.assertLessEqual(math.dist(b_pos[0], b_pos[-1]) * 1000.0, 0.5, "CW_river_boat bị giật dịch chuyển")
+        span_y = max(p[1] for p in b_pos) - min(p[1] for p in b_pos)
+        self.assertGreaterEqual(span_y, 0.06, f"Thuyền nhún quá yếu ({span_y:.3f} m)")
+        _, b_rot = self.track("CW_river_boat", "rotation")
+        self.assertLessEqual(rel_angle_deg(b_rot[0], b_rot[-1]), 0.05, "CW_river_boat bị giật góc nghiêng")
 
-    def test_hammer_and_crucible_stack_animated(self):
-        hm_tr = self.rot_track("assemble", "CW_trip_hammer")
-        cr_tr = self.rot_track("assemble", "CW_crucible_stack")
-        self.assertIsNotNone(hm_tr)
-        self.assertIsNotNone(cr_tr)
-        hm_span = max(quat_angle_deg(hm_tr[0][1], q) for _, q in hm_tr)
-        cr_span = max(quat_angle_deg(cr_tr[0][1], q) for _, q in cr_tr)
-        self.assertGreater(hm_span, 18.0, "Búa máy tay đòn phải nhấc rõ góc gõ đe")
-        self.assertGreater(cr_span, 20.0, "Chồng nồi nấu kim loại phải quay trong lò")
+    def test_05_wootz_forge_architecture_l_house_292bce_anvil_and_zero_aux_tubes(self):
+        required = (
+            "CW_chassis_body",
+            "CW_stair_left_solid",
+            "CW_stair_right_solid",
+            "CW_quench_trough",
+            "CW_ganges_wave_0",
+            "CW_ganges_wave_1",
+            "CW_ganges_wave_2",
+            "CW_river_boat",
+            "CW_river_boat_hull",
+            "CW_l_workshop_plinth",
+            "CW_armored_gable_roof",
+            "CW_roof_standing_ribs",
+            "CW_louver_walls",
+            "CW_straw_sleeping_bunk",
+            "CW_anvil_bronze_pedestal",
+            "CW_anvil_292bce",
+            "CW_master_hand_hammer",
+            "CW_anvil_lead_screw_spinner",
+            "CW_hammer_cam_spinner",
+            "CW_trip_hammer_arm",
+            "CW_anvil_rocker_link",
+            "CW_g_forge_flywheel",
+            "CW_wootz_furnace_dome",
+            "CW_furnace_hearth",
+            "CW_crucible_stack_spinner",
+            "CW_forge_bellows_top_L",
+            "CW_forge_bellows_top_R",
+            "CW_bellows_blast_pipes",
+            "CW_tamarind_tree",
+            "CW_tree_riveted_collars",
+            "CW_farm_hoe_0",
+            "CW_farm_spade_0",
+            "CW_farm_sickle_0",
+            "CW_billhook_0",
+            "CW_wootz_plow",
+            "CW_brass_plaque_blank_0",
+            "CW_brass_plaque_blank_1",
+            "CW_brass_plaque_blank_2",
+            "CW_brass_plaque_blank_3",
+        )
+        for req in required:
+            self.assertIn(req, self.names, f"Thiếu bộ phận cơ khí bắt buộc: '{req}'")
 
-    def test_idle_freezes_clutched_and_moves_heart(self):
-        for gid in ("g_t1b", "g_main", "g_k1", "g_p1", "g_av", "g_pot"):
-            tr = self.rot_track("idle", f"CW_{gid}")
-            span = 0.0 if tr is None else max(quat_angle_deg(tr[0][1], q) for _, q in tr)
-            self.assertLess(span, 0.01, f"{gid} phải đứng yên trong idle")
-        tr_esc = self.rot_track("idle", "CW_g_esc")
-        self.assertIsNotNone(tr_esc)
-        self.assertGreater(quat_angle_deg(tr_esc[0][1], tr_esc[-1][1]), 50.0)
+        # Cấm tuyệt đối cành ống phụ rời lơ lửng trên cây cổ thụ!
+        self.assertFalse(
+            any("aux_tube" in n.lower() or "aux_bough" in n.lower() for n in self.names),
+            "Cấm gắn cành ống phụ giả (aux_tube/aux_bough) vào Cây Me cổ thụ!",
+        )
 
-    def test_sculpts_face_outward(self):
-        cam_dir_x, cam_dir_z = math.sin(math.radians(45.0)), math.cos(math.radians(45.0))
-        for nm in ("SGK_tamarind_tree", "SGK_thatch_roof", "SGK_anvil_stump"):
-            self.assertIn(nm, self.node_mats)
-            m = self.node_mats[nm]
-            fx, fz = m[0][2], m[2][2]
-            fl = math.hypot(fx, fz)
-            self.assertGreater(fl, 1e-5)
-            dot = (fx * cam_dir_x + fz * cam_dir_z) / fl
-            self.assertGreater(dot, 0.95, f"{nm} không hướng mặt trước về camera: dot={dot:.3f}")
+    def test_06_anti_spoil_no_weapons_blank_plaques_materials_and_triangle_budget(self):
+        forbidden = (
+            "kalyan", "dona", "iron_box", "secret_box", "chest", "meteor", "gold_stone", "hip_bell",
+            "talwar", "spear", "sword", "weapon", "text", "glyph", "person", "human", "character",
+        )
+        for name in self.names:
+            low = name.lower()
+            for bad in forbidden:
+                self.assertNotIn(bad, low, f"Vi phạm chống spoil / vũ khí / chữ khắc trên node '{name}'")
 
-        for nm, (ex, ez) in (
-            ("SGK_weapon_rack_0", (1.0, 0.0)),
-            ("SGK_weapon_rack_1", (1.0, 0.0)),
-            ("SGK_weapon_rack_2", (0.0, 1.0)),
-            ("SGK_weapon_rack_3", (0.0, 1.0)),
+        has_fire_emit = False
+        for mat in self.gltf.get("materials", []):
+            pbr = mat.get("pbrMetallicRoughness", {})
+            self.assertIn("baseColorTexture", pbr, f"Vật liệu '{mat.get('name')}' thiếu baseColorTexture")
+            if mat.get("emissiveTexture") or sum(mat.get("emissiveFactor", [0, 0, 0])) > 0.15:
+                has_fire_emit = True
+            met = float(pbr.get("metallicFactor", 1.0)) if "metallicRoughnessTexture" not in pbr else 0.80
+            if "CW_" in (mat.get("name") or "") and "WootzBlade" not in (mat.get("name") or ""):
+                self.assertLessEqual(met, 0.90, f"Vật liệu kim loại '{mat.get('name')}' quá đen (metallic={met})")
+        self.assertTrue(has_fire_emit, "Thiếu vật liệu lửa lò Wootz phát sáng ấm trong miệng lò")
+
+        mesh_tris: list[int] = []
+        for mesh in self.gltf["meshes"]:
+            t = 0
+            for p in mesh["primitives"]:
+                idx = p.get("indices")
+                if idx is not None:
+                    t += self.gltf["accessors"][idx]["count"] // 3
+            mesh_tris.append(t)
+        total = sum(mesh_tris[n["mesh"]] for n in self.nodes if "mesh" in n)
+        self.assertGreater(total, 150_000)
+        self.assertLessEqual(total, 900_000, f"Vượt ngân sách 900k tam giác: {total}")
+
+    def test_07_qa_sidecar_2manifold_360_canopy_furnace_facing_and_zero_overlaps(self):
+        qa_path = self.glb_path.with_suffix(".qa.json")
+        self.assertTrue(qa_path.is_file(), f"Thiếu sidecar kiểm định hình học {qa_path}")
+        qa = json.loads(qa_path.read_text(encoding="utf-8"))
+
+        for solid in (
+            "CW_chassis_body",
+            "CW_stair_left_solid",
+            "CW_stair_right_solid",
+            "CW_quench_trough",
+            "CW_river_boat_hull",
+            "CW_ganges_wave_0",
+            "CW_ganges_wave_1",
+            "CW_ganges_wave_2",
+            "CW_l_workshop_plinth",
+            "CW_armored_gable_roof",
+            "CW_anvil_bronze_pedestal",
+            "CW_anvil_292bce",
+            "CW_wootz_furnace_dome",
+            "CW_furnace_hearth",
         ):
-            m = self.node_mats[nm]
-            fx, fz = m[0][2], m[2][2]
-            fl = math.hypot(fx, fz)
-            self.assertGreater((fx * ex + fz * ez) / fl, 0.95)
+            st = qa["closed"].get(solid)
+            self.assertIsNotNone(st, f"Thiếu thống kê manifold cho '{solid}'")
+            self.assertEqual(st["open_edges"], 0, f"'{solid}' còn cạnh hở: {st}")
+            self.assertEqual(st["non_manifold_edges"], 0, f"'{solid}' còn cạnh non-manifold: {st}")
 
-    def test_triangle_budget(self):
-        tris = 0
-        for m in self.gltf["meshes"]:
-            for p in m["primitives"]:
-                if "indices" in p:
-                    tris += self.gltf["accessors"][p["indices"]]["count"] // 3
-                else:
-                    tris += self.gltf["accessors"][p["attributes"]["POSITION"]]["count"] // 3
-        self.assertGreater(tris, 8_000)
-        self.assertLessEqual(tris, 900_000, f"Vượt ngân sách 900k tam giác: {tris}")
+        self.assertEqual(qa.get("open_gears"), [], f"Có bánh răng không kín 2-manifold: {qa.get('open_gears')}")
+        self.assertEqual(qa.get("open_augers"), [], f"Có trục/tuabin xoay không kín 2-manifold: {qa.get('open_augers')}")
+        self.assertEqual(qa.get("gear_wall_overlaps"), [], f"Bánh răng va chạm vách/sàn bệ thép: {qa.get('gear_wall_overlaps')}")
+        self.assertEqual(qa.get("tree_open_edges", -1), 0, "Cây Me cổ thụ còn cạnh biên hở!")
+        self.assertEqual(qa.get("tree_detached_islands", -1), 0, "Cây Me cổ thụ còn nhánh/mảnh rời lơ lửng!")
+        self.assertTrue(qa.get("l_house_unified", False), "Nhà xưởng chưa nối liền 1 khối chữ L thống nhất!")
+        self.assertGreaterEqual(
+            float(qa.get("furnace_mouth_to_anvil_dot", 0.0)),
+            0.90,
+            f"Cửa lò Wootz chưa quay đúng hướng về phía đe rèn: dot={qa.get('furnace_mouth_to_anvil_dot')}",
+        )
+
+        aspect = float(qa.get("canopy_xy_aspect", 0.0))
+        self.assertGreaterEqual(aspect, 0.82, f"Tán Cây Me cổ thụ bị dẹt mặt bằng (aspect={aspect:.3f} < 0.82)")
+        self.assertLessEqual(aspect, 1.22, f"Tán Cây Me cổ thụ bị dẹt mặt bằng (aspect={aspect:.3f} > 1.22)")
+        self.assertGreaterEqual(float(qa.get("canopy_span_x_m", 0.0)), 11.5)
+        self.assertGreaterEqual(float(qa.get("canopy_span_y_m", 0.0)), 11.5)
+
+    def test_08_trip_hammer_strikes_flush_on_292bce_anvil_surface(self):
+        """Khóa cứng yêu cầu của anh: đầu búa máy CW_trip_hammer_arm phải gõ xuống đúng bề mặt phẳng trên của đe CW_anvil_292bce
+        (không hụt ra rìa sau đe, không đâm xuyên qua mặt đe, khoảng chạm khít 1..12 mm ngay tâm bàn đe)."""
+
+        def quat_rot(q, v):
+            qx, qy, qz, qw = q
+            vx, vy, vz = v
+            tx = 2.0 * (qy * vz - qz * vy)
+            ty = 2.0 * (qz * vx - qx * vz)
+            tz = 2.0 * (qx * vy - qy * vx)
+            return (
+                vx + qw * tx + (qy * tz - qz * ty),
+                vy + qw * ty + (qz * tx - qx * tz),
+                vz + qw * tz + (qx * ty - qy * tx),
+            )
+
+        def prim_aabb_corners(prim):
+            acc = self.gltf["accessors"][prim["attributes"]["POSITION"]]
+            mn, mx = acc["min"], acc["max"]
+            return [
+                (x, y, z)
+                for x in (mn[0], mx[0])
+                for y in (mn[1], mx[1])
+                for z in (mn[2], mx[2])
+            ], mn, mx
+
+        def node_static_tf(node_name: str):
+            idx = self.names.index(node_name)
+            parent_of = {}
+            for p_i, nd in enumerate(self.nodes):
+                for c_i in nd.get("children", []):
+                    parent_of[c_i] = p_i
+            chain = []
+            cur = idx
+            while cur is not None:
+                chain.append(cur)
+                cur = parent_of.get(cur)
+            chain.reverse()
+
+            def apply_tf(pt):
+                p = tuple(pt)
+                for n_i in reversed(chain):
+                    nd = self.nodes[n_i]
+                    sc = nd.get("scale", [1.0, 1.0, 1.0])
+                    p = (p[0] * sc[0], p[1] * sc[1], p[2] * sc[2])
+                    rot = nd.get("rotation", [0.0, 0.0, 0.0, 1.0])
+                    p = quat_rot(rot, p)
+                    tr = nd.get("translation", [0.0, 0.0, 0.0])
+                    p = (p[0] + tr[0], p[1] + tr[1], p[2] + tr[2])
+                return p
+
+            return idx, apply_tf
+
+        # glTF dùng Y-up: (X_gltf, Y_gltf, Z_gltf) = (X_blender, Z_blender, -Y_blender)
+        anv_idx, anv_tf = node_static_tf("CW_anvil_292bce")
+        anv_prims = self.gltf["meshes"][self.nodes[anv_idx]["mesh"]]["primitives"]
+        anv_world_pts = []
+        top_plate_pts = []
+        for prim in anv_prims:
+            corners, mn, mx = prim_aabb_corners(prim)
+            w_corners = [anv_tf(c) for c in corners]
+            anv_world_pts.extend(w_corners)
+            if abs(mx[1] - mn[1]) < 0.02:
+                top_plate_pts.extend(w_corners)
+        anvil_top_y = max(p[1] for p in anv_world_pts)
+        if not top_plate_pts:
+            top_plate_pts = [p for p in anv_world_pts if p[1] >= anvil_top_y - 0.02]
+        anvil_cx = 0.5 * (min(p[0] for p in top_plate_pts) + max(p[0] for p in top_plate_pts))
+        anvil_cz = 0.5 * (min(p[2] for p in top_plate_pts) + max(p[2] for p in top_plate_pts))
+
+        hm_idx = self.names.index("CW_trip_hammer_arm")
+        hm_node = self.nodes[hm_idx]
+        hm_piv = hm_node.get("translation", [0.0, 0.0, 0.0])
+        hm_prims = self.gltf["meshes"][hm_node["mesh"]]["primitives"]
+
+        # Gom toàn bộ primitive thuộc cụm đầu búa ở đầu xa chốt trục (cả thân búa sắt rèn lẫn mặt đập thép sáng ở đáy)
+        head_corners = []
+        for prim in hm_prims:
+            corners, mn, mx = prim_aabb_corners(prim)
+            cx_l = 0.5 * (mn[0] + mx[0])
+            cz_l = 0.5 * (mn[2] + mx[2])
+            if max(mx[0] - mn[0], mx[2] - mn[2]) < 0.65 and math.hypot(cx_l, cz_l) > 1.0:
+                head_corners.extend(corners)
+        self.assertGreaterEqual(len(head_corners), 8, "Không tìm thấy primitive đầu búa trên CW_trip_hammer_arm")
+
+        _, quats = self.track("CW_trip_hammer_arm", "rotation")
+        frame_min_ys = []
+        strike_frames = []
+        for fi, q in enumerate(quats):
+            w_pts = []
+            for v in head_corners:
+                rv = quat_rot(q, v)
+                w_pts.append((rv[0] + hm_piv[0], rv[1] + hm_piv[1], rv[2] + hm_piv[2]))
+            min_y = min(p[1] for p in w_pts)
+            frame_min_ys.append(min_y)
+            strike_frames.append((min_y, fi, w_pts))
+
+        global_min_y = min(frame_min_ys)
+        global_max_min_y = max(frame_min_ys)
+
+        # 1) Không bao giờ đâm xuyên hoặc hụt xuống dưới cao độ mặt bàn đe (dung sai 1.5 mm cho góc hộp xoay)
+        self.assertGreaterEqual(
+            global_min_y,
+            anvil_top_y - 0.0015,
+            f"Đầu búa đâm xuyên/hụt xuống dưới cao độ mặt đe ({global_min_y:.4f} < {anvil_top_y:.4f})",
+        )
+        # 2) Điểm thấp nhất khi gõ phải chạm sát mặt bàn đe trong khoảng [0..12 mm]
+        self.assertLessEqual(
+            global_min_y,
+            anvil_top_y + 0.012,
+            f"Đầu búa khi gõ xuống vẫn treo lơ lửng quá cao trên mặt đe ({global_min_y:.4f} vs {anvil_top_y:.4f})",
+        )
+        # 3) Khi nhấc búa lên đỉnh hành trình, đáy đầu búa phải nhấc cao >= 0.45 m trên mặt đe
+        self.assertGreaterEqual(
+            global_max_min_y - anvil_top_y,
+            0.45,
+            f"Hành trình nhấc búa quá thấp ({global_max_min_y - anvil_top_y:.3f} m)",
+        )
+        # 4) Tại thời điểm chạm đe (min_y), tâm mặt đáy đầu búa phải rơi đúng vùng giữa bàn đe phẳng (sai lệch ngang <= 0.22 m)
+        best_min_y, _, best_pts = min(strike_frames, key=lambda t: t[0])
+        sole_pts = sorted(best_pts, key=lambda p: p[1])[:4]
+        strike_x = sum(p[0] for p in sole_pts) / len(sole_pts)
+        strike_z = sum(p[2] for p in sole_pts) / len(sole_pts)
+        horiz_offset = math.hypot(strike_x - anvil_cx, strike_z - anvil_cz)
+        self.assertLessEqual(
+            horiz_offset,
+            0.22,
+            f"Đầu búa gõ lệch khỏi tâm bề mặt cái đe {horiz_offset:.3f} m (strike=({strike_x:.3f}, {strike_z:.3f}) vs anvil=({anvil_cx:.3f}, {anvil_cz:.3f}))",
+        )
 
 
 if __name__ == "__main__":

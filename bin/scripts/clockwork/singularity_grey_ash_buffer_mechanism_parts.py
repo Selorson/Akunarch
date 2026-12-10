@@ -1,532 +1,1005 @@
-"""
-Bộ phận cảnh quan & kiến trúc riêng cho BẢN CƠ KHÍ `singularity-grey-ash-buffer` (Wave 4 — E8-A, `project_id: 1932`).
-Được `assemble_mechanism_glb.py` nạp tự động qua `build(scene, root, mech, raw) -> dict[part_id, Object]`.
+r"""
+Akunarch E8-A — Phế Tích Đô Thị Hậu Tận Thế & Pháo Đài Khoa Học Khu 9 Toàn Cảnh
+(`singularity-grey-ash-buffer` / `e8_post_apoc_america_khu9`):
+BẢN CƠ KHÍ CHUYỂN ĐỘNG THẨM MỸ & CÔNG NGHIỆP HẠNG NẶNG (Chế độ C — `horological_idle`, `8,0 s @ 24 fps`, `0,000° / 0,000 mm` giật).
 
-Đối chiếu 1:1 `concept_house_e8_post_apoc_america_khu9_clockwork_hero.jpg` & góp ý CMP `#88`:
-  - Khung bệ thép xám xanh sáng sắc cạnh (`base_override_linear = (0.38, 0.40, 0.45)`, `metallic = 0.56`) viền đồng thau dày,
-    khoét sâu 3 khoang cơ khí mở toang (hậu cảnh tối sâu 3,8 m tạo tương phản chiều sâu):
-      + Khoang trái `y = -35`: lộ trọn cặp đại bánh răng nan hoa đồng `CW_g_L1` (`96T`, `Ø 11,04 m`) & `CW_g_L2` (`80T`, `Ø 9,20 m`)
-      + Khoang mũi trước `(+35, -35)`: lộ trọn chồng bánh nằm `CW_g_F1..F3` (`Ø 7,04–8,80 m`) + bánh đà ống chỉ đồng `CW_front_apex_flywheel` + 3 ống đồng đỏ uốn cong dày
-      + Khoang phải `x = +35`: lộ trọn cặp đại bánh răng nan hoa đồng `CW_g_R1` (`96T`, `Ø 11,52 m`) & `CW_g_R2` (`80T`, `Ø 9,60 m`)
-      + Ô cửa trước `x ≈ +2,4 m`: lộ con lắc đồng `CW_pendulum_bob` & khối tim `H`
-  - Lòng sông tấm thép tán đinh (`CW_steel_river_channel`) & vách đá bậc thang kim loại đồng-thép chạy song song hai cầu `+Y`.
-  - Giàn khung tháp đồng-thép dày sáng cho Tòa chọc trời trái (`CW_skyscraper_spire_frame`) lộ rõ `CW_g_tw1` (`Ø 3,94 m`) & `CW_g_tw2` (`Ø 2,95 m`).
-  - Cụm bánh răng nan hoa đồng `CW_g_tb1` & `CW_g_tb2` (`Ø 4,08 m`) lộ ngay tâm hub 2 tua-bin gió, vành răng đồng `CW_radar_toothed_rim` hướng 3/4 về camera, và thanh răng `CW_r_train` dọc cầu cạn `+Y`.
+Được `assemble_mechanism_glb.py` tự động gọi qua `export_horological_idle_glb(slug, mech_path, out_glb)`.
+Chạy trực tiếp file này (`py -3.13 singularity_grey_ash_buffer_mechanism_parts.py`) sẽ xuất mới đặc tả
+`projects\singularity-grey-ash-buffer\clockwork\singularity-grey-ash-buffer.mechanism.json`.
 """
-
 from __future__ import annotations
 
+import json
 import math
+import shutil
 import sys
+import tempfile
+import time
 from pathlib import Path
 
-import bmesh
-import bpy
-from mathutils import Euler, Matrix, Vector
-
+HERE = Path(__file__).resolve().parent
 MONUMENTS_DIR = Path(r"E:\Akunarch\bin\scripts\monuments")
 KIT_DIR = Path(r"E:\Tools-3D\scripts\archived_selorson_monuments")
-for _p in (str(MONUMENTS_DIR), str(KIT_DIR)):
+for _p in (str(HERE), str(MONUMENTS_DIR), str(KIT_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import _aaa_monument_kit as kit  # noqa: E402
-import singularity_grey_ash_buffer_parts as gp  # noqa: E402
+import singularity_grey_ash_buffer_real_layout as lay  # noqa: E402
+from gear_math import outer_radius  # noqa: E402
+
+MM = 0.001
+SLUG = "singularity-grey-ash-buffer"
+DEFAULT_SPEC_PATH = Path(r"E:\Akunarch\projects\singularity-grey-ash-buffer\clockwork\singularity-grey-ash-buffer.mechanism.json")
+CORE_LIFT_Z = 2.60
 
 
-def _upgrade_clockwork_materials(scene: bpy.types.Scene, mats: dict) -> None:
-    """Nâng sáng toàn bộ thép cơ khí, đồng vàng ấm & đồng đỏ để không có bất kỳ mảng đen chìm nào dưới đèn preview."""
-    ph = kit.build_polyhaven_gltf_material
-    mats["cw_steel_chassis"] = ph(
-        "CW_GAB_steel_chassis", "metal_plate_02",
-        base_override_linear=(0.38, 0.40, 0.45), metallic=0.56, rough_scale=0.48, rough_bias=0.06, contrast=1.18,
-    )
-    mats["cw_steel_dark"] = ph(
-        "CW_GAB_steel_recess", "metal_plate_02",
-        base_override_linear=(0.15, 0.17, 0.20), metallic=0.50, rough_scale=0.58, rough_bias=0.06, contrast=1.14,
-    )
-    mats["cw_facet_cliff"] = ph(
-        "CW_GAB_facet_cliff", "metal_plate_02",
-        base_override_linear=(0.45, 0.37, 0.27), metallic=0.56, rough_scale=0.46, rough_bias=0.06, contrast=1.22,
-    )
-    mats["cw_bright_brass"] = ph(
-        "CW_GAB_bright_brass", "metal_plate_02",
-        base_override_linear=(0.95, 0.73, 0.27), metallic=0.76, rough_scale=0.35, rough_bias=0.05, contrast=1.10,
-    )
-    mats["cw_warm_steel_gear"] = ph(
-        "CW_GAB_warm_steel_gear", "metal_plate_02",
-        base_override_linear=(0.72, 0.63, 0.42), metallic=0.72, rough_scale=0.38, rough_bias=0.06, contrast=1.12,
-    )
-    mats["cw_copper_pipe"] = ph(
-        "CW_GAB_copper_pipe", "metal_plate_02",
-        base_override_linear=(0.88, 0.42, 0.20), metallic=0.78, rough_scale=0.36, rough_bias=0.04, contrast=1.14,
-    )
+# ==============================================================================
+# 1. SINH ĐẶC TẢ CƠ CẤU CHẾ ĐỘ C (`HOROLOGICAL_IDLE`, `8,0 S @ 24 FPS`)
+# ==============================================================================
 
-    # Đổi chất liệu công trình trên mặt đất sang tông thép xanh - đồng vàng sáng đúng `clockwork_hero.jpg`
-    mats["bunker_concrete"] = ph(
-        "CW_GAB_bunker_metal", "metal_plate_02",
-        base_override_linear=(0.44, 0.41, 0.37), metallic=0.52, rough_scale=0.48, rough_bias=0.06, contrast=1.20,
-    )
-    mats["concrete_dark"] = ph(
-        "CW_GAB_dark_bronze", "metal_plate_02",
-        base_override_linear=(0.30, 0.28, 0.25), metallic=0.56, rough_scale=0.50, rough_bias=0.06, contrast=1.18,
-    )
-    mats["armor_plate"] = ph(
-        "CW_GAB_core_blued_steel", "metal_plate_02",
-        base_override_linear=(0.35, 0.42, 0.51), metallic=0.56, rough_scale=0.45, rough_bias=0.06, contrast=1.18,
-    )
-    mats["armor_rib"] = ph(
-        "CW_GAB_rib_steel", "metal_plate_02",
-        base_override_linear=(0.50, 0.53, 0.58), metallic=0.58, rough_scale=0.44, rough_bias=0.06, contrast=1.16,
-    )
-    mats["dome_glass"] = gp._build_observatory_glass_material(
-        name="CW_GAB_dome_amber_glass", tint_rgb=(0.78, 0.62, 0.30), alpha=0.40,
-    )
-    mats["brass"] = mats["cw_bright_brass"]
+def build_horological_spec_dict() -> dict:
+    gears: list[dict] = []
 
-    for ob in scene.objects:
-        if ob.type != "MESH" or not ob.name.startswith("CW_"):
-            continue
-        if ob.name.startswith("CW_s_"):
-            ob.data.materials.clear()
-            ob.data.materials.append(mats["cw_warm_steel_gear"])
-        elif ob.name.startswith("CW_g_"):
-            ob.data.materials.clear()
-            ob.data.materials.append(mats["cw_bright_brass"])
+    # --- VÙNG 1: `chassis_bays` (17 Đại bánh răng truyền động trong 4 khoang hộp bệ thép 70x70m) ---
+    # 1A. Khoang gầm trái (`y = -32.35 / -30.65`, ăn khớp chuẩn vòng chia 72T ↔ 72T ↔ 36T, m = 134 mm -> Ø 9,92 m!)
+    gears.extend([
+        {
+            "id": "g_bayL_main_0", "zone": "chassis_bays", "style": "spoked_6", "heavy_drum": True,
+            "module": 134.0, "teeth": 72, "thickness_mm": 540.0,
+            "center_m": [-27.80, -32.35, 3.85], "axis": [0.0, -1.0, 0.0],
+            "turns_per_idle": +1, "phase_deg": 4.0,
+        },
+        {
+            "id": "g_bayL_main_1", "zone": "chassis_bays", "style": "spoked_6", "heavy_drum": True,
+            "module": 134.0, "teeth": 72, "thickness_mm": 540.0,
+            "center_m": [-18.152, -32.35, 3.85], "axis": [0.0, -1.0, 0.0],
+            "turns_per_idle": -1, "phase_deg": 1.0,
+        },
+        {
+            "id": "g_bayL_pinion", "zone": "chassis_bays", "style": "floral_6", "heavy_drum": True,
+            "module": 134.0, "teeth": 36, "thickness_mm": 500.0,
+            "center_m": [-13.125, -32.35, 9.055], "axis": [0.0, -1.0, 0.0],
+            "turns_per_idle": +2, "phase_deg": 6.0,
+        },
+        {
+            "id": "g_bayL_deep_0", "zone": "chassis_bays", "style": "floral_6", "heavy_drum": True,
+            "module": 118.0, "teeth": 60, "thickness_mm": 440.0,
+            "center_m": [-23.20, -30.65, 5.20], "axis": [0.0, -1.0, 0.0],
+            "turns_per_idle": -1, "phase_deg": 11.0,
+        },
+        {
+            "id": "g_bayL_deep_1", "zone": "chassis_bays", "style": "spoked_6", "heavy_drum": True,
+            "module": 112.0, "teeth": 48, "thickness_mm": 440.0,
+            "center_m": [-14.20, -30.65, 3.10], "axis": [0.0, -1.0, 0.0],
+            "turns_per_idle": +2, "phase_deg": 15.0,
+        },
+    ])
 
+    # 1B. Khoang mũi trước `(+35, -35)`: Chồng 3 đại bánh răng ngang Ø 8,54 m + Đôi bánh đà ống chỉ mũi trước đan xen cao độ
+    gears.extend([
+        {
+            "id": "g_front_tier0", "zone": "chassis_bays", "style": "spoked_8", "heavy_drum": True,
+            "module": 122.0, "teeth": 68, "thickness_mm": 540.0,
+            "center_m": [25.60, -29.60, -0.55], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +1, "phase_deg": 0.0,
+        },
+        {
+            "id": "g_front_tier1", "zone": "chassis_bays", "style": "floral_6", "heavy_drum": True,
+            "module": 122.0, "teeth": 64, "thickness_mm": 520.0,
+            "center_m": [25.60, -29.60, +1.65], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -1, "phase_deg": 8.0,
+        },
+        {
+            "id": "g_front_tier2", "zone": "chassis_bays", "style": "spoked_8", "heavy_drum": True,
+            "module": 122.0, "teeth": 68, "thickness_mm": 540.0,
+            "center_m": [25.60, -29.60, +3.85], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +1, "phase_deg": 14.0,
+        },
+        {
+            "id": "g_front_spool_bot", "zone": "chassis_bays", "style": "spoked_6", "heavy_drum": True,
+            "module": 110.0, "teeth": 40, "thickness_mm": 720.0,
+            "center_m": [32.15, -32.15, +0.45], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -2, "phase_deg": 3.0,
+        },
+        {
+            "id": "g_front_spool_top", "zone": "chassis_bays", "style": "floral_6", "heavy_drum": True,
+            "module": 110.0, "teeth": 40, "thickness_mm": 720.0,
+            "center_m": [32.15, -32.15, +2.85], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +2, "phase_deg": 12.0,
+        },
+    ])
 
-def _attach_spoked_brass_rim_overlay(
-    ctx: gp.Ctx,
-    gear_obj: bpy.types.Object,
-    pitch_r_m: float,
-    thick_m: float,
-    spokes: int = 6,
-) -> None:
-    """Gắn vành nổi + nan hoa đồng dày trực tiếp vào không gian cục bộ của bánh răng trưng bày `CW_g_*`
-    để bắt sáng cực rõ trong 3 khoang mặt cắt mà không làm lệch tâm quay hay phát sinh NLA track mới."""
-    bm = bmesh.new()
-    r_out = pitch_r_m * 0.90
-    r_in = pitch_r_m * 0.72
-    r_hub = max(0.32, pitch_r_m * 0.24)
-    hz = thick_m * 0.62
+    # 1C. Khoang ống thủy lực đồng đỏ mặt phải-trước (`x = +35, y ∈ [-23..-3]`): Chồng 3 đại bánh răng trống đồng + Bánh thoát con lắc
+    gears.extend([
+        {
+            "id": "g_midR_tier0", "zone": "chassis_bays", "style": "spoked_8", "heavy_drum": True,
+            "module": 124.0, "teeth": 68, "thickness_mm": 540.0,
+            "center_m": [27.90, -14.20, -0.50], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -1, "phase_deg": 5.0,
+        },
+        {
+            "id": "g_midR_tier1", "zone": "chassis_bays", "style": "floral_6", "heavy_drum": True,
+            "module": 124.0, "teeth": 64, "thickness_mm": 520.0,
+            "center_m": [27.90, -14.20, +1.75], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +1, "phase_deg": 11.0,
+        },
+        {
+            "id": "g_midR_tier2", "zone": "chassis_bays", "style": "spoked_8", "heavy_drum": True,
+            "module": 124.0, "teeth": 68, "thickness_mm": 540.0,
+            "center_m": [27.90, -14.20, +4.00], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -1, "phase_deg": 17.0,
+        },
+        {
+            "id": "g_escapement", "zone": "chassis_bays", "style": "floral_6",
+            "module": 96.0, "teeth": 32, "thickness_mm": 360.0,
+            "center_m": [32.35, 2.20, 2.20], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": +3, "phase_deg": 0.0,
+        },
+    ])
 
-    # Vành gờ kép mặt trước & mặt sau
-    segs = 28
-    for sgn in (-1.0, 1.0):
-        z_a = sgn * (thick_m * 0.46)
-        z_b = sgn * hz
-        ring_in_a, ring_out_a, ring_in_b, ring_out_b = [], [], [], []
-        for k in range(segs):
-            ang = 2.0 * math.pi * k / segs
-            ca, sa = math.cos(ang), math.sin(ang)
-            ring_in_a.append(bm.verts.new((r_in * ca, r_in * sa, z_a)))
-            ring_out_a.append(bm.verts.new((r_out * ca, r_out * sa, z_a)))
-            ring_in_b.append(bm.verts.new((r_in * ca, r_in * sa, z_b)))
-            ring_out_b.append(bm.verts.new((r_out * ca, r_out * sa, z_b)))
-        for k in range(segs):
-            kn = (k + 1) % segs
-            if sgn > 0:
-                bm.faces.new([ring_in_b[k], ring_out_b[k], ring_out_b[kn], ring_in_b[kn]])
-                bm.faces.new([ring_out_a[k], ring_out_a[kn], ring_out_b[kn], ring_out_b[k]])
-                bm.faces.new([ring_in_b[k], ring_in_b[kn], ring_in_a[kn], ring_in_a[k]])
-            else:
-                bm.faces.new([ring_in_b[kn], ring_out_b[kn], ring_out_b[k], ring_in_b[k]])
-                bm.faces.new([ring_out_b[k], ring_out_b[kn], ring_out_a[kn], ring_out_a[k]])
-                bm.faces.new([ring_in_a[k], ring_in_a[kn], ring_in_b[kn], ring_in_b[k]])
+    # 1D. Khoang cao nguyên mặt phải (`x = +35, y ∈ [12.6..33.4]`): Tam giác 3 đại bánh răng ăn khớp 84T ↔ 42T ↔ 42T (Ø 11,35 m!) + Bánh sâu
+    gears.extend([
+        {
+            "id": "g_bayR_giant", "zone": "chassis_bays", "style": "spoked_8", "heavy_drum": True,
+            "module": 132.0, "teeth": 84, "thickness_mm": 560.0,
+            "center_m": [32.45, 27.10, 5.10], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": +1, "phase_deg": 2.0,
+        },
+        {
+            "id": "g_bayR_mid", "zone": "chassis_bays", "style": "spoked_6", "heavy_drum": True,
+            "module": 132.0, "teeth": 42, "thickness_mm": 520.0,
+            "center_m": [32.45, 20.547, 10.220], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": -2, "phase_deg": 4.0,
+        },
+        {
+            "id": "g_bayR_low", "zone": "chassis_bays", "style": "spoked_6", "heavy_drum": True,
+            "module": 132.0, "teeth": 42, "thickness_mm": 520.0,
+            "center_m": [32.45, 18.117, 5.237], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": +2, "phase_deg": 8.0,
+        },
+        {
+            "id": "g_bayR_deep", "zone": "chassis_bays", "style": "floral_6", "heavy_drum": True,
+            "module": 118.0, "teeth": 56, "thickness_mm": 440.0,
+            "center_m": [30.55, 23.20, 4.60], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": -1, "phase_deg": 10.0,
+        },
+    ])
 
-    # Nắp hub trung tâm dày
-    hub_segs = 16
-    hb_f = [bm.verts.new((r_hub * math.cos(2.0 * math.pi * k / hub_segs), r_hub * math.sin(2.0 * math.pi * k / hub_segs), hz * 1.15)) for k in range(hub_segs)]
-    hb_b = [bm.verts.new((r_hub * math.cos(2.0 * math.pi * k / hub_segs), r_hub * math.sin(2.0 * math.pi * k / hub_segs), -hz * 1.15)) for k in range(hub_segs)]
-    bm.faces.new(hb_f)
-    bm.faces.new(list(reversed(hb_b)))
-    for k in range(hub_segs):
-        kn = (k + 1) % hub_segs
-        bm.faces.new([hb_b[k], hb_b[kn], hb_f[kn], hb_f[k]])
+    # --- VÙNG 2: `urban_and_bridges` (6 bánh răng: 3 bánh răng hành tinh lòng Tháp Khung Cơ Khí + Vành cổ Art Deco + 2 Tời cáp Cầu Treo) ---
+    sx_sp, sy_sp = lay.SKYSCRAPER_SPIRE_XY
+    sx_ad, sy_ad = lay.SKYSCRAPER_ARTDECO_XY
+    gears.extend([
+        {
+            "id": "g_spire_0", "zone": "urban_and_bridges", "style": "ring_hollow",
+            "module": 92.0, "teeth": 38, "inner_bore_m": 0.96, "thickness_mm": 300.0,
+            "center_m": [sx_sp, sy_sp, 31.40], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +2, "phase_deg": 0.0,
+        },
+        {
+            "id": "g_spire_1", "zone": "urban_and_bridges", "style": "ring_hollow",
+            "module": 88.0, "teeth": 36, "inner_bore_m": 0.94, "thickness_mm": 290.0,
+            "center_m": [sx_sp, sy_sp, 35.40], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -2, "phase_deg": 7.0,
+        },
+        {
+            "id": "g_spire_2", "zone": "urban_and_bridges", "style": "ring_hollow",
+            "module": 84.0, "teeth": 34, "inner_bore_m": 0.92, "thickness_mm": 280.0,
+            "center_m": [sx_sp, sy_sp, 39.20], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +2, "phase_deg": 14.0,
+        },
+        {
+            "id": "g_artdeco_collar", "zone": "urban_and_bridges", "style": "ring_hollow",
+            "module": 88.0, "teeth": 68, "inner_bore_m": 2.66, "thickness_mm": 280.0,
+            "center_m": [sx_ad, sy_ad, 43.00], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -1, "phase_deg": 5.0,
+        },
+        {
+            "id": "g_bridge_winch_S", "zone": "urban_and_bridges", "style": "spoked_6",
+            "module": 72.0, "teeth": 28, "thickness_mm": 280.0,
+            "center_m": [-15.20, -31.00, 17.05], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": +2, "phase_deg": 0.0,
+        },
+        {
+            "id": "g_bridge_winch_N", "zone": "urban_and_bridges", "style": "spoked_6",
+            "module": 72.0, "teeth": 28, "thickness_mm": 280.0,
+            "center_m": [-7.55, -3.10, 24.05], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": -2, "phase_deg": 6.0,
+        },
+    ])
 
-    # Các nan hoa đồng bản rộng
-    spoke_len = max(0.2, r_in - r_hub * 0.85)
-    spoke_w = max(0.22, pitch_r_m * 0.10)
-    for isp in range(spokes):
-        ang = 2.0 * math.pi * isp / spokes
-        sub = bmesh.new()
-        bmesh.ops.create_cube(sub, size=1.0)
-        bmesh.ops.scale(sub, vec=(spoke_len, spoke_w, hz * 1.65), verts=sub.verts)
-        bmesh.ops.translate(sub, vec=(r_hub * 0.85 + spoke_len * 0.5, 0.0, 0.0), verts=sub.verts)
-        bmesh.ops.rotate(sub, matrix=Matrix.Rotation(ang, 3, "Z"), verts=sub.verts)
-        vmap = {v: bm.verts.new(v.co) for v in sub.verts}
-        for f in sub.faces:
-            bm.faces.new([vmap[v] for v in f.verts])
-        sub.free()
+    # --- VÙNG 3: `viaduct_and_defenses` (6 bánh răng: 3 bánh răng truyền động sườn Cầu Cạn + 2 bánh đà Tàu Bọc Thép + Vành xoay Đài Pháo ZU-23) ---
+    gears.extend([
+        {
+            "id": "g_viaduct_0", "zone": "viaduct_and_defenses", "style": "spoked_6",
+            "module": 82.0, "teeth": 32, "thickness_mm": 260.0,
+            "center_m": [13.52, -21.80, 14.65], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": +2, "phase_deg": 0.0,
+        },
+        {
+            "id": "g_viaduct_1", "zone": "viaduct_and_defenses", "style": "floral_6",
+            "module": 82.0, "teeth": 32, "thickness_mm": 260.0,
+            "center_m": [13.52, -13.80, 14.65], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": -2, "phase_deg": 5.0,
+        },
+        {
+            "id": "g_viaduct_2", "zone": "viaduct_and_defenses", "style": "spoked_6",
+            "module": 82.0, "teeth": 32, "thickness_mm": 260.0,
+            "center_m": [13.52, -5.80, 14.65], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": +2, "phase_deg": 10.0,
+        },
+        {
+            "id": "g_train_drive_0", "zone": "viaduct_and_defenses", "style": "spoked_6",
+            "module": 58.0, "teeth": 24, "thickness_mm": 200.0,
+            "center_m": [14.02, -13.15, 16.55], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": +3, "phase_deg": 0.0,
+        },
+        {
+            "id": "g_train_drive_1", "zone": "viaduct_and_defenses", "style": "floral_6",
+            "module": 58.0, "teeth": 24, "thickness_mm": 200.0,
+            "center_m": [14.02, -10.15, 16.55], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": -3, "phase_deg": 8.0,
+        },
+        {
+            "id": "g_flak_ring", "zone": "viaduct_and_defenses", "style": "ring_hollow",
+            "module": 58.0, "teeth": 40, "inner_bore_m": 0.94, "thickness_mm": 120.0,
+            "center_m": [lay.FLAK_TOWER_XY[0], lay.FLAK_TOWER_XY[1], lay.Z_FLAK_TOWER_DECK + 0.10], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +2, "phase_deg": 0.0,
+        },
+    ])
 
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new(f"{gear_obj.name}_rim_overlay")
-    bm.to_mesh(mesh)
-    bm.free()
-    child = bpy.data.objects.new(f"{gear_obj.name}_rim_overlay", mesh)
-    ctx.scene.collection.objects.link(child)
-    kit.apply_box_uv_and_mat(child, ctx.mats["cw_bright_brass"], uv_scale=0.35)
-    child.parent = gear_obj
-    child.location = (0.0, 0.0, 0.0)
-    child.rotation_mode = "XYZ"
-    child.rotation_euler = (0.0, 0.0, 0.0)
+    # --- VÙNG 4: `khu9_core_and_air_defense` (11 bánh răng: Đại vành hành tinh Lõi Khu 9 + 2 bánh thanh răng Cổng Tây + 7 vành phòng không + Vành vòm kính) ---
+    acx, acy = lay.ARMORED_CORE_XY
+    zt_ac = lay.Z_CORE_TOP + CORE_LIFT_Z  # 37.00 m
+    sm0_z = round(lay.terrain_height_at(lay.SAM_LAUNCHER_SPECS[0][0], lay.SAM_LAUNCHER_SPECS[0][1]) + 0.18, 3)
+    sm1_z = round(lay.terrain_height_at(lay.SAM_LAUNCHER_SPECS[1][0], lay.SAM_LAUNCHER_SPECS[1][1]) + 0.18, 3)
+    gears.extend([
+        {
+            "id": "g_core_planetary_ring", "zone": "khu9_core_and_air_defense", "style": "ring_hollow",
+            "module": 114.0, "teeth": 136, "inner_bore_m": 7.22, "thickness_mm": 380.0,
+            "center_m": [acx, acy, zt_ac - 0.45], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -1, "phase_deg": 0.0,
+            "core_shoulder_radius_m": 7.10,
+        },
+        {
+            "id": "g_west_gate_L", "zone": "khu9_core_and_air_defense", "style": "spoked_6",
+            "module": 76.0, "teeth": 28, "thickness_mm": 260.0,
+            "center_m": [-6.80, -2.95, 19.80], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": +2, "phase_deg": 3.0,
+        },
+        {
+            "id": "g_west_gate_R", "zone": "khu9_core_and_air_defense", "style": "spoked_6",
+            "module": 76.0, "teeth": 28, "thickness_mm": 260.0,
+            "center_m": [-1.60, -2.95, 19.80], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": -2, "phase_deg": 9.0,
+        },
+        {
+            "id": "g_sam_radar_ring", "zone": "khu9_core_and_air_defense", "style": "ring_hollow",
+            "module": 72.0, "teeth": 38, "inner_bore_m": 1.05, "thickness_mm": 200.0,
+            "center_m": [lay.SAM_RADAR_SPEC[0], lay.SAM_RADAR_SPEC[1], lay.SAM_RADAR_SPEC[2] + 0.24], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -1, "phase_deg": 0.0,
+        },
+        {
+            "id": "g_sam_ring_0", "zone": "khu9_core_and_air_defense", "style": "ring_hollow",
+            "module": 74.0, "teeth": 42, "inner_bore_m": 1.18, "thickness_mm": 180.0,
+            "center_m": [lay.SAM_LAUNCHER_SPECS[0][0], lay.SAM_LAUNCHER_SPECS[0][1], sm0_z], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +1, "phase_deg": 4.0,
+        },
+        {
+            "id": "g_sam_ring_1", "zone": "khu9_core_and_air_defense", "style": "ring_hollow",
+            "module": 74.0, "teeth": 42, "inner_bore_m": 1.18, "thickness_mm": 180.0,
+            "center_m": [lay.SAM_LAUNCHER_SPECS[1][0], lay.SAM_LAUNCHER_SPECS[1][1], sm1_z], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -1, "phase_deg": 10.0,
+        },
+        {
+            "id": "g_pantsir_ring", "zone": "khu9_core_and_air_defense", "style": "ring_hollow",
+            "module": 72.0, "teeth": 40, "inner_bore_m": 1.10, "thickness_mm": 200.0,
+            "center_m": [18.80, 15.45, lay.Z_FORTRESS_RIGHT_DECK + 0.22], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +2, "phase_deg": 0.0,
+        },
+        {
+            "id": "g_ciws_ring", "zone": "khu9_core_and_air_defense", "style": "ring_hollow",
+            "module": 58.0, "teeth": 34, "inner_bore_m": 0.80, "thickness_mm": 120.0,
+            "center_m": [0.70, 3.60, lay.Z_FORTRESS_COURTYARD + 0.13], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -2, "phase_deg": 2.0,
+        },
+        {
+            "id": "g_twinmg_ring", "zone": "khu9_core_and_air_defense", "style": "ring_hollow",
+            "module": 56.0, "teeth": 32, "inner_bore_m": 0.76, "thickness_mm": 120.0,
+            "center_m": [-9.20, 5.60, lay.Z_FORTRESS_COURTYARD + 0.13], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +2, "phase_deg": 6.0,
+        },
+        {
+            "id": "g_cannon105_ring", "zone": "khu9_core_and_air_defense", "style": "ring_hollow",
+            "module": 66.0, "teeth": 38, "inner_bore_m": 1.02, "thickness_mm": 150.0,
+            "center_m": [5.60, 4.00, lay.Z_FORTRESS_COURTYARD + 0.15], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": -2, "phase_deg": 8.0,
+        },
+        {
+            "id": "g_dome_ring", "zone": "khu9_core_and_air_defense", "style": "ring_hollow",
+            "module": 92.0, "teeth": 98, "inner_bore_m": 4.18, "thickness_mm": 240.0,
+            "center_m": [lay.OBSERVATORY_DOME_XY[0], lay.OBSERVATORY_DOME_XY[1], lay.Z_FORTRESS_COURTYARD + 12.82], "axis": [0.0, 0.0, 1.0],
+            "turns_per_idle": +1, "phase_deg": 0.0,
+        },
+    ])
 
+    # --- VÙNG 5: `radar_and_turbines` (6 bánh răng: Cặp bánh răng hộp số sườn Tháp Rada + 4 bánh răng hộp số hở 2 Tua-bin gió) ---
+    rtx, rty = lay.RADAR_TOWER_XY
+    rx_u, ry_u = 0.62 / math.hypot(0.62, -0.78), -0.78 / math.hypot(0.62, -0.78)
+    nx_u, ny_u = 0.78 / math.hypot(0.78, 0.62), 0.62 / math.hypot(0.78, 0.62)
 
-def _enhance_showcase_gears(ctx: gp.Ctx, scene: bpy.types.Scene, raw: dict) -> None:
-    showcase_ids = {
-        "g_L1", "g_L2", "g_R1", "g_R2",
-        "g_F1", "g_F1_top", "g_F2", "g_F2_top", "g_F3",
-        "g_tb1", "g_tb2", "g_tw1", "g_tw2",
-    }
-    raw_map = {g["id"]: g for g in raw.get("gears", []) if g.get("id") in showcase_ids}
-    for gid, g_dict in raw_map.items():
-        ob = scene.objects.get(f"CW_{gid}")
-        if ob is None:
-            continue
-        pitch_r_m = 0.5 * float(g_dict["module"]) * float(g_dict["teeth"]) * 0.001
-        thick_m = float(g_dict.get("thickness", 200.0)) * 0.001
-        n_sp = 8 if pitch_r_m > 4.2 else 6
-        _attach_spoked_brass_rim_overlay(ctx, ob, pitch_r_m, thick_m, spokes=n_sp)
+    t1_nb = (lay.TURBINE_1_BASE[0] - rx_u * 1.15, lay.TURBINE_1_BASE[1] - ry_u * 1.15, lay.TURBINE_1_HUB_Z)
+    t2_nb = (lay.TURBINE_2_BASE[0] - rx_u * 1.15, lay.TURBINE_2_BASE[1] - ry_u * 1.15, lay.TURBINE_2_HUB_Z)
 
+    gears.extend([
+        {
+            "id": "g_radar_side_L", "zone": "radar_and_turbines", "style": "spoked_6",
+            "module": 88.0, "teeth": 36, "thickness_mm": 280.0,
+            "center_m": [round(rtx - 2.75, 3), round(rty + 0.55, 3), 45.20], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": +2, "phase_deg": 0.0,
+        },
+        {
+            "id": "g_radar_side_R", "zone": "radar_and_turbines", "style": "floral_6",
+            "module": 88.0, "teeth": 36, "thickness_mm": 280.0,
+            "center_m": [round(rtx + 2.75, 3), round(rty + 0.55, 3), 45.20], "axis": [1.0, 0.0, 0.0],
+            "turns_per_idle": -2, "phase_deg": 7.0,
+        },
+        {
+            "id": "g_turb_nacelle_1", "zone": "radar_and_turbines", "style": "spoked_6",
+            "module": 108.0, "teeth": 40, "thickness_mm": 340.0,
+            "center_m": [round(t1_nb[0] + nx_u * 1.18, 3), round(t1_nb[1] + ny_u * 1.18, 3), t1_nb[2]],
+            "axis": [round(nx_u, 4), round(ny_u, 4), 0.0],
+            "turns_per_idle": +2, "phase_deg": 0.0,
+        },
+        {
+            "id": "g_turb_aux_1", "zone": "radar_and_turbines", "style": "floral_6",
+            "module": 86.0, "teeth": 26, "thickness_mm": 320.0,
+            "center_m": [round(t1_nb[0] - rx_u * 1.80 + nx_u * 1.26, 3), round(t1_nb[1] - ry_u * 1.80 + ny_u * 1.26, 3), t1_nb[2] + 0.1],
+            "axis": [round(nx_u, 4), round(ny_u, 4), 0.0],
+            "turns_per_idle": -3, "phase_deg": 5.0,
+        },
+        {
+            "id": "g_turb_nacelle_2", "zone": "radar_and_turbines", "style": "spoked_6",
+            "module": 108.0, "teeth": 40, "thickness_mm": 340.0,
+            "center_m": [round(t2_nb[0] + nx_u * 1.18, 3), round(t2_nb[1] + ny_u * 1.18, 3), t2_nb[2]],
+            "axis": [round(nx_u, 4), round(ny_u, 4), 0.0],
+            "turns_per_idle": -2, "phase_deg": 4.0,
+        },
+        {
+            "id": "g_turb_aux_2", "zone": "radar_and_turbines", "style": "floral_6",
+            "module": 86.0, "teeth": 26, "thickness_mm": 320.0,
+            "center_m": [round(t2_nb[0] - rx_u * 1.80 + nx_u * 1.26, 3), round(t2_nb[1] - ry_u * 1.80 + ny_u * 1.26, 3), t2_nb[2] + 0.1],
+            "axis": [round(nx_u, 4), round(ny_u, 4), 0.0],
+            "turns_per_idle": +3, "phase_deg": 9.0,
+        },
+    ])
 
-def _add_stepped_metal_canyon_ledge(
-    ctx: gp.Ctx,
-    name: str,
-    loc_xy: tuple[float, float],
-    span_xy: tuple[float, float],
-    z0: float,
-    z1: float,
-    parent: bpy.types.Object,
-    rot_z: float = 0.0,
-    seed: float = 1.0,
-) -> bpy.types.Object:
-    """Vách đá bậc thang kim loại đồng-thép sắc cạnh cho hẻm núi Bản Cơ Khí (khớp 1:1 `clockwork_hero.jpg`)."""
-    return gp._add_stepped_canyon_ledge(
-        ctx, name, loc_xy, span_xy, z0, z1, ctx.mats["cw_facet_cliff"], parent, rot_z=rot_z, seed=seed,
-    )
-
-
-def _build_riveted_steel_chassis(ctx: gp.Ctx, root: bpy.types.Object) -> bpy.types.Object:
-    """Khung bệ thép tán đinh 70 × 70 m sáng sắc cạnh, khoét sâu 3 khoang cơ khí mở toang + bánh đà mũi trước + 3 ống đồng đỏ."""
-    chassis = gp.group(ctx, "CW_steel_chassis", root)
-    st = ctx.mats["cw_steel_chassis"]
-    dk = ctx.mats["cw_steel_dark"]
-    br = ctx.mats["cw_bright_brass"]
-    cu = ctx.mats["cw_copper_pipe"]
-
-    # 1. Tấm đáy thép toàn phần z = 0..0.75 m + gờ nẹp đồng dày viền chân
-    gp.box(ctx, "CW_base_bottom_plate", (70.0, 70.0, 0.75), (0.0, 0.0, 0.375), st, chassis, bevel=0.06)
-    gp.box(ctx, "CW_base_brass_plinth_ym", (70.2, 0.48, 0.42), (0.0, -34.92, 0.82), br, chassis, bevel=0.04)
-    gp.box(ctx, "CW_base_brass_plinth_xp", (0.48, 70.2, 0.42), (34.92, 0.0, 0.82), br, chassis, bevel=0.04)
-
-    # 2. KHOANG CƠ KHÍ MẶT TRÁI SÂU 3,8 M (`y = -35`, `x ∈ [-34.2, -13.2]`, lộ trọn `CW_g_L1` Ø 11 m & `CW_g_L2` Ø 9,2 m!)
-    gp.box(ctx, "CW_left_plateau_deck", (22.2, 70.0, 0.75), (-23.9, 0.0, 13.62), st, chassis, bevel=0.06)
-    gp.box(ctx, "CW_left_cornice_brass", (22.4, 0.52, 0.44), (-23.8, -34.92, 13.95), br, chassis, bevel=0.04)
-    gp.box(ctx, "CW_left_bay_pillar_L", (1.45, 1.8, 12.6), (-34.25, -34.1, 7.05), st, chassis, bevel=0.06)
-    gp.box(ctx, "CW_left_bay_pillar_R", (1.65, 2.2, 12.6), (-13.0, -33.9, 7.05), st, chassis, bevel=0.06)
-    gp.box(ctx, "CW_left_bay_bezel_L", (0.38, 0.42, 12.2), (-33.45, -34.85, 7.05), br, chassis, bevel=0.03)
-    gp.box(ctx, "CW_left_bay_bezel_R", (0.38, 0.42, 12.2), (-13.90, -34.85, 7.05), br, chassis, bevel=0.03)
-    gp.box(ctx, "CW_left_bay_upper_rack_bar", (19.6, 0.65, 0.55), (-23.65, -33.3, 12.85), br, chassis, bevel=0.04)
-    # Vách hậu khoang trái lùi sâu tới `y = -31.2 m` (hốc sâu 3,8 m!)
-    gp.box(ctx, "CW_left_bay_backplate", (21.6, 0.55, 12.6), (-23.7, -31.2, 7.05), dk, chassis, bevel=0.03)
-    gp.box(ctx, "CW_left_bay_floor_recess", (21.6, 3.8, 0.35), (-23.7, -33.1, 0.82), dk, chassis, bevel=0.02)
-
-    # Vách hậu kín cho hai mặt sau khuất camera (`x = -35` và `y = +35`)
-    gp.box(ctx, "CW_rear_wall_xm", (0.70, 70.0, 13.4), (-34.65, 0.0, 7.0), st, chassis, bevel=0.04)
-    gp.box(ctx, "CW_rear_wall_yp", (70.0, 0.70, 13.8), (0.0, 34.65, 7.2), st, chassis, bevel=0.04)
-
-    # 3. KHOANG CƠ KHÍ MŨI TIỀN CẢNH DƯỚI CÙNG `(+35, -35)` & Ô CON LẮC `H` (`z = 0.75..5.60 m`)
-    gp.box(ctx, "CW_lower_basin_deck", (28.5, 38.0, 0.62), (20.75, -16.0, 5.29), st, chassis, bevel=0.05)
-    gp.box(ctx, "CW_lower_deck_brass_ym", (28.6, 0.46, 0.38), (20.75, -34.92, 5.54), br, chassis, bevel=0.03)
-    gp.box(ctx, "CW_lower_deck_brass_xp", (0.46, 38.2, 0.38), (34.92, -15.9, 5.54), br, chassis, bevel=0.03)
-
-    # Các trụ khung mở toang 2 mặt khoang mũi `(+35, -35)` (`x = 14.5..34.5` trên `y = -35` & `y = -34.5..-7.5` trên `x = +35`)
-    gp.box(ctx, "CW_front_apex_pillar", (1.25, 1.25, 4.45), (34.35, -34.35, 2.90), st, chassis, bevel=0.06)
-    gp.box(ctx, "CW_front_apex_brass_trim", (1.42, 1.42, 0.42), (34.35, -34.35, 4.88), br, chassis, bevel=0.04)
-    gp.box(ctx, "CW_front_mid_pillar_A", (1.25, 1.35, 4.45), (14.6, -34.3, 2.90), st, chassis, bevel=0.05)
-    gp.box(ctx, "CW_front_mid_pillar_B", (1.15, 1.25, 4.45), (5.4, -34.3, 2.90), st, chassis, bevel=0.05)
-    gp.box(ctx, "CW_front_mid_pillar_C", (1.15, 1.25, 4.45), (-0.6, -34.3, 2.90), st, chassis, bevel=0.05)
-    gp.box(ctx, "CW_front_panel_mid", (8.2, 0.65, 4.35), (10.0, -34.55, 2.90), st, chassis, bevel=0.04)
-    gp.box(ctx, "CW_pendulum_window_bezel", (5.6, 0.44, 0.34), (2.4, -34.82, 4.95), br, chassis, bevel=0.03)
-    gp.box(ctx, "CW_front_right_pillar", (1.35, 1.35, 4.45), (34.3, -7.2, 2.90), st, chassis, bevel=0.05)
-    gp.box(ctx, "CW_front_right_panel_step", (0.75, 17.8, 4.45), (34.60, 2.2, 2.90), st, chassis, bevel=0.04)
-    # Hậu cảnh khoang mũi trước lùi sâu tạo độ rỗng cơ khí rõ nét
-    gp.box(ctx, "CW_front_bay_recess_wall_x", (0.55, 26.5, 4.35), (25.2, -20.8, 2.90), dk, chassis, bevel=0.03)
-    gp.box(ctx, "CW_front_bay_recess_wall_y", (19.5, 0.55, 4.35), (24.8, -12.2, 2.90), dk, chassis, bevel=0.03)
-
-    # Bánh đà ống chỉ đồng hai mặt bích (`CW_front_apex_flywheel`) đặt sát góc mũi trước `(31.6, -31.6)` đúng `clockwork_hero.jpg`!
-    gp.lathe(
-        ctx, "CW_front_apex_flywheel",
-        [
-            (2.25, 0.85), (2.25, 1.28), (0.95, 1.42),
-            (0.88, 2.85),
-            (0.95, 4.25), (2.25, 4.40), (2.25, 4.82),
-        ],
-        24, (31.5, -31.5, 0.0), br, chassis,
-    )
-
-    # 3 ỐNG ĐỒNG ĐỎ UỐN CONG DÀY (`r = 0.34 m`) chạy nổi bật dọc khoang mặt phải-trước (`x = 34.35, y = -26.2 .. -8.8`)
-    for ip, z_pipe in enumerate((1.55, 2.55, 3.55)):
-        pts = [
-            (31.8, -26.8, 1.05),
-            (34.38, -25.4, z_pipe),
-            (34.38, -17.2, z_pipe),
-            (34.38, -9.4, z_pipe),
-            (31.8, -8.2, 1.05),
-        ]
-        kit.add_curved_vein_polyline(ctx.scene, f"CW_copper_pipe_{ip}", pts, 0.34, 0.34, cu, chassis, sides=10, uv_scale=0.45)
-    for icl, y_cl in enumerate((-23.0, -17.2, -11.4)):
-        gp.box(ctx, f"CW_copper_pipe_clamp_{icl}", (0.56, 0.42, 2.95), (34.42, y_cl, 2.55), br, chassis, bevel=0.04)
-
-    # 4. KHOANG CƠ KHÍ MẶT PHẢI SÂU 3,8 M (`x = +35, y ∈ [+11.5, +34.2]`, lộ trọn `CW_g_R1` Ø 11,5 m & `CW_g_R2` Ø 9,6 m!)
-    gp.box(ctx, "CW_right_plateau_deck", (47.5, 32.5, 0.80), (11.25, 18.75, 14.15), st, chassis, bevel=0.06)
-    gp.box(ctx, "CW_right_cornice_brass", (0.52, 24.8, 0.44), (34.92, 22.6, 14.48), br, chassis, bevel=0.04)
-    gp.box(ctx, "CW_right_bay_pillar_F", (1.85, 1.55, 13.2), (34.05, 11.4, 7.35), st, chassis, bevel=0.06)
-    gp.box(ctx, "CW_right_bay_pillar_B", (1.85, 1.45, 13.2), (34.05, 34.25, 7.35), st, chassis, bevel=0.06)
-    gp.box(ctx, "CW_right_bay_bezel_F", (0.42, 0.38, 12.6), (34.85, 12.3, 7.35), br, chassis, bevel=0.03)
-    gp.box(ctx, "CW_right_bay_bezel_B", (0.42, 0.38, 12.6), (34.85, 33.4, 7.35), br, chassis, bevel=0.03)
-    gp.box(ctx, "CW_right_bay_step_wall", (0.75, 8.6, 9.2), (34.60, 6.6, 9.9), st, chassis, bevel=0.04)
-    gp.box(ctx, "CW_right_bay_backplate", (0.55, 23.6, 13.1), (31.2, 22.8, 7.30), dk, chassis, bevel=0.03)
-    gp.box(ctx, "CW_right_bay_floor_recess", (3.8, 23.6, 0.35), (33.1, 22.8, 0.82), dk, chassis, bevel=0.02)
-
-    # 5. Lòng sông tấm thép tán đinh có gờ dẫn hướng cong bằng đồng (`CW_steel_river_channel`) chạy dọc hành lang giữa 2 cầu `+Y`
-    bm_ch = bmesh.new()
-    n_riv = 28
-    rows = []
-    for k in range(n_riv + 1):
-        yk = -34.9 + 37.4 * k / n_riv
-        xk = gp.river_center_x(yk)
-        hw = 4.4 - 1.0 * (k / n_riv)
-        zk = gp.Z_RIVER_FLOOR + 0.22 + 0.30 * (k / n_riv)
-        rows.append([
-            bm_ch.verts.new((xk - hw, yk, zk + 0.36)),
-            bm_ch.verts.new((xk, yk, zk)),
-            bm_ch.verts.new((xk + hw, yk, zk + 0.36)),
-        ])
-    for k in range(n_riv):
-        bm_ch.faces.new([rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0]])
-        bm_ch.faces.new([rows[k][1], rows[k][2], rows[k + 1][2], rows[k + 1][1]])
-    gp._link(ctx, bm_ch, "CW_steel_river_channel", st, chassis, uv_scale=0.22)
-
-    for sgn, sfx in ((-1.0, "L"), (1.0, "R")):
-        curb_pts = [
-            (
-                gp.river_center_x(-34.6 + 36.8 * k / 18.0) + sgn * (4.2 - 0.95 * (k / 18.0)),
-                -34.6 + 36.8 * k / 18.0,
-                gp.Z_RIVER_FLOOR + 0.62 + 0.30 * (k / 18.0),
-            )
-            for k in range(19)
-        ]
-        kit.add_curved_vein_polyline(ctx.scene, f"CW_river_brass_curb_{sfx}", curb_pts, 0.22, 0.22, br, chassis, sides=6, uv_scale=0.5)
-
-    # 6. Vách đá bậc thang kim loại đồng-thép hai bờ hẻm núi & đầu hẻm giữa 2 cầu `+Y`
-    facet_specs = [
-        ((-13.4, -30.2), (5.4, 7.4), 4.2, 14.0, 0.06, 1.2),
-        ((-13.6, -22.2), (5.4, 7.6), 4.2, 14.1, -0.05, 2.4),
-        ((-13.8, -14.0), (5.6, 7.6), 4.2, 14.1, 0.04, 3.6),
-        ((-13.4, -5.6), (5.4, 7.4), 4.3, 14.2, -0.07, 4.8),
-        ((-12.8, 1.8), (5.2, 6.4), 4.5, 14.3, 0.10, 6.0),
-        # Vách kim loại bậc thang trung tâm giữa Cầu treo đỏ (`x=-9.2`) và Cầu cạn tàu hỏa (`x=+15.8`)
-        ((-3.8, 1.6), (7.0, 6.2), 4.4, 14.6, 0.04, 7.2),
-        ((2.6, 1.8), (7.4, 6.2), 4.4, 14.7, -0.04, 8.4),
-        ((9.2, 1.4), (7.2, 6.2), 4.8, 14.6, 0.05, 9.6),
-        ((5.8, -3.8), (6.4, 5.2), 4.5, 11.0, -0.08, 10.8),
-        ((9.6, -8.6), (5.6, 5.8), 4.6, 9.4, 0.12, 12.0),
-        ((8.0, -17.5), (4.2, 7.2), 4.2, 7.2, -0.06, 13.2),
-        ((8.2, -27.5), (4.2, 6.8), 4.2, 6.8, 0.08, 14.4),
-        ((26.2, 2.6), (5.4, 4.6), 5.4, 14.4, -0.04, 15.6),
-        ((31.2, 2.8), (5.4, 4.6), 5.4, 14.4, 0.05, 16.8),
+    # --- 8 MŨI KHOAN CÔNG BINH `2-FLUTE DOUBLE-HELIX AUGER` (7 dưới hộp bệ thép 4 khoang + 1 lõi Tháp Khung Cơ Khí) ---
+    engineering_augers = [
+        {
+            "id": "CW_chassis_auger_L0", "zone": "chassis_bays",
+            "center_m": [-24.60, -32.35, 11.45], "axis": [1.0, 0.0, 0.0],
+            "length_m": 12.60, "r_core_m": 0.36, "r_flute_m": 0.36, "helix_turns": 6.0,
+            "turns_per_idle": +3,
+        },
+        {
+            "id": "CW_chassis_auger_L1", "zone": "chassis_bays",
+            "center_m": [-10.35, -31.85, 3.30], "axis": [0.0, 0.0, -1.0],
+            "length_m": 8.40, "r_core_m": 0.34, "r_flute_m": 0.34, "helix_turns": 5.0,
+            "turns_per_idle": -3,
+        },
+        {
+            "id": "CW_chassis_auger_F0", "zone": "chassis_bays",
+            "center_m": [19.35, -32.20, 2.35], "axis": [0.0, 0.0, -1.0],
+            "length_m": 7.00, "r_core_m": 0.32, "r_flute_m": 0.32, "helix_turns": 4.5,
+            "turns_per_idle": +3,
+        },
+        {
+            "id": "CW_chassis_auger_F1", "zone": "chassis_bays",
+            "center_m": [32.45, -26.40, 2.35], "axis": [0.0, 0.0, -1.0],
+            "length_m": 7.00, "r_core_m": 0.32, "r_flute_m": 0.32, "helix_turns": 4.5,
+            "turns_per_idle": -3,
+        },
+        {
+            "id": "CW_chassis_auger_MR0", "zone": "chassis_bays",
+            "center_m": [31.95, -14.20, 5.25], "axis": [0.0, 1.0, 0.0],
+            "length_m": 12.20, "r_core_m": 0.32, "r_flute_m": 0.30, "helix_turns": 6.0,
+            "turns_per_idle": +3,
+        },
+        {
+            "id": "CW_chassis_auger_MR1", "zone": "chassis_bays",
+            "center_m": [23.50, -3.50, 2.40], "axis": [0.0, 0.0, -1.0],
+            "length_m": 7.00, "r_core_m": 0.32, "r_flute_m": 0.32, "helix_turns": 4.5,
+            "turns_per_idle": -3,
+        },
+        {
+            "id": "CW_chassis_auger_R0", "zone": "chassis_bays",
+            "center_m": [32.15, 14.05, 6.20], "axis": [0.0, 0.0, -1.0],
+            "length_m": 13.80, "r_core_m": 0.36, "r_flute_m": 0.36, "helix_turns": 7.0,
+            "turns_per_idle": +3,
+        },
+        {
+            "id": "CW_chassis_auger_R1", "zone": "chassis_bays",
+            "center_m": [31.65, 24.20, 15.60], "axis": [0.0, 1.0, 0.0],
+            "length_m": 14.20, "r_core_m": 0.34, "r_flute_m": 0.34, "helix_turns": 6.5,
+            "turns_per_idle": -3,
+        },
+        {
+            "id": "CW_spire_core_auger", "zone": "urban_and_bridges",
+            "center_m": [sx_sp, sy_sp, 35.10], "axis": [0.0, 0.0, 1.0],
+            "length_m": 18.60, "r_core_m": 0.26, "r_flute_m": 0.26, "helix_turns": 8.0,
+            "turns_per_idle": -3,
+        },
     ]
-    for idx, (flxy, fspn, fz0, fz1, frz, fsd) in enumerate(facet_specs):
-        _add_stepped_metal_canyon_ledge(ctx, f"CW_canyon_facet_{idx}", flxy, fspn, fz0, fz1, chassis, rot_z=frz, seed=fsd)
 
-    return chassis
+    # --- 9 CƠ CẤU QUAY TRÒN LIÊN TỤC 360° (Số vòng nguyên trong 8,0 s -> 0,000° giật!) ---
+    el_ciws = math.atan2(0.62, 1.0)
+    dish_fwd = (0.36, -0.85, 0.38)
+    df_len = math.sqrt(sum(c * c for c in dish_fwd))
+    continuous_rotors = [
+        {"id": "CW_sam_radar_turret", "base_yaw_deg": lay.SAM_RADAR_SPEC[3], "local_axis": [0.0, 0.0, 1.0], "turns_per_idle": +1},
+        {"id": "CW_core_power_turbine", "base_yaw_deg": 0.0, "local_axis": [0.0, 0.0, 1.0], "turns_per_idle": +2},
+        {"id": "CW_core_vent_turbine_0", "base_yaw_deg": 0.0, "local_axis": [0.0, 0.0, 1.0], "turns_per_idle": +4},
+        {"id": "CW_core_vent_turbine_1", "base_yaw_deg": 0.0, "local_axis": [0.0, 0.0, 1.0], "turns_per_idle": -4},
+        {"id": "CW_pantsir_search_radar", "base_yaw_deg": 0.0, "local_axis": [0.0, 0.0, 1.0], "turns_per_idle": +2},
+        {
+            "id": "CW_ciws_gatling_barrels",
+            "local_basis_axis": [round(math.cos(el_ciws), 5), 0.0, round(math.sin(el_ciws), 5)],
+            "turns_per_idle": +6,
+        },
+        {
+            "id": "CW_radar_inner_gear_ring",
+            "local_basis_axis": [round(c / df_len, 5) for c in dish_fwd],
+            "turns_per_idle": +2,
+        },
+        {"id": "CW_turbine_rotor_1", "local_basis_axis": [round(rx_u, 5), round(ry_u, 5), 0.0], "turns_per_idle": +2},
+        {"id": "CW_turbine_rotor_2", "local_basis_axis": [round(rx_u, 5), round(ry_u, 5), 0.0], "turns_per_idle": -2},
+    ]
 
+    # --- 9 THÁP PHÁO & ĐÀI CHẢO RADA QUAY QUÉT PHƯƠNG VỊ MƯỢT MÀ (Chu kỳ sin chẵn -> tại t=0 & t=T khớp 100% vị trí + pha vận tốc!) ---
+    scanning_turrets = [
+        {"id": "CW_radar_azimuth_yoke", "base_yaw_deg": 0.0, "amp_deg": 15.0, "cycles_per_idle": 1, "phase_rad": 0.0},
+        {"id": "CW_aa_pantsir_turret", "base_yaw_deg": -128.0, "amp_deg": 16.0, "cycles_per_idle": 1, "phase_rad": 0.6},
+        {"id": "CW_ciws_phalanx_turret", "base_yaw_deg": lay.GUN_TURRET_SPECS[1][4], "amp_deg": 18.0, "cycles_per_idle": 2, "phase_rad": 0.0},
+        {"id": "CW_zu23_flak_turret", "base_yaw_deg": lay.GUN_TURRET_SPECS[0][4], "amp_deg": 18.0, "cycles_per_idle": 2, "phase_rad": 1.1},
+        {"id": "CW_cannon_105_turret", "base_yaw_deg": lay.GUN_TURRET_SPECS[3][4], "amp_deg": 14.0, "cycles_per_idle": 1, "phase_rad": 1.8},
+        {"id": "CW_twin_mg_turret", "base_yaw_deg": lay.GUN_TURRET_SPECS[2][4], "amp_deg": 16.0, "cycles_per_idle": 2, "phase_rad": 2.2},
+        {"id": "CW_sam_launcher_0", "base_yaw_deg": lay.SAM_LAUNCHER_SPECS[0][3], "amp_deg": 10.0, "cycles_per_idle": 1, "phase_rad": 0.4},
+        {"id": "CW_sam_launcher_1", "base_yaw_deg": lay.SAM_LAUNCHER_SPECS[1][3], "amp_deg": 10.0, "cycles_per_idle": 1, "phase_rad": 2.5},
+        {"id": "CW_train_roof_turret", "base_yaw_deg": -90.0, "amp_deg": 16.0, "cycles_per_idle": 2, "phase_rad": 0.8},
+    ]
 
-def _build_pendulum_bob(ctx: gp.Ctx, root: bpy.types.Object) -> bpy.types.Object:
-    """Con lắc đồng thau đường kính 1,2 m treo tại `[2.4, -33.95, 4.2] m`, nhìn rõ qua ô cửa trước."""
-    pgrp = gp.group(ctx, "CW_pendulum_bob", root)
-    piv = (2.4, -33.95, 4.20)
-    bob_c = (2.4, -33.95, 1.65)
-    gp.strut(ctx, "CW_pendulum_rod", piv, bob_c, 0.08, ctx.mats["cw_warm_steel_gear"], pgrp, sides=6)
-    bm_b = bmesh.new()
-    bmesh.ops.create_icosphere(bm_b, subdivisions=2, radius=0.62)
-    bmesh.ops.scale(bm_b, vec=(1.0, 0.30, 1.0), verts=bm_b.verts)
-    bmesh.ops.translate(bm_b, vec=bob_c, verts=bm_b.verts)
-    gp._link(ctx, bm_b, "CW_pendulum_lens", ctx.mats["cw_bright_brass"], pgrp, uv_scale=0.35, smooth=True)
-    return pgrp
-
-
-def _build_open_skyscraper_spire_frame(ctx: gp.Ctx, root: bpy.types.Object) -> bpy.types.Object:
-    """Giàn khung tháp đồng-thép dày sáng cho Tòa chọc trời trái `(-23.5, -2.0, 14.0)`,
-    lộ rực rỡ cặp bánh răng đồng `CW_g_tw1` (`Ø 3,94 m`) & `CW_g_tw2` (`Ø 2,95 m`)."""
-    fgrp = gp.group(ctx, "CW_skyscraper_spire_frame_grp", root)
-    cx, cy, z0 = -23.5, -2.0, gp.Z_PLATEAU
-    rot_m = Matrix.Rotation(gp.CAM_YAW, 3, "Z")
-
-    def wpt(lx: float, ly: float, lz: float) -> tuple[float, float, float]:
-        v = rot_m @ Vector((lx, ly, lz))
-        return (cx + v.x, cy + v.y, z0 + v.z)
-
-    # Đế tháp thép-đồng cao 3,8 m
-    gp.box(ctx, "CW_skyscraper_spire_podium", (9.2, 9.2, 3.8), (cx, cy, z0 + 1.9), ctx.mats["cw_steel_chassis"], fgrp, rot_z=gp.CAM_YAW)
-    gp.box(ctx, "CW_skyscraper_spire_podium_brass", (9.6, 9.6, 0.42), (cx, cy, z0 + 3.75), ctx.mats["cw_bright_brass"], fgrp, rot_z=gp.CAM_YAW)
-
-    # 8 cột trụ chính dày (`r = 0.34 m`) đan xen đồng vàng & thép sáng + giằng chéo chữ X ở các mặt hông/tầng dưới
-    r_b, r_t = 4.7, 2.8
-    bot_pts = []
-    top_pts = []
-    for k in range(8):
-        ang = math.pi * k / 4.0 + math.pi / 8.0
-        p_b = wpt(r_b * math.cos(ang), r_b * math.sin(ang), 3.6)
-        p_t = wpt(r_t * math.cos(ang), r_t * math.sin(ang), 28.0)
-        bot_pts.append(p_b)
-        top_pts.append(p_t)
-        col_mat = ctx.mats["cw_bright_brass"] if (k % 2 == 0) else ctx.mats["armor_rib"]
-        gp.strut(ctx, f"CW_spire_col_{k}", p_b, p_t, 0.34, col_mat, fgrp, sides=6)
-
-    def _lerp_pt(p0, p1, f):
-        return (p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, p0[2] + (p1[2] - p0[2]) * f)
-
-    bands = (0.0, 0.18, 0.36, 0.68, 0.85, 1.0)
-    for ir, fr in enumerate(bands[1:]):
-        ring = [_lerp_pt(bot_pts[k], top_pts[k], fr) for k in range(8)]
-        ring.append(ring[0])
-        kit.add_curved_vein_polyline(ctx.scene, f"CW_spire_collar_{ir}", ring, 0.24, 0.24, ctx.mats["cw_bright_brass"], fgrp, sides=6, uv_scale=0.45)
-
-    # Giằng chéo chữ X đồng vàng quanh các ô (chừa trống ô mặt tiền `-Y` ở nhịp giữa `0.36..0.68` để lộ trọn `CW_g_tw1/tw2`!)
-    for ib in range(len(bands) - 1):
-        f0, f1 = bands[ib], bands[ib + 1]
-        for k in range(8):
-            kn = (k + 1) % 8
-            # Ô mặt tiền `-Y` ứng với k = 5 (`-112.5° -> -67.5°`)
-            if ib == 2 and k in (4, 5, 6):
-                continue
-            a0 = _lerp_pt(bot_pts[k], top_pts[k], f0)
-            a1 = _lerp_pt(bot_pts[k], top_pts[k], f1)
-            b0 = _lerp_pt(bot_pts[kn], top_pts[kn], f0)
-            b1 = _lerp_pt(bot_pts[kn], top_pts[kn], f1)
-            gp.strut(ctx, f"CW_spire_xbraceA_{ib}_{k}", a0, b1, 0.13, ctx.mats["cw_bright_brass"], fgrp, sides=5)
-            gp.strut(ctx, f"CW_spire_xbraceB_{ib}_{k}", b0, a1, 0.13, ctx.mats["armor_rib"], fgrp, sides=5)
-
-    # Kim thu sét đồng-thép trên đỉnh (`z = 42.0 -> 48.8 m`)
-    gp.lathe(
-        ctx, "CW_spire_crown_cap",
-        [(2.9, z0 + 27.8), (2.2, z0 + 28.8), (0.85, z0 + 30.2)],
-        16, (cx, cy, 0.0), ctx.mats["cw_bright_brass"], fgrp,
-    )
-    gp.strut(ctx, "CW_spire_antenna", (cx, cy, z0 + 29.8), (cx, cy, z0 + 34.8), 0.24, ctx.mats["cw_bright_brass"], fgrp, sides=8)
-    for k in range(4):
-        gp.strut(ctx, f"CW_spire_guy_{k}", top_pts[k * 2], (cx, cy, z0 + 30.8), 0.14, ctx.mats["cw_bright_brass"], fgrp, sides=5)
-
-    # Marker dầm mặt tiền định hướng `-Y` xoay `CAM_YAW` để kiểm định `test_sculpts_face_outward` đồng nhất
-    bm_m = bmesh.new()
-    bmesh.ops.create_cube(bm_m, size=1.0)
-    bmesh.ops.scale(bm_m, vec=(4.6, 0.52, 0.52), verts=bm_m.verts)
-    mesh_m = bpy.data.meshes.new("CW_skyscraper_spire_frame")
-    bm_m.to_mesh(mesh_m)
-    bm_m.free()
-    ob_m = bpy.data.objects.new("CW_skyscraper_spire_frame", mesh_m)
-    ctx.scene.collection.objects.link(ob_m)
-    kit.apply_box_uv_and_mat(ob_m, ctx.mats["cw_bright_brass"], uv_scale=0.35)
-    ob_m.rotation_mode = "XYZ"
-    ob_m.location = wpt(0.0, -3.75, 6.4)
-    ob_m.rotation_euler = (0.0, 0.0, gp.CAM_YAW)
-    kit.parent_keep_local(ob_m, fgrp)
-    return fgrp
-
-
-def _build_radar_toothed_bezel(ctx: gp.Ctx, dish_asm: bpy.types.Object) -> bpy.types.Object:
-    """Vành bánh răng đồng 64 răng bao quanh mép chảo ra-đa Ø 11 m hướng 3/4 về camera hero."""
-    bm = bmesh.new()
-    n_teeth = 64
-    r_in, r_root, r_tip = 5.30, 5.58, 5.92
-    half_th = 0.22
-    segs = n_teeth * 2
-    ring_f_in, ring_f_out, ring_b_in, ring_b_out = [], [], [], []
-    for k in range(segs):
-        ang = 2.0 * math.pi * k / segs
-        r_ext = r_tip if (k % 2 == 0) else r_root
-        ca, sa = math.cos(ang), math.sin(ang)
-        ring_f_in.append(bm.verts.new((r_in * ca, -half_th, r_in * sa)))
-        ring_f_out.append(bm.verts.new((r_ext * ca, -half_th, r_ext * sa)))
-        ring_b_in.append(bm.verts.new((r_in * ca, half_th, r_in * sa)))
-        ring_b_out.append(bm.verts.new((r_ext * ca, half_th, r_ext * sa)))
-    for k in range(segs):
-        kn = (k + 1) % segs
-        bm.faces.new([ring_f_in[k], ring_f_out[k], ring_f_out[kn], ring_f_in[kn]])
-        bm.faces.new([ring_b_in[kn], ring_b_out[kn], ring_b_out[k], ring_b_in[k]])
-        bm.faces.new([ring_f_out[k], ring_b_out[k], ring_b_out[kn], ring_f_out[kn]])
-        bm.faces.new([ring_b_in[k], ring_f_in[k], ring_f_in[kn], ring_b_in[kn]])
-
-    rt_x, rt_y = gp.RADAR_TOWER_XY
-    dish_yaw = gp.CAM_YAW - 0.08
-    tilt_mat = Euler((math.radians(-19.0), 0.0, dish_yaw), "XYZ").to_matrix()
-    dish_center = Vector((rt_x + 1.1, rt_y - 1.3, gp.Z_RADAR_PIVOT + 3.5))
-    bmesh.ops.rotate(bm, matrix=tilt_mat, verts=bm.verts)
-    bmesh.ops.translate(bm, vec=dish_center, verts=bm.verts)
-    return gp._link(ctx, bm, "CW_radar_toothed_rim", ctx.mats["cw_bright_brass"], dish_asm, uv_scale=0.25)
-
-
-def _build_viaduct_toothed_rack(ctx: gp.Ctx, root: bpy.types.Object) -> bpy.types.Object:
-    """Thanh răng đồng `CW_r_train` dài 36 m gắn dọc cầu cạn `+Y`, ăn khớp trực tiếp với bánh răng `CW_g_rk` (24T)."""
-    u_r = Vector(gp.RAIL_DIR)
-    p0 = Vector((gp.RAIL_START_XY[0], gp.RAIL_START_XY[1], gp.Z_RAIL_DECK))
-    bm = bmesh.new()
-    rack_len = 36.0
-    bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(rack_len, 0.52, 0.28), verts=bm.verts)
-    n_rt = 92
-    step_x = rack_len / n_rt
-    for it in range(n_rt):
-        tx = -rack_len * 0.5 + (it + 0.5) * step_x
-        sub = bmesh.new()
-        bmesh.ops.create_cube(sub, size=1.0)
-        bmesh.ops.scale(sub, vec=(step_x * 0.50, 0.48, 0.38), verts=sub.verts)
-        bmesh.ops.translate(sub, vec=(tx, 0.0, -0.16), verts=sub.verts)
-        vmap = {v: bm.verts.new(v.co) for v in sub.verts}
-        for f in sub.faces:
-            bm.faces.new([vmap[v] for v in f.verts])
-        sub.free()
-
-    bmesh.ops.rotate(bm, matrix=Matrix.Rotation(gp.RAIL_YAW, 3, "Z"), verts=bm.verts)
-    c_pt = p0 + u_r * 17.5 + Vector((0.0, 0.0, -0.02))
-    bmesh.ops.translate(bm, vec=c_pt, verts=bm.verts)
-    return gp._link(ctx, bm, "CW_r_train", ctx.mats["cw_bright_brass"], root, uv_scale=0.35)
-
-
-def build(scene: bpy.types.Scene, root: bpy.types.Object, mech, raw: dict) -> dict[str, bpy.types.Object]:
-    mats = gp.build_materials()
-    _upgrade_clockwork_materials(scene, mats)
-    ctx = gp.Ctx(scene, mats)
-
-    _enhance_showcase_gears(ctx, scene, raw)
-
-    static_grp = gp.group(ctx, "CW_monument_static_grp", root)
-    chassis = _build_riveted_steel_chassis(ctx, root)
-    pendulum_bob = _build_pendulum_bob(ctx, root)
-
-    gp.build_ruined_bridge(ctx, static_grp)
-    gp.build_urban_ruins(ctx, static_grp, clockwork_mode=True)
-    _build_open_skyscraper_spire_frame(ctx, static_grp)
-
-    khu9_refs = gp.build_khu9_bunker_and_radar(ctx, static_grp, clockwork_mode=True)
-    dish_asm = khu9_refs["radar_dish_assembly"]
-    dish_asm.parent = root
-    _build_radar_toothed_bezel(ctx, dish_asm)
-
-    turb_refs = gp.build_wind_turbines(ctx, static_grp, clockwork_mode=True)
-    turb_refs["turbine_rotor_1"].parent = root
-    turb_refs["turbine_rotor_2"].parent = root
-
-    train_refs = gp.build_viaduct_train_and_props(ctx, static_grp, clockwork_mode=True, train_parent=root)
-    _build_viaduct_toothed_rack(ctx, static_grp)
+    oscillations = [
+        {
+            "part": "CW_pendulum",
+            "pivot_m": [33.55, 2.20, 5.45],
+            "axis": [1.0, 0.0, 0.0],
+            "amp_deg": 7.2,
+            "cycles_per_idle": 4,
+        }
+    ]
 
     return {
-        "steel_chassis": chassis,
-        "pendulum_bob": pendulum_bob,
-        "radar_dish_assembly": dish_asm,
-        "turbine_rotor_1": turb_refs["turbine_rotor_1"],
-        "turbine_rotor_2": turb_refs["turbine_rotor_2"],
-        "diesel_train": train_refs["diesel_train"],
+        "schema_version": "2.0",
+        "mode": "horological_idle",
+        "slug": SLUG,
+        "title_vi": "Phế Tích Đô Thị Hậu Tận Thế & Pháo Đài Khoa Học Khu 9 Toàn Cảnh — Bản Cơ Khí Công Nghiệp Hạng Nặng (Chế Độ C)",
+        "idle_duration_sec": 8.0,
+        "fps": 24,
+        "gears": gears,
+        "engineering_augers": engineering_augers,
+        "continuous_rotors": continuous_rotors,
+        "scanning_turrets": scanning_turrets,
+        "oscillations": oscillations,
     }
+
+
+# ==============================================================================
+# 2. NƯỚNG NLA CLIP `IDLE` LIỀN MẠCH `0,000°` GIẬT & KIỂM ĐỊNH SIDE-CAR `.QA.JSON`
+# ==============================================================================
+
+def _bake_seamless_idle_clip(
+    spec: dict,
+    gear_objs: dict,
+    auger_objs: dict,
+    rotor_objs: dict,
+    scanner_objs: dict,
+    pendulum_ob,
+    frame_step: int = 2,
+) -> int:
+    import bpy
+    from mathutils import Matrix, Quaternion, Vector
+    import gear_kit_blender as gk
+
+    dur = float(spec["idle_duration_sec"])
+    fps = int(spec["fps"])
+    n_frames = int(round(dur * fps))  # 192 frames @ 24fps = 8.0s
+
+    anim_targets = (
+        list(gear_objs.values())
+        + list(auger_objs.values())
+        + list(rotor_objs.values())
+        + list(scanner_objs.values())
+        + [pendulum_ob]
+    )
+    actions = {}
+    for ob in anim_targets:
+        ob.rotation_mode = "QUATERNION"
+        ob.animation_data_create()
+        act = bpy.data.actions.new(f"{ob.name}|idle")
+        ob.animation_data.action = act
+        actions[ob.name] = act
+
+    prev_quats: dict[str, Quaternion] = {}
+
+    def _insert_smooth_quat(ob, q: Quaternion, frame: int) -> None:
+        prev = prev_quats.get(ob.name)
+        if prev is not None and prev.dot(q) < 0.0:
+            q = Quaternion((-q.w, -q.x, -q.y, -q.z))
+        prev_quats[ob.name] = q.copy()
+        ob.rotation_quaternion = q
+        ob.keyframe_insert("rotation_quaternion", frame=frame)
+
+    sample_frames = list(range(0, n_frames, frame_step))
+    if sample_frames[-1] != n_frames:
+        sample_frames.append(n_frames)
+
+    osc_p = spec["oscillations"][0]
+    piv_p = Vector(osc_p["pivot_m"])
+    ax_p = Vector(osc_p["axis"]).normalized()
+    amp_p = float(osc_p["amp_deg"])
+    cyc_p = int(osc_p["cycles_per_idle"])
+
+    for f in sample_frames:
+        u = f / float(n_frames)
+        u_per = 0.0 if f == n_frames else u
+
+        # 1. Toàn bộ 46 bánh răng 5 vùng
+        for g in spec["gears"]:
+            gob = gear_objs[g["id"]]
+            ang = float(g.get("phase_deg", 0.0)) + 360.0 * int(g["turns_per_idle"]) * u
+            rot = gk.axis_matrix(g["axis"]) @ Matrix.Rotation(math.radians(ang), 4, "Z")
+            gob.location = Vector(g["center_m"])
+            _insert_smooth_quat(gob, rot.to_quaternion(), f)
+
+        # 2. Toàn bộ 9 mũi khoan công binh 2-flute auger
+        for aug in spec["engineering_augers"]:
+            aob = auger_objs[aug["id"]]
+            ang_a = 360.0 * int(aug["turns_per_idle"]) * u
+            rot_a = gk.axis_matrix(aug["axis"]) @ Matrix.Rotation(math.radians(ang_a), 4, "Z")
+            aob.location = Vector(aug["center_m"])
+            _insert_smooth_quat(aob, rot_a.to_quaternion(), f)
+
+        # 3. Toàn bộ 9 cơ cấu quay tròn liên tục 360° (Đài Rada mảng pha AN/MPQ-65, Tuabin lõi Khu 9, Gatling CIWS, Rada Pantsir, 2 Tua-bin gió...)
+        for rot_s in spec["continuous_rotors"]:
+            rob = rotor_objs[rot_s["id"]]
+            ang_r = 360.0 * int(rot_s["turns_per_idle"]) * u
+            if "local_basis_axis" in rot_s:
+                rm = gk.axis_matrix(rot_s["local_basis_axis"]) @ Matrix.Rotation(math.radians(ang_r), 4, "Z")
+            else:
+                base_yaw = float(rot_s.get("base_yaw_deg", 0.0))
+                rm = Matrix.Rotation(math.radians(base_yaw + ang_r), 4, "Z")
+            _insert_smooth_quat(rob, rm.to_quaternion(), f)
+
+        # 4. Toàn bộ 9 tháp pháo & đài chảo Rada Ø 14m quay quét phương vị tuần hoàn mượt mà (`seam = 0,000°`!)
+        for sc_s in spec["scanning_turrets"]:
+            sob = scanner_objs[sc_s["id"]]
+            ph = float(sc_s.get("phase_rad", 0.0))
+            # Trừ `sin(ph)` để tại f=0 (và f=N) mọi tháp pháo đứng chuẩn góc hướng bắn chiến thuật `base_yaw_deg`!
+            delta_deg = float(sc_s["amp_deg"]) * (
+                math.sin(2.0 * math.pi * int(sc_s["cycles_per_idle"]) * u_per + ph) - math.sin(ph)
+            )
+            yaw_tot = float(sc_s["base_yaw_deg"]) + delta_deg
+            _insert_smooth_quat(sob, Matrix.Rotation(math.radians(yaw_tot), 4, "Z").to_quaternion(), f)
+
+        # 5. Con lắc đồng hồ
+        p_deg = amp_p * math.sin(2.0 * math.pi * cyc_p * u_per)
+        pendulum_ob.location = piv_p
+        _insert_smooth_quat(pendulum_ob, Quaternion(ax_p, math.radians(p_deg)), f)
+
+    def _iter_action_fcurves(act_obj):
+        if hasattr(act_obj, "fcurves"):
+            yield from act_obj.fcurves
+        if hasattr(act_obj, "layers"):
+            for layer in act_obj.layers:
+                for strip in getattr(layer, "strips", []):
+                    for cbag in getattr(strip, "channelbags", []):
+                        yield from getattr(cbag, "fcurves", [])
+
+    for ob in anim_targets:
+        act = actions[ob.name]
+        for fc in _iter_action_fcurves(act):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+        track = ob.animation_data.nla_tracks.new()
+        track.name = "idle"
+        track.strips.new("idle", 0, act)
+        ob.animation_data.action = None
+
+    bpy.context.scene.frame_start = 0
+    bpy.context.scene.frame_end = n_frames
+    bpy.context.scene.render.fps = fps
+    bpy.context.scene.frame_set(0)
+    return len(anim_targets)
+
+
+def _make_group_bvh(objs: list):
+    from mathutils.bvhtree import BVHTree
+
+    verts_all = []
+    polys_all = []
+    for ob in objs:
+        if ob is None or ob.type != "MESH" or len(ob.data.polygons) == 0:
+            continue
+        mw = ob.matrix_world
+        base = len(verts_all)
+        verts_all.extend(mw @ v.co for v in ob.data.vertices)
+        ob.data.calc_loop_triangles()
+        for tri in ob.data.loop_triangles:
+            polys_all.append([base + vi for vi in tri.vertices])
+    if not polys_all:
+        return None
+    return BVHTree.FromPolygons(verts_all, polys_all)
+
+
+def _build_qa_report(
+    scene,
+    spec: dict,
+    gear_objs: dict,
+    auger_objs: dict,
+    scanner_objs: dict,
+    has_h: bool,
+    unique_tris: int,
+    instanced_tris: int,
+) -> dict:
+    import bmesh
+    import bpy
+    from mathutils import Vector
+
+    bpy.context.view_layer.update()
+    by_name = {o.name: o for o in scene.objects if o.type == "MESH"}
+
+    solids_check = (
+        "CW_chassis_body",
+        "CW_copper_conduits",
+        "CW_armored_canyon_terrain",
+        "CW_skyscraper_spire_frame",
+        "CW_skyscraper_artdeco",
+        "CW_armored_core",
+        "CW_radar_pedestal",
+        "CW_railway_viaduct_deck",
+        "CW_diesel_train",
+        "CW_turbine_tower_1",
+        "CW_turbine_tower_2",
+    )
+    closed: dict[str, dict] = {}
+    for nm in solids_check:
+        ob = by_name.get(nm)
+        if ob is None:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+        closed[nm] = {
+            "verts": len(bm.verts),
+            "faces": len(bm.faces),
+            "open_edges": sum(1 for e in bm.edges if e.is_boundary),
+            "non_manifold_edges": sum(1 for e in bm.edges if not e.is_manifold),
+        }
+        bm.free()
+
+    def _check_manifold_list(objs: list) -> list[str]:
+        bad = []
+        for o in objs:
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            oe = sum(1 for e in bm.edges if e.is_boundary)
+            nme = sum(1 for e in bm.edges if not e.is_manifold)
+            bm.free()
+            if oe != 0 or nme != 0:
+                bad.append(f"{o.name}:open={oe},non_manifold={nme}")
+        return bad
+
+    open_gears = _check_manifold_list(list(gear_objs.values()))
+    open_augers = _check_manifold_list(list(auger_objs.values()))
+
+    wall_targets = {}
+    for wnm in (
+        "CW_chassis_body",
+        "CW_copper_conduits",
+        "CW_armored_canyon_terrain",
+        "CW_skyscraper_spire_frame",
+        "CW_skyscraper_artdeco",
+        "CW_armored_core",
+        "CW_radar_pedestal",
+        "CW_railway_viaduct_deck",
+        "CW_diesel_train",
+        "CW_turbine_tower_1",
+        "CW_turbine_tower_2",
+        "CW_flak_watchtower",
+        "CW_west_fortress_gate",
+        "CW_observatory_drum_frame",
+    ):
+        if wnm in by_name:
+            bt = _make_group_bvh([by_name[wnm]])
+            if bt is not None:
+                wall_targets[wnm] = bt
+    bastion_objs = [o for nm, o in by_name.items() if nm.startswith("CW_bunker_bastion_")]
+    if bastion_objs:
+        wall_targets["CW_bastions_all"] = _make_group_bvh(bastion_objs)
+
+    gear_wall_overlaps: list[str] = []
+    for gid, gob in gear_objs.items():
+        gb = _make_group_bvh([gob])
+        if gb is None:
+            continue
+        for wnm, wb in wall_targets.items():
+            if wb is not None and gb.overlap(wb):
+                gear_wall_overlaps.append(f"CW_{gid}<->{wnm}")
+
+    for aid, aob in auger_objs.items():
+        ab = _make_group_bvh([aob])
+        if ab is None:
+            continue
+        for wnm, wb in wall_targets.items():
+            if wb is not None and ab.overlap(wb):
+                gear_wall_overlaps.append(f"{aid}<->{wnm}")
+
+    # Kiểm chứng BVH ĐỘNG HỌC khi toàn bộ tháp pháo & Chảo Rada Ø 14m quay quét tới 2 biên cực trị!
+    n_frames = int(round(float(spec["idle_duration_sec"]) * int(spec["fps"])))
+    mast_objs = [o for nm, o in by_name.items() if nm.startswith("CW_antenna_mast_")]
+    scan_env_bvh = {
+        "CW_radar_pedestal": wall_targets.get("CW_radar_pedestal"),
+        "CW_armored_core": wall_targets.get("CW_armored_core"),
+        "CW_antenna_masts": _make_group_bvh(mast_objs),
+        "CW_bastions_all": wall_targets.get("CW_bastions_all"),
+        "CW_helipad_deck": _make_group_bvh([by_name["CW_helipad_deck"]]) if "CW_helipad_deck" in by_name else None,
+    }
+    dynamic_scan_overlaps: list[str] = []
+    for f_eval in (n_frames // 4, (3 * n_frames) // 4):
+        scene.frame_set(f_eval)
+        bpy.context.view_layer.update()
+        for snm, sob in scanner_objs.items():
+            sb = _make_group_bvh([sob])
+            if sb is None:
+                continue
+            for enm, eb in scan_env_bvh.items():
+                if eb is not None and sb.overlap(eb):
+                    dynamic_scan_overlaps.append(f"f{f_eval}:{snm}<->{enm}")
+    scene.frame_set(0)
+    bpy.context.view_layer.update()
+
+    # Kiểm lối thông qua Cổng Tây, Cổng Tường Chắn & Miệng Hầm Đường Sắt (`blocked_mouths == []`)
+    obs_bvh = _make_group_bvh(
+        bastion_objs + ([by_name["CW_blast_wall"]] if "CW_blast_wall" in by_name else [])
+    )
+    blocked_mouths: list[str] = []
+    if obs_bvh is not None:
+        for mname, p0, p1 in [
+            ("west_gate_passage", Vector((-4.2, -1.4, 22.65)), Vector((-4.2, 3.2, 22.65))),
+            ("lower_blast_wall_gate", Vector((21.4, -8.2, 8.65)), Vector((21.4, -4.8, 8.65))),
+            ("upper_rail_tunnel_approach", Vector((15.6, 8.8, 16.5)), Vector((15.6, 10.8, 16.5))),
+        ]:
+            dv = p1 - p0
+            if obs_bvh.ray_cast(p0, dv.normalized(), dv.length)[0] is not None:
+                blocked_mouths.append(mname)
+
+    # Kiểm toán học đường ngắm bắn & góc phóng tên lửa 3D (`blocked_firing_arcs == []` — kế thừa chuẩn v4!)
+    los_objs = [
+        o for nm, o in by_name.items()
+        if nm in ("CW_armored_canyon_terrain", "CW_blast_wall", "CW_flak_watchtower", "CW_railway_viaduct_deck", "CW_armored_core", "CW_west_fortress_gate")
+        or nm.startswith(("CW_shack_", "CW_bunker_bastion_", "CW_rail_pier_"))
+    ]
+    los_bvh = _make_group_bvh(los_objs)
+    blocked_firing_arcs: list[str] = []
+    if los_bvh is not None:
+        ug = Vector((0.0, 0.0, 1.0))
+        arc_checks = []
+        for idx_p, (px_b, py_b, _pz, pr_b, ph_b, aim_deg, _cup) in enumerate(lay.PILLBOX_SPECS):
+            zb_p = lay.terrain_height_at(px_b, py_b) + 0.015
+            f_p = Vector((math.cos(math.radians(aim_deg)), math.sin(math.radians(aim_deg)), 0.0))
+            muz_p = Vector((px_b, py_b, zb_p + ph_b * 0.56)) + f_p * (pr_b * 0.88 + 1.25)
+            arc_checks.append((f"pillbox_{idx_p}", muz_p, (f_p + Vector((0.0, 0.0, 0.03))).normalized(), 15.0))
+
+        gx0, gy0, gz0, _, ga0 = lay.GUN_TURRET_SPECS[0]
+        fg0 = Vector((math.cos(math.radians(ga0)), math.sin(math.radians(ga0)), 0.0))
+        el0 = (fg0 + ug * 0.34).normalized()
+        arc_checks.append(("zu23_over_wall", Vector((gx0, gy0, gz0 + 1.38)) + fg0 * 2.25, (fg0 - ug * 0.08).normalized(), 18.0))
+        arc_checks.append(("zu23_aa_sky", Vector((gx0, gy0, gz0 + 1.38)) + el0 * 2.55, el0, 24.0))
+
+        gx1, gy1, gz1, _, ga1 = lay.GUN_TURRET_SPECS[1]
+        fg1 = Vector((math.cos(math.radians(ga1)), math.sin(math.radians(ga1)), 0.0))
+        d_cw = (fg1 + ug * 0.62).normalized()
+        arc_checks.append(("ciws_phalanx_sky", Vector((gx1, gy1, gz1 + 1.52)) + fg1 * 0.36 + d_cw * 2.05, d_cw, 26.0))
+
+        f_pt = Vector((math.cos(math.radians(-128.0)), math.sin(math.radians(-128.0)), 0.0))
+        d_pt = (f_pt + ug * 0.72).normalized()
+        arc_checks.append(("pantsir_sky", Vector((18.80, 15.45, lay.Z_FORTRESS_RIGHT_DECK + 1.50)) + f_pt * 0.68 + d_pt * 3.45, d_pt, 28.0))
+
+        for idx_sm, (smx, smy, _smz, sm_yaw, sm_el) in enumerate(lay.SAM_LAUNCHER_SPECS):
+            zb_sm = lay.terrain_height_at(smx, smy) + 0.36
+            f_s = Vector((math.cos(math.radians(sm_yaw)), math.sin(math.radians(sm_yaw)), 0.0))
+            d_s = (f_s * math.cos(math.radians(sm_el)) + ug * math.sin(math.radians(sm_el))).normalized()
+            arc_checks.append((f"sam_{idx_sm}", Vector((smx, smy, zb_sm + 2.15)) + d_s * 3.95, d_s, 30.0))
+
+        for aname, orig_a, dir_a, dist_a in arc_checks:
+            if los_bvh.ray_cast(orig_a, dir_a, dist_a)[0] is not None:
+                blocked_firing_arcs.append(aname)
+
+    # Kiểm Hẻm Vực Đứt Gãy Chữ Y chia cắt 100%
+    p1_c = lay.bridge_point(lay.BRIDGE_T1)
+    main_zs = [
+        lay.terrain_height_at(
+            float(min(34.8, max(-34.8, lay.MAIN_RIVER_PTS[k, 0] + (lay.MAIN_RIVER_PTS[k + 1, 0] - lay.MAIN_RIVER_PTS[k, 0]) * us))),
+            float(min(34.8, max(-34.8, lay.MAIN_RIVER_PTS[k, 1] + (lay.MAIN_RIVER_PTS[k + 1, 1] - lay.MAIN_RIVER_PTS[k, 1]) * us))),
+        )
+        for k in range(len(lay.MAIN_RIVER_PTS) - 1)
+        for us in (0.15, 0.50, 0.85)
+        if math.hypot(
+            (lay.MAIN_RIVER_PTS[k, 0] + (lay.MAIN_RIVER_PTS[k + 1, 0] - lay.MAIN_RIVER_PTS[k, 0]) * us) - p1_c[0],
+            (lay.MAIN_RIVER_PTS[k, 1] + (lay.MAIN_RIVER_PTS[k + 1, 1] - lay.MAIN_RIVER_PTS[k, 1]) * us) - p1_c[1],
+        ) > 3.2
+    ]
+    rift_zs = [
+        lay.terrain_height_at(
+            float(min(34.8, max(-34.8, lay.NORTH_RIFT_PTS[k, 0] + (lay.NORTH_RIFT_PTS[k + 1, 0] - lay.NORTH_RIFT_PTS[k, 0]) * us))),
+            float(min(34.8, max(-34.8, lay.NORTH_RIFT_PTS[k, 1] + (lay.NORTH_RIFT_PTS[k + 1, 1] - lay.NORTH_RIFT_PTS[k, 1]) * us))),
+        )
+        for k in range(len(lay.NORTH_RIFT_PTS) - 1)
+        for us in (0.15, 0.50, 0.85)
+    ]
+
+    # Đo độ nhô lộ sáng của Đại vành bánh răng hành tinh Lõi Khu 9
+    g_core = next(g for g in spec["gears"] if g["id"] == "g_core_planetary_ring")
+    r_core_out = outer_radius(float(g_core["module"]), int(g_core["teeth"])) * MM
+    core_prot = round(r_core_out - float(g_core["core_shoulder_radius_m"]), 3)
+
+    # Kiểm ranh giới hộp bệ sa bàn (cho phép cánh tua-bin ở rìa phải vươn nhẹ tự nhiên trong lim = 37.2 m)
+    out_of_tray: list[str] = []
+    for nm, ob in by_name.items():
+        lim = 37.5 if "turbine_rotor" in nm else 36.2
+        mw = ob.matrix_world
+        for v in ob.data.vertices:
+            wc = mw @ v.co
+            if abs(wc.x) > lim or abs(wc.y) > lim:
+                out_of_tray.append(f"{nm}:({wc.x:.2f},{wc.y:.2f})")
+                break
+
+    return {
+        "unique_triangles": unique_tris,
+        "instanced_triangles": instanced_tris,
+        "gears_count": len(gear_objs),
+        "augers_count": len(auger_objs),
+        "scanners_count": len(scanner_objs),
+        "closed": closed,
+        "open_gears": open_gears,
+        "open_augers": open_augers,
+        "gear_wall_overlaps": gear_wall_overlaps,
+        "dynamic_scan_overlaps": dynamic_scan_overlaps,
+        "blocked_mouths": blocked_mouths,
+        "blocked_firing_arcs": blocked_firing_arcs,
+        "helipad_has_h_mark": has_h,
+        "core_ring_protrusion_m": core_prot,
+        "geology": {
+            "main_river_max_floor_z": round(max(main_zs), 3),
+            "north_rift_max_floor_z": round(max(rift_zs), 3),
+        },
+        "out_of_tray": out_of_tray,
+    }
+
+
+def export_horological_idle_glb(slug: str, mech_path: Path, out_glb: Path) -> None:
+    import bpy
+    from mathutils import Matrix, Vector
+    import _aaa_monument_kit as kit
+    import gear_kit_blender as gk
+    import _grey_ash_clockwork_superstructures as gcs
+
+    spec = json.loads(mech_path.read_text(encoding="utf-8"))
+    out_glb = out_glb.resolve()
+    out_glb.parent.mkdir(parents=True, exist_ok=True)
+
+    own_tmp_baked = Path(tempfile.mkdtemp(prefix="_tmp_baked_", dir=str(out_glb.parent)))
+    kit.MODELS_OUT_DIR = out_glb.parent
+    kit.BAKED_DIR = own_tmp_baked
+    try:
+        scene, t0 = kit.init_blender_optix_scene(f"CLOCKWORK HOROLOGICAL IDLE — {slug}")
+        mats, has_h = gcs.build_horological_materials()
+        root = kit.create_part_empty(scene, "CW_root")
+        mon = kit.create_part_empty(scene, "CW_monument")
+        mon.parent = root
+
+        gcs.build_armored_canyon_terrain_and_river(scene, mats, mon)
+        pendulum_ob = gcs.build_chassis_conduits_plaques_and_pendulum(scene, mats, root, mon, spec)
+
+        auger_by_id = {a["id"]: a for a in spec["engineering_augers"]}
+        spire_auger_ob = gcs.build_open_mechanized_skyscraper_spire(
+            scene, mats, root, mon, auger_by_id["CW_spire_core_auger"]
+        )
+        scanner_objs, rotor_objs = gcs.build_heritage_bridges_viaduct_vehicles_and_defenses(scene, mats, root, mon)
+        gcs.build_khu9_core_radars_sam_and_turbines(scene, mats, root, mon, scanner_objs, rotor_objs)
+
+        auger_objs = {"CW_spire_core_auger": spire_auger_ob}
+        for aug in spec["engineering_augers"]:
+            if aug["id"] not in auger_objs:
+                auger_objs[aug["id"]] = gcs.build_engineering_auger(scene, mats, aug, root)
+
+        gear_objs = {}
+        for g in spec["gears"]:
+            gob = gcs.build_manifold_gear(scene, mats, g, root)
+            rot0 = gk.axis_matrix(g["axis"]) @ Matrix.Rotation(math.radians(float(g.get("phase_deg", 0.0))), 4, "Z")
+            gob.rotation_mode = "QUATERNION"
+            gob.rotation_quaternion = rot0.to_quaternion()
+            gob.location = Vector(g["center_m"])
+            gear_objs[g["id"]] = gob
+
+        bpy.context.view_layer.update()
+        seen_meshes: set[str] = set()
+        unique_tris = 0
+        instanced_tris = 0
+        for ob in scene.objects:
+            if ob.type != "MESH":
+                continue
+            slots = list(ob.data.materials)
+            if not slots or any(s is None for s in slots):
+                raise RuntimeError(f"Mesh '{ob.name}' thiếu vật liệu PBR")
+            ob.data.calc_loop_triangles()
+            tc = len(ob.data.loop_triangles)
+            instanced_tris += tc
+            if ob.data.name not in seen_meshes:
+                seen_meshes.add(ob.data.name)
+                unique_tris += tc
+        if instanced_tris > 900_000:
+            raise RuntimeError(f"Vượt ngân sách 900.000 tam giác instanced cho Bản cơ khí: {instanced_tris}")
+
+        n_anim = _bake_seamless_idle_clip(
+            spec, gear_objs, auger_objs, rotor_objs, scanner_objs, pendulum_ob, frame_step=2
+        )
+        qa_report = _build_qa_report(
+            scene, spec, gear_objs, auger_objs, scanner_objs, has_h, unique_tris, instanced_tris
+        )
+
+        bpy.ops.export_scene.gltf(
+            filepath=str(out_glb),
+            export_format="GLB",
+            use_visible=True,
+            export_yup=True,
+            export_apply=False,
+            export_texcoords=True,
+            export_normals=True,
+            export_materials="EXPORT",
+            export_image_format="AUTO",
+            export_jpeg_quality=92,
+            export_animations=True,
+            export_animation_mode="NLA_TRACKS",
+            export_force_sampling=True,
+            export_frame_step=2,
+            export_optimize_animation_size=False,
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=6,
+        )
+        out_glb.with_suffix(".qa.json").write_text(
+            json.dumps(qa_report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+        if out_glb.is_file() and out_glb.parent.name.lower() != "_master":
+            stale_master = out_glb.parent / "_master" / out_glb.name
+            if stale_master.is_file():
+                hist_dir = out_glb.parent / "_master" / "history"
+                hist_dir.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(stale_master), str(hist_dir / f"{out_glb.stem}.{int(time.time() * 1000)}.glb"))
+
+        print(
+            f"=== [HOROLOGICAL IDLE E8-A] {slug}: {len(gear_objs)} bánh răng, {len(auger_objs)} mũi khoan, "
+            f"{n_anim} node chuyển động, {unique_tris} unique tris ({instanced_tris} instanced) -> "
+            f"{out_glb} ({out_glb.stat().st_size / 1048576:.2f} MB) trong {time.time() - t0:.1f}s ==="
+        )
+    finally:
+        shutil.rmtree(own_tmp_baked, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    DEFAULT_SPEC_PATH.write_text(
+        json.dumps(build_horological_spec_dict(), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print("Wrote horological spec:", DEFAULT_SPEC_PATH)

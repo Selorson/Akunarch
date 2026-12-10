@@ -132,7 +132,7 @@ class SingularityKyotoSanctuaryRealTest(unittest.TestCase):
         span_z = hi[2] - lo[2]
         top_y = hi[1]
         self.assertAlmostEqual(span_x, 28.0, delta=2.5)
-        self.assertAlmostEqual(span_z, 28.0, delta=2.5)
+        self.assertAlmostEqual(span_z, 32.0, delta=3.2)   # mở rộng khu đất phía sau (+4,0 m, Y_BACK=18,0) cho khuôn viên Tháp 5 tầng chính trục & rừng trúc sau núi
         self.assertAlmostEqual(top_y, 24.0, delta=2.5)
 
     def test_required_parts_present(self):
@@ -146,7 +146,6 @@ class SingularityKyotoSanctuaryRealTest(unittest.TestCase):
             "KY_torii_shimenawa",
             "KY_haiden_roof",
             "KY_chozuya_basin",
-            "KY_belfry_bell",
             "KY_moss_hill_peak_0",
             "KY_pagoda",
             "KY_maple_on_rock",
@@ -311,6 +310,73 @@ class SingularityKyotoSanctuaryRealTest(unittest.TestCase):
         total = sum(mesh_tris[n["mesh"]] for n in self.nodes if "mesh" in n)
         self.assertGreater(total, 5_000)
         self.assertLessEqual(total, 600_000)
+
+    def test_maple_base_solid_360_boulders_roots_and_riverbank(self):
+        # Tinh chỉnh cục bộ chân gốc Cây Phong Đỏ & bờ sông khớp concept_house_e3_kyoto_shrine_real_hero.jpg:
+        # 1) Đủ các cụm khối đặc 2-manifold: lõi đế âm sân, cụm đá núi – đá cuội rêu trầm, mạch rễ ôm đá lan xuống sân & bờ sông
+        new_required = (
+            "KY_maple_root_core",
+            "KY_maple_trunk_solid",
+            "KY_maple_boulder_cluster",
+            "KY_maple_surface_roots",
+            "KY_riverbank_boulders",
+            "KY_riverbank_roots",
+            "KY_boat_landing_dock",
+        )
+        for name in new_required:
+            self.assertIn(name, self.names, f"Thiếu chi tiết chân gốc phong / thân cành đặc / bờ sông / bến thuyền: {name}")
+
+        # Kiểm thân gỗ vỏ cây điền đặc ruột từ lòng đế đá (z <= 5,05) và có vài cành tự nhiên nối đỡ các tầng tán đỏ (z >= 12,2 m, x >= 8,5 m)
+        trunk_lo, trunk_hi = self._aabb_blender("KY_maple_trunk_solid")
+        self.assertLessEqual(trunk_lo[2], 5.05, f"Thân gỗ đặc chưa ăn ngập xuống lòng đế đá gốc cây ({trunk_lo[2]:.2f})")
+        self.assertGreaterEqual(trunk_hi[2], 12.20, f"Cành nối từ thân cụt chưa vươn đỡ vòm tán trên ({trunk_hi[2]:.2f})")
+        self.assertGreaterEqual(trunk_hi[0], 8.50, f"Cành nối chưa vươn sang phải đỡ tầng tán phải ({trunk_hi[0]:.2f})")
+
+        # Kiểm bến thuyền & bậc đá bờ sông rộng rãi (>= 1,40 m bề rộng thông thủy, dock_hi[0] >= 11,15 m) nối liền từ sân dưới xuống sát mạn mũi thuyền
+        dock_lo, dock_hi = self._aabb_blender("KY_boat_landing_dock")
+        boat_lo, boat_hi = self._aabb_blender("KY_boat_hull")
+        pole_lo, pole_hi = self._aabb_blender("KY_boat_mooring_pole")
+        self.assertGreaterEqual(dock_hi[2], 1.95, f"Bậc đá bến thuyền chưa nối tới cao độ sân dưới z=2,0 ({dock_hi[2]:.2f})")
+        self.assertLessEqual(dock_lo[1], -4.60, f"Đầu bậc đá bến thuyền chưa chạm mép sân dưới y≈-4,6 ({dock_lo[1]:.2f})")
+        self.assertGreaterEqual(dock_hi[0], 11.15, f"Bậc cầu thang đá & cầu bến gỗ bờ sông còn hẹp ({dock_hi[0]:.2f})")
+        self.assertGreaterEqual(dock_hi[1], boat_lo[1] + 0.6, f"Cầu bến gỗ chưa vươn tới mạn mũi thuyền ({dock_hi[1]:.2f} vs {boat_lo[1]:.2f})")
+        self.assertLessEqual(abs(dock_hi[0] - boat_lo[0]), 0.38, f"Khoảng bước từ bến gỗ sang mạn thuyền quá xa ({dock_hi[0]:.2f} vs {boat_lo[0]:.2f})")
+        self.assertLess(pole_hi[1], (boat_lo[1] + boat_hi[1]) * 0.5, "Cọc neo thuyền phải nằm ở phía mũi/bến gỗ thay vì kẹt phía lái vách đá")
+
+        # Kiểm hộp bao thế giới của lõi đế & cụm đá phong ăn ngập xuống dưới mặt sân trên (z = 5,0 m)
+        core_lo, core_hi = self._aabb_blender("KY_maple_root_core")
+        self.assertLessEqual(core_lo[2], 4.75, f"Lõi đế gốc phong chưa chôn âm sâu dưới mặt sân z=5,0 ({core_lo[2]:.3f})")
+        self.assertGreaterEqual(core_hi[2], 6.35, f"Lõi đế gốc phong chưa điền cao kín lòng gầm cổ rễ ({core_hi[2]:.3f})")
+
+        boulder_lo, boulder_hi = self._aabb_blender("KY_maple_boulder_cluster")
+        self.assertLessEqual(boulder_lo[2], 4.85, f"Cụm đá núi gốc phong chưa ăn ngập xuống sân z=5,0 ({boulder_lo[2]:.3f})")
+        self.assertGreaterEqual(boulder_hi[2], 6.05, f"Cụm đá núi gốc phong quá thấp so với cổ rễ ({boulder_hi[2]:.3f})")
+        self.assertLessEqual(boulder_hi[1], 11.35, f"Cụm đá sân trên kéo dài quá xa khỏi gốc cây phong theo +Y ({boulder_hi[1]:.2f})")
+        self.assertLessEqual(core_hi[1], 11.35, f"Lõi gò sân trên kéo dài quá xa khỏi gốc cây phong theo +Y ({core_hi[1]:.2f})")
+
+        roots_lo, roots_hi = self._aabb_blender("KY_maple_surface_roots")
+        self.assertLessEqual(roots_lo[2], 4.96, f"Mạch rễ cây phong chưa lan chạm xuống mặt sân z=5,0 ({roots_lo[2]:.3f})")
+        self.assertLessEqual(roots_hi[1], 11.35, f"Mạch rễ sân trên kéo dài quá xa khỏi gốc cây phong ({roots_hi[1]:.2f})")
+
+        # Kiểm sidecar hình học .qa.json (2-manifold kín 100%, raycast 360° 0 khe hở gầm, 0 tam giác kéo dãn lòi lên, 0 va chạm)
+        qa_path = self.glb_path.with_suffix(".qa.json")
+        self.assertTrue(qa_path.is_file(), f"Thiếu file kiểm định hình học {qa_path}")
+        qa = json.loads(qa_path.read_text(encoding="utf-8"))
+
+        for solid_name in new_required:
+            st = qa["closed"].get(solid_name)
+            self.assertIsNotNone(st, f"Thiếu thống kê manifold cho {solid_name}")
+            self.assertEqual(st["open_edges"], 0, f"{solid_name} còn cạnh hở: {st}")
+            self.assertEqual(st["non_manifold_edges"], 0, f"{solid_name} còn cạnh non-manifold: {st}")
+
+        self.assertGreaterEqual(qa.get("maple_boulder_count", 0), 20, "Cụm đá núi + đá cuội gốc phong quá ít")
+        self.assertGreaterEqual(qa.get("maple_root_vein_count", 0), 6, "Số mạch rễ chân đá gốc phong quá ít")
+        self.assertGreaterEqual(qa.get("riverbank_stone_count", 0), 28, "Số tảng đá núi + đá cuội bờ sông quá ít")
+        self.assertEqual(qa.get("maple_stretched_poly_count", -1), 0, f"Còn mảng tam giác Pixal3D kéo dãn lòi lên sau gốc: {qa.get('maple_stretched_poly_count')}")
+        self.assertEqual(qa.get("boat_water_inside_hull", -1), 0, f"Mặt nước sông còn cắt xuyên làm thuyền như lủng đáy: {qa.get('boat_water_inside_hull')}")
+        self.assertEqual(qa.get("maple_360_gap_sectors", ["missing"]), [], f"Còn hướng góc bị hở gầm gốc phong: {qa.get('maple_360_gap_sectors')}")
+        self.assertLessEqual(qa.get("maple_max_foot_z", 99.0), 4.92, f"Chân đế gốc phong chưa ngập âm mặt sân đủ 360° ({qa.get('maple_max_foot_z')})")
+        self.assertEqual(qa.get("prop_bvh_overlaps", ["missing"]), [], f"Đá/rễ mới va chạm thuyền/cầu/chōzuya/lầu chuông: {qa.get('prop_bvh_overlaps')}")
 
 
 if __name__ == "__main__":

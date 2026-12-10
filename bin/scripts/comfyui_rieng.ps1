@@ -38,13 +38,13 @@ function Get-AkunarchBusy {
     try {
         $pyGpu = Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue |
             Where-Object {
-                $_.CommandLine -match 'sculpt_concept|sculpt_hero_parts|convert_image_to_splat_ply|synthesize_local_tts|comfy_run_workflow|Hunyuan3D|VieNeu-TTS|OmniVoice'
+                ($_.CommandLine -match 'sculpt_concept|sculpt_hero_parts|convert_image_to_splat_ply|synthesize_local_tts|comfy_run_workflow|Hunyuan3D|VieNeu-TTS|OmniVoice') -and ($_.CommandLine -notmatch '--target\s+remote')
             }
         if ($pyGpu) { $why += 'Worker Python CUDA (Hunyuan3D / Splat / TTS)' }
     } catch {}
     if ($NodeExe -and (Test-Path -LiteralPath $AkunarchDb)) {
         try {
-            $js = 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(process.argv[1], { readOnly: true, timeout: 1500 }); try { db.exec("PRAGMA query_only = ON"); const r = db.prepare("SELECT COUNT(*) AS n FROM gpu_jobs WHERE status = ''running''").get(); process.stdout.write(String((r && r.n) || 0)); } finally { db.close(); }'
+            $js = 'const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(process.argv[1], { readOnly: true, timeout: 1500 }); try { db.exec("PRAGMA query_only = ON"); const r = db.prepare("SELECT COUNT(*) AS n FROM gpu_jobs WHERE status = ''running'' AND NOT (worker_kind = ''comfyui'' AND COALESCE(json_extract(payload_json, ''$.mode''), '''') = ''comfy_workflow'' AND LOWER(COALESCE(json_extract(payload_json, ''$.target''), '''')) = ''remote'')").get(); process.stdout.write(String((r && r.n) || 0)); } finally { db.close(); }'
             $runningCnt = & $NodeExe -e $js $AkunarchDb 2>$null
             $nJobs = 0
             if ($runningCnt -and [int]::TryParse([string]$runningCnt, [ref]$nJobs) -and $nJobs -gt 0) {

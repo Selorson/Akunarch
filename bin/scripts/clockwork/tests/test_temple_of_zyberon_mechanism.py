@@ -1,13 +1,8 @@
-"""Kiểm định đặc tả cơ cấu Đại Quần Thể Đền Ngũ Giác Zyberon (A1 `temple-of-zyberon.mechanism.json`)."""
+"""Kiểm định đặc tả cơ cấu thẩm mỹ Đại Quần Thể Đền Ngũ Giác Zyberon & Đỉnh Tabaoki (A1 Chế độ C — `temple-of-zyberon.mechanism.json`)."""
 
 import json
-import sys
 import unittest
 from pathlib import Path
-
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-from mechanism import idle_seam_errors, load_mechanism, motion_value, solve_kinematics, validate  # noqa: E402
 
 SPEC = Path(r"E:\Akunarch\projects\temple-of-zyberon\clockwork\temple-of-zyberon.mechanism.json")
 
@@ -15,85 +10,99 @@ SPEC = Path(r"E:\Akunarch\projects\temple-of-zyberon\clockwork\temple-of-zyberon
 class TempleOfZyberonMechanismTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.m = load_mechanism(SPEC)
         cls.raw = json.loads(SPEC.read_text(encoding="utf-8"))
+        cls.gears = {g["id"]: g for g in cls.raw["gears"]}
+        cls.osc = {o["part"]: o for o in cls.raw["oscillations"]}
 
-    def motion(self, part: str) -> dict:
-        return next(mo for mo in self.raw["motions"] if mo["part"] == part)
+    def test_horological_idle_mode_and_timing(self):
+        self.assertEqual(self.raw.get("mode"), "horological_idle")
+        self.assertEqual(self.raw.get("slug"), "temple-of-zyberon")
+        self.assertIn(self.raw.get("idle_duration_sec"), (4.0, 8.0))
+        self.assertEqual(self.raw.get("fps"), 24)
 
-    def test_valid_no_decorative_gear(self):
-        self.assertEqual(validate(self.m), [])
+    def test_five_horological_gear_zones_populated(self):
+        by_zone: dict[str, list[dict]] = {}
+        for g in self.gears.values():
+            by_zone.setdefault(g["zone"], []).append(g)
+        self.assertGreaterEqual(len(by_zone.get("chassis_front", [])), 6, "Hốc máy mặt tiền hộp bệ thép cần >= 6 bánh răng")
+        self.assertGreaterEqual(len(by_zone.get("courtyard_wells", [])), 9, "Giếng cơ khí sân tiền thành cần >= 9 bánh răng")
+        self.assertGreaterEqual(len(by_zone.get("citadel_planetary", [])), 10, "Các tầng hành tinh T1/T2/T3 cần >= 10 bánh răng")
+        self.assertGreaterEqual(len(by_zone.get("summit_temple", [])), 7, "Đền Đỉnh Ngũ Giác Zyberon cần >= 7 vành/bánh răng hành tinh")
+        self.assertGreaterEqual(len(by_zone.get("superstructure_turrets", [])), 7, "Điện Trấn Ấn & 5 Tháp Pháo Đài cần >= 7 bánh răng vương miện")
 
-    def test_timeline_48_beats(self):
-        self.assertEqual(self.m.beats_total, 48)
+    def test_all_gears_rotate_seamlessly_with_integer_turns(self):
+        for gid, g in self.gears.items():
+            turns = g["turns_per_idle"]
+            self.assertIsInstance(turns, int, f"{gid}: turns_per_idle phải là số nguyên để khít vòng lặp idle")
+            self.assertNotEqual(turns, 0, f"{gid}: bánh răng không được đứng yên trong vòng lặp idle")
+            self.assertGreaterEqual(g["teeth"], 24)
+            self.assertGreater(g["module"], 20.0)
 
-    def test_idle_loop_seamless(self):
-        self.assertEqual(idle_seam_errors(self.m), [])
+    def test_paired_adjacent_and_stacked_gears_counter_rotate(self):
+        pairs = [
+            ("g_chassis_L1", "g_chassis_L2"),
+            ("g_chassis_L2", "g_chassis_L3"),
+            ("g_chassis_R1", "g_chassis_R2"),
+            ("g_chassis_R2", "g_chassis_R3"),
+            ("g_court_L_giant", "g_court_L_front"),
+            ("g_court_L_front", "g_court_L_mid"),
+            ("g_court_center_array", "g_court_center_sub"),
+            ("g_court_CR_main", "g_court_CR_front"),
+            ("g_court_FR_astrolabe", "g_court_FR_inner"),
+            ("g_t1_left_well", "g_t1_astrolabe_L"),
+            ("g_t2_planetary_L_low", "g_t2_planetary_L_high"),
+            ("g_t2_planetary_R_low", "g_t2_planetary_R_high"),
+            ("g_t3_planetary_L_low", "g_t3_planetary_L_high"),
+            ("g_t3_planetary_R_low", "g_t3_planetary_R_high"),
+            ("g_summit_crown_ring", "g_t3_capstan_L"),
+            ("g_summit_crown_ring", "g_t3_capstan_R"),
+            ("g_dome_pentagonal_ring", "g_dome_orrery_lower"),
+            ("g_dome_orrery_lower", "g_dome_orrery_upper"),
+            ("g_shrine_LU_crown", "g_shrine_RU_crown"),
+            ("g_bastion_FL_low", "g_bastion_FL_mid"),
+            ("g_bastion_FL_mid", "g_bastion_FL"),
+            ("g_bastion_FB_low", "g_bastion_FB_mid"),
+            ("g_bastion_FB_mid", "g_bastion_FB"),
+            ("g_bastion_BL_low", "g_bastion_BL_mid"),
+            ("g_bastion_BL_mid", "g_bastion_BL"),
+            ("g_bastion_FR_low", "g_bastion_FR_mid"),
+            ("g_bastion_FR_mid", "g_bastion_FR"),
+            ("g_rear_keep_low", "g_rear_keep_mid"),
+            ("g_rear_keep_mid", "g_rear_keep_crown"),
+            ("g_esc_outer_L", "g_esc_outer_R"),
+            ("g_esc_c1_L", "g_esc_c1_R"),
+            ("g_esc_c2_L", "g_esc_c2_R"),
+            ("g_esc_c3_L", "g_esc_c3_R"),
+        ]
+        for a, b in pairs:
+            self.assertLess(
+                self.gears[a]["turns_per_idle"] * self.gears[b]["turns_per_idle"],
+                0,
+                f"Cặp bánh cạnh/đồng trục {a} – {b} phải quay ngược chiều tự nhiên",
+            )
 
-    def test_heart_h_standard(self):
-        self.assertEqual(self.m.escape_gear, "g_esc")
-        self.assertAlmostEqual(self.m.amplitude_deg, 8.0)
-        self.assertEqual(self.m.gears["g_esc"].teeth, 20)
-        self.assertEqual(self.m.gears["g_e2"].teeth, 40)
-        self.assertEqual(self.m.gears["g_t1"].teeth, 20)
-        self.assertEqual(self.m.gears["g_t1b"].teeth, 16)
-        self.assertEqual(self.m.gears["g_t1b"].clutch, (0.0, 48.0))
-        a, b = solve_kinematics(self.m, 48), solve_kinematics(self.m, 56)
-        moving = {g for g in self.m.gears if abs(b[g] - a[g]) > 1e-9}
-        self.assertEqual(moving, {"g_esc", "g_e2", "g_t1"})
+    def test_escalator_spec_and_citadel_tower_gear_stacks(self):
+        esc = self.raw.get("escalators", {})
+        self.assertEqual(esc.get("steps_per_flight"), 14)
+        self.assertEqual(esc.get("flights"), ["outer", "c1", "c2", "c3"])
+        self.assertGreaterEqual(int(esc.get("cycles_per_idle", 0)), 1)
+        for tw in ("g_bastion_FL", "g_bastion_FB", "g_bastion_BL", "g_bastion_FR"):
+            for sfx in ("_low", "_mid", ""):
+                self.assertIn(f"{tw}{sfx}", self.gears, f"Trụ tháp thành thiếu tầng bánh răng {tw}{sfx}")
+        for sfx in ("low", "mid", "crown"):
+            self.assertIn(f"g_rear_keep_{sfx}", self.gears, f"Trụ Tháp Hậu Chẩm thiếu tầng bánh răng g_rear_keep_{sfx}")
 
-    def test_seal_stone_lead_screw_lifts_600mm_on_30_40(self):
-        ls = self.m.elements["ls_seal"]
-        self.assertEqual(ls.kind, "lead_screw")
-        self.assertAlmostEqual(ls.pitch_mm, 90.0)   # v3: g_vs2 120T ↔ g_ls 36T, 6,667 vòng × 90 = 600 mm
-        self.assertAlmostEqual(ls.lift_mm, 600.0)
-        mo = self.motion("seal_stone")
-        at = lambda b: motion_value(self.m, mo, solve_kinematics(self.m, b))  # noqa: E731
-        self.assertAlmostEqual(at(0), 0.0, places=5)
-        self.assertAlmostEqual(at(30), 0.0, places=5)
-        self.assertGreater(at(35), 250.0)
-        self.assertAlmostEqual(at(40), 600.0, places=5)
-        self.assertAlmostEqual(at(48), 600.0, places=5)
-
-    def test_nine_courtyard_gears_staggered_windows(self):
-        for idx in range(1, 10):
-            gid = f"g_c{idx}"
-            self.assertIn(gid, self.m.gears)
-            self.assertEqual(self.m.gears[gid].module, 60.0)
-            self.assertIn(self.m.gears[gid].teeth, (64, 56, 48))
-        k = lambda b, g: abs(solve_kinematics(self.m, b)[g])  # noqa: E731
-        # Chain 1: 10-30, Chain 2: 12-32, Chain 3: 14-34
-        self.assertAlmostEqual(k(10, "g_c1"), 0.0, places=6)
-        self.assertGreater(k(11, "g_c1"), 0.0)
-        self.assertAlmostEqual(k(11, "g_c4"), 0.0, places=6)
-        self.assertGreater(k(13, "g_c4"), 0.0)
-        self.assertAlmostEqual(k(13, "g_c7"), 0.0, places=6)
-        self.assertGreater(k(15, "g_c7"), 0.0)
-        for idx in range(1, 10):
-            self.assertAlmostEqual(k(34, f"g_c{idx}"), k(48, f"g_c{idx}"), places=6)
-
-    def test_crown_ring_output(self):
-        # v3 (2026-11-16): vành răng 180T m60 thay lan can T3 quanh đền cũ; vòm đền cũ đóng kín nên bỏ g_dome1/2
-        ring = self.m.gears["g_ring"]
-        self.assertEqual((ring.module, ring.teeth, ring.style), (60.0, 180, "ring"))
-        for gone in ("g_dome1", "g_dome2", "g_tr0b"):
-            self.assertNotIn(gone, self.m.gears)
-        out_gears = {e.gear for e in self.m.elements.values() if e.kind == "output"}
-        for req in ("g_ring",
-                    "g_c1", "g_c2", "g_c3", "g_c4", "g_c5", "g_c6", "g_c7", "g_c8", "g_c9",
-                    "g_w1a", "g_w1b", "g_w1c", "g_w2a", "g_w2b", "g_w2c"):
-            self.assertIn(req, out_gears)
-        k = lambda b: solve_kinematics(self.m, b)["g_ring"]  # noqa: E731
-        self.assertAlmostEqual(k(4), 0.0, places=6)
-        self.assertAlmostEqual(k(44), 25.6, places=4)
-        self.assertAlmostEqual(k(48), 25.6, places=4)
-
-    def test_no_ignite_step(self):
-        # Anh bỏ hết mọi lư 2026-11-16
-        self.assertNotIn("step_ignite", {s.id for s in self.m.steps})
+    def test_pendulum_and_sealing_monolith_periodic(self):
+        for part in ("CW_pendulum", "CW_sealing_monolith"):
+            self.assertIn(part, self.osc, f"Thiếu dao động tuần hoàn cho {part}")
+            cyc = self.osc[part]["cycles_per_idle"]
+            self.assertIsInstance(cyc, int)
+            self.assertGreaterEqual(cyc, 1)
+        sm = self.osc["CW_sealing_monolith"]
+        self.assertGreaterEqual(sm["base_offset_z_m"] - sm["amp_z_m"], 0.0, "Đá Phong Ấn không được chúc xuống xuyên bệ thờ")
 
     def test_gear_budget(self):
-        self.assertLessEqual(len(self.m.gears), 60)
+        self.assertLessEqual(len(self.gears), 60)
 
 
 if __name__ == "__main__":

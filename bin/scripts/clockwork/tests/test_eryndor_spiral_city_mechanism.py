@@ -1,18 +1,13 @@
-"""Kiểm định đặc tả cơ khí Đại Đô Thị Xoáy Ốc Eryndor Toàn Cảnh (E1-B).
+r"""Kiểm định đặc tả cơ cấu thẩm mỹ Đại Đô Thị Xoáy Ốc Eryndor Toàn Cảnh (E1-B Chế độ C — `eryndor-spiral-city.mechanism.json`).
 
-Chạy: python -m unittest discover -s E:\\Akunarch\\bin\\scripts\\clockwork\\tests -p "test_eryndor_spiral_city_mechanism.py"
+Chạy:
+  py -3.13 -m unittest discover -s E:\Akunarch\bin\scripts\clockwork\tests -p "test_eryndor_spiral_city_mechanism.py"
 """
+from __future__ import annotations
 
 import json
-import sys
 import unittest
 from pathlib import Path
-
-HERE = Path(__file__).resolve().parent
-if str(HERE.parent) not in sys.path:
-    sys.path.insert(0, str(HERE.parent))
-
-from mechanism import idle_seam_errors, load_mechanism, motion_value, solve_kinematics, validate  # noqa: E402
 
 SPEC = Path(r"E:\Akunarch\projects\eryndor-spiral-city\clockwork\eryndor-spiral-city.mechanism.json")
 
@@ -20,74 +15,105 @@ SPEC = Path(r"E:\Akunarch\projects\eryndor-spiral-city\clockwork\eryndor-spiral-
 class EryndorSpiralCityMechanismTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.m = load_mechanism(SPEC)
         cls.raw = json.loads(SPEC.read_text(encoding="utf-8"))
+        cls.gears = {g["id"]: g for g in cls.raw.get("gears", [])}
+        cls.osc = {o["part"]: o for o in cls.raw.get("oscillations", [])}
 
-    def test_valid_no_decorative_gear(self):
-        self.assertEqual(validate(self.m), [])
+    def test_01_horological_idle_mode_and_timing(self):
+        self.assertEqual(self.raw.get("mode"), "horological_idle")
+        self.assertEqual(self.raw.get("slug"), "eryndor-spiral-city")
+        dur = float(self.raw.get("idle_duration_sec", 0.0))
+        self.assertGreaterEqual(dur, 36.0, "Chu kỳ idle cần >= 36s để hào sóng đồng trôi thong thả và thang cuốn chạy êm")
+        self.assertEqual(dur % 4.0, 0.0)
+        self.assertEqual(self.raw.get("fps"), 24)
 
-    def test_timeline_48_beats(self):
-        self.assertEqual(self.m.beats_total, 48)
+    def test_02_five_horological_gear_zones_populated(self):
+        by_zone: dict[str, list[dict]] = {}
+        for g in self.gears.values():
+            by_zone.setdefault(g.get("zone", ""), []).append(g)
+        self.assertGreaterEqual(len(by_zone.get("chassis_bays", [])), 14, "Hộp bệ thép hở 4 mặt cần >= 14 bánh răng lớn/đứng")
+        self.assertGreaterEqual(len(by_zone.get("canal_bridges", [])), 8, "4 Cầu vòm cơ khí bắc qua hào sóng đồng cần >= 8 bánh răng")
+        self.assertGreaterEqual(len(by_zone.get("spiral_planetary", [])), 3, "Các tầng xoáy ốc cần >= 3 vành bánh răng hành tinh lớn")
+        self.assertGreaterEqual(len(by_zone.get("summit_tower", [])), 9, "Ổ đại bánh răng dưới chân Tháp & Tháp Đỉnh cần >= 9 bánh răng")
+        self.assertGreaterEqual(len(by_zone.get("house_gables", [])), 14, "Các ngôi nhà phố cổ cơ khí cần >= 14 bánh răng hoa thị đầu hồi")
 
-    def test_idle_loop_seamless(self):
-        self.assertEqual(idle_seam_errors(self.m), [])
+    def test_03_all_gears_rotate_seamlessly_with_integer_turns(self):
+        for gid, g in self.gears.items():
+            turns = g.get("turns_per_idle")
+            self.assertIsInstance(turns, int, f"{gid}: turns_per_idle phải là số nguyên để khít vòng lặp idle")
+            self.assertNotEqual(turns, 0, f"{gid}: bánh răng không được đứng yên trong vòng lặp idle")
+            self.assertGreaterEqual(int(g["teeth"]), 16)
+            self.assertGreater(float(g["module"]), 14.0)
 
-    def test_heart_block_matches_p0(self):
-        self.assertEqual(self.m.amplitude_deg, 8.0)
-        self.assertEqual(self.m.escape_gear, "g_esc")
-        self.assertEqual(self.m.gears["g_esc"].teeth, 20)
-        self.assertEqual(self.m.gears["g_e2"].teeth, 40)
-        self.assertEqual(self.m.gears["g_t1"].teeth, 20)
-        self.assertEqual(self.m.gears["g_t1b"].teeth, 16)
-        self.assertEqual(self.m.gears["g_t1b"].clutch, (0.0, 48.0))
-        self.assertEqual(self.m.gears["g_main"].teeth, 40)
+    def test_04_planetary_rings_and_adjacent_pairs_counter_rotate(self):
+        pairs = [
+            # Vành bánh răng hành tinh lớn ôm quanh các tầng xoáy ốc & thành cổ đỉnh núi xoay ngược chiều nhau:
+            ("g_tier1_planetary_ring", "g_tier2_planetary_ring"),
+            ("g_tier2_planetary_ring", "g_tier3_planetary_ring"),
+            ("g_tier3_planetary_ring", "g_summit_ring_low"),
+            ("g_summit_ring_low", "g_summit_ring_high"),
+            ("g_summit_carrier_S", "g_summit_carrier_N"),
+            # Các cặp bánh răng hai tầng ở 4 góc hộp bệ thép:
+            ("g_corner_S_low", "g_corner_S_high"),
+            ("g_corner_W_low", "g_corner_W_high"),
+            ("g_corner_E_low", "g_corner_E_high"),
+            ("g_corner_N_low", "g_corner_N_high"),
+            # Bánh răng hai cánh 4 Cầu Vòm hào sóng đồng:
+            ("g_bridge_south_L", "g_bridge_south_R"),
+            ("g_bridge_east_L", "g_bridge_east_R"),
+            ("g_bridge_north_L", "g_bridge_north_R"),
+            ("g_bridge_west_L", "g_bridge_west_R"),
+        ]
+        for a, b in pairs:
+            self.assertIn(a, self.gears, f"Thiếu bánh răng {a}")
+            self.assertIn(b, self.gears, f"Thiếu bánh răng {b}")
+            self.assertLess(
+                self.gears[a]["turns_per_idle"] * self.gears[b]["turns_per_idle"],
+                0,
+                f"Cặp vành/bánh răng {a} – {b} phải quay ngược chiều nhau",
+            )
 
-    def test_three_coaxial_sleeves_counter_rotate(self):
-        # Mỗi vành đứng trên ống lồng riêng s_v1..s_v3 đồng trục X=0, Y=0 với s_main
-        for sid in ("s_v1", "s_v2", "s_v3"):
-            sh = self.m.shafts[sid]
-            self.assertEqual(tuple(sh.axis), (0.0, 0.0, 1.0))
-            self.assertAlmostEqual(sh.origin[0], 0.0, places=3)
-            self.assertAlmostEqual(sh.origin[1], 0.0, places=3)
+    def test_05_pendulum_and_three_canal_brass_wave_rings_periodic(self):
+        self.assertNotIn("g_tower_belfry_ring", self.gears, "Phải bỏ bánh răng ngay mặt đồng hồ theo yêu cầu tác giả")
+        dur = float(self.raw["idle_duration_sec"])
+        self.assertIn("CW_pendulum", self.osc)
+        self.assertGreaterEqual(int(self.osc["CW_pendulum"]["cycles_per_idle"]), 1)
+        for wi in range(3):
+            wnm = f"CW_canal_wave_ring_{wi}"
+            self.assertIn(wnm, self.osc, f"Thiếu cấu hình dao động hào sóng đồng {wnm}")
+            wcfg = self.osc[wnm]
+            self.assertIsInstance(wcfg["cycles_per_idle"], int)
+            self.assertGreaterEqual(wcfg["cycles_per_idle"], 1)
+            self.assertIsInstance(wcfg["turns_per_idle"], int)
+            self.assertNotEqual(wcfg["turns_per_idle"], 0)
+            deg_per_sec = abs(int(wcfg["turns_per_idle"])) * 360.0 / dur
+            self.assertLessEqual(deg_per_sec, 10.0, f"{wnm}: tốc độ quay con hào còn nhanh ({deg_per_sec:.2f}°/s > 10°/s)")
+        self.assertLess(
+            self.osc["CW_canal_wave_ring_0"]["turns_per_idle"] * self.osc["CW_canal_wave_ring_1"]["turns_per_idle"],
+            0,
+            "Các vòng hào sóng đồng liền kề phải cuộn ngược chiều nhau tạo hiệu ứng sóng giao thoa sống động",
+        )
 
-        self.assertEqual(self.m.gears["g_ring1"].teeth, 300)
-        self.assertEqual(self.m.gears["g_ring2"].teeth, 220)
-        self.assertEqual(self.m.gears["g_ring3"].teeth, 140)
+    def test_06_mechanized_houses_escalator_and_astronomical_tower_spec(self):
+        hm = self.raw.get("mechanized_houses", {})
+        self.assertEqual(int(hm.get("total_houses", 0)), 14, "Giữ đúng 14 công trình bên trong hào như Bản thật, bỏ sạch nhà trên tường thành vòng ngoài")
+        self.assertEqual(int(hm.get("chimney_augers_count", 0)), 14)
+        self.assertTrue(hm.get("blued_steel_and_brass_armored_roofs", False))
+        for h in hm.get("houses", []):
+            self.assertLess(float(h["r"]), 24.0, f"Nhà id={h['id']} nằm tràn ra vòng ngoài hào (r={h['r']})")
 
-        k40 = solve_kinematics(self.m, 40)
-        # Vành 1 (+, 8-40), Vành 2 (-, 12-40 qua g_idl đảo chiều), Vành 3 (+, 16-40)
-        self.assertGreater(k40["g_ring1"], 5.0)
-        self.assertLess(k40["g_ring2"], -5.0)
-        self.assertGreater(k40["g_ring3"], 5.0)
+        esc = self.raw.get("spiral_escalator", {})
+        self.assertGreaterEqual(int(esc.get("step_count", 0)), 160, "Thang cuốn xoắn ốc lên đỉnh cần >= 160 bậc nối khít")
 
-        # Kiểm tra cửa sổ ly hợp riêng của 3 vành
-        self.assertAlmostEqual(solve_kinematics(self.m, 8)["g_ring1"], 0.0, places=4)
-        self.assertAlmostEqual(solve_kinematics(self.m, 12)["g_ring2"], 0.0, places=4)
-        self.assertAlmostEqual(solve_kinematics(self.m, 16)["g_ring3"], 0.0, places=4)
-
-    def test_hill_three_gears_and_eight_base_clusters(self):
-        self.assertEqual(self.m.gears["g_hill1"].teeth, 96)
-        self.assertEqual(self.m.gears["g_hill2"].teeth, 80)
-        self.assertEqual(self.m.gears["g_hill3"].teeth, 64)
-        for k in range(1, 9):
-            self.assertEqual(self.m.gears[f"g_c{k}_56"].teeth, 56)
-            self.assertEqual(self.m.gears[f"g_c{k}_32"].teeth, 32)
-
-    def test_clock_hand_touches_xii_at_beat_46_and_stops(self):
-        mo = next(m for m in self.raw["motions"] if m["part"] == "dial_hands")
-        at = lambda b: motion_value(self.m, mo, solve_kinematics(self.m, b))  # noqa: E731
-        # Tại nhịp 0 kim ở trước XII (> 0°), chạy theo chiều kim đồng hồ (giảm góc quanh +X) về đúng 0° (XII) ở nhịp 46
-        self.assertGreater(at(0), 60.0)
-        self.assertGreater(at(0), at(23))
-        self.assertGreater(at(23), at(45))
-        self.assertAlmostEqual(at(46), 0.0, places=5)
-        self.assertAlmostEqual(at(48), 0.0, places=5)
-        self.assertAlmostEqual(at(56), 0.0, places=5)
-
-    def test_only_heart_beats_in_idle(self):
-        a, b = solve_kinematics(self.m, 48), solve_kinematics(self.m, 56)
-        moving = {g for g in self.m.gears if abs(b[g] - a[g]) > 1e-9}
-        self.assertEqual(moving, {"g_esc", "g_e2", "g_t1"})
+        tw = self.raw.get("astronomical_tower", {})
+        self.assertNotEqual(int(tw.get("spire_auger_turns", 0)), 0)
+        self.assertNotEqual(int(tw.get("armillary_outer_turns", 0)), 0)
+        self.assertNotEqual(int(tw.get("armillary_inner_turns", 0)), 0)
+        self.assertLess(
+            int(tw["armillary_outer_turns"]) * int(tw["armillary_inner_turns"]),
+            0,
+            "Hai khung vòng Đài Hỗn Thiên Nghi phải xoay ngược chiều nhau",
+        )
 
 
 if __name__ == "__main__":

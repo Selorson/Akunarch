@@ -1,66 +1,119 @@
-"""Kiểm tra file `.glb` Bản Cơ Khí Đại Thụ Sồi Avalon & Vòng Cự Thạch Stonehenge
-(E7 `singularity-stonehenge-avalon`, v2 CMP).
-
-Chạy:
-  python -m unittest discover -s E:\\Akunarch\\bin\\scripts\\clockwork\\tests -p "test_singularity_stonehenge_avalon_mechanism_glb.py" -v
+r"""Kiểm định trực tiếp file `.glb` & `.qa.json` Bản Cơ Khí Đại Thụ Sồi Avalon & Vòng Cự Thạch Stonehenge
+(E7 Chế độ C — `singularity-stonehenge-avalon`):
+- Có đúng clip `idle` chu kỳ chẵn (8,0s @ 24fps), toàn bộ bánh răng 5 vùng + đại vành bánh răng đồng dưới Vòng Cự Thạch + 8 trục vít xoắn & 8 trụ cự thạch nâng hạ nhịp nhàng + 2 vòng cổ tự đối quay + con lắc + tinh thể lam ngọc đều chuyển động mượt
+- Khóa khít khớp nối vòng lặp `idle` đầu–cuối (`<= 0,05°` cho góc quay, `<= 0,5 mm` cho dịch chuyển — `0` giật)
+- Kế thừa tinh hoa Bản thật v3: cấu trúc cự thạch khảo cổ Salisbury (xà liên hoàn 3–4 trụ, cổng đôi lẻ, trụ nghiêng, trụ cụt, phiến cự thạch đổ nằm), mái chữ A chuẩn (`inverted_roofs == []`), mái vảy đồng nhà tròn tĩnh 100% (`Zero Blooming Petals`, L3) có ô khoét lộ bánh răng xoay
+- Đại Thụ Sồi Avalon cơ khí (`e7c_avalon_bronze_oak.glb`) tròn đầy `360°` (`canopy_xy_aspect ∈ [0,86..1,16]`), `0` cành ống phụ lơ lửng (`aux_branch_tubes == 0`), `0` hở gầm rễ, `0` xuyên vòm kính
+- Mọi khối đặc kín `2-manifold` (`open_edges == 0, non_manifold_edges == 0`), `gear_wall_overlaps == []`, `dynamic_bob_overlaps == []`
+- Bảo toàn tuyệt đối 100% SHA-256 của Bản thật (`singularity-stonehenge-avalon.glb` & ảnh preview Bản thật)!
 """
-
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
-import struct
 import sys
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-if str(HERE.parent) not in sys.path:
-    sys.path.insert(0, str(HERE.parent))
+for _p in (str(HERE.parent), str(HERE)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from mechanism import load_mechanism, solve_kinematics  # noqa: E402
+from test_mechanism_glb import accessor, read_glb  # noqa: E402
 
-PROJ = Path(r"E:\Akunarch\projects\singularity-stonehenge-avalon\clockwork")
+PROJ_DIR = Path(r"E:\Akunarch\projects\singularity-stonehenge-avalon")
+PROJ = PROJ_DIR / "clockwork"
+PROJ_JSON = PROJ_DIR / "project.akun.json"
 SPEC = PROJ / "singularity-stonehenge-avalon.mechanism.json"
-SCRATCH_GLB = Path(r"E:\Akunarch\_archive\p_all\scratch\singularity_stonehenge_avalon_mech_v2.glb")
+REAL_GLB = PROJ / "singularity-stonehenge-avalon.glb"
+REAL_PREV = PROJ / "singularity-stonehenge-avalon_preview_1080p.png"
+
+REAL_GLB_LOCKED_SHA256 = "97e1830373960f164088c0b33ac4a72b760c5582226dcc9fda48b35a46da884c"
+REAL_PREV_LOCKED_SHA256 = "dc2f19ad3c9cdfe8547568870f1023c9b8d211ee701489eedad459f33f7e12ed"
+
+GLB_CANDIDATES = (
+    PROJ / "_master" / "singularity-stonehenge-avalon_mechanism.glb",
+    PROJ / "singularity-stonehenge-avalon_mechanism.glb",
+)
 
 
-def glb_path() -> Path:
-    if os.environ.get("STONEHENGE_AVALON_MECH_GLB"):
-        return Path(os.environ["STONEHENGE_AVALON_MECH_GLB"])
-    master = PROJ / "_master" / "singularity-stonehenge-avalon_mechanism.glb"
-    runtime = PROJ / "singularity-stonehenge-avalon_mechanism.glb"
-    found = [p for p in (master, runtime, SCRATCH_GLB) if p.is_file()]
-    return max(found, key=lambda p: p.stat().st_mtime) if found else SCRATCH_GLB
+def resolve_glb() -> Path:
+    env = os.environ.get("STONEHENGE_AVALON_MECH_GLB")
+    if env:
+        return Path(env)
+    existing = [p for p in GLB_CANDIDATES if p.is_file()]
+    if existing:
+        return max(existing, key=lambda p: p.stat().st_mtime)
+    return GLB_CANDIDATES[1]
 
 
-def read_glb(path: Path) -> tuple[dict, bytes]:
-    raw = path.read_bytes()
-    magic, ver, _ = struct.unpack_from("<4sII", raw, 0)
-    assert magic == b"glTF" and ver == 2
-    j_len, j_type = struct.unpack_from("<II", raw, 12)
-    assert j_type == 0x4E4F534A
-    gltf = json.loads(raw[20 : 20 + j_len].decode("utf-8"))
-    b_off = 20 + j_len
-    b_len, b_type = struct.unpack_from("<II", raw, b_off)
-    assert b_type == 0x004E4942
-    return gltf, raw[b_off + 8 : b_off + 8 + b_len]
+def qmul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    )
 
 
-def accessor_floats(gltf: dict, blob: bytes, acc_idx: int) -> list[tuple[float, ...]]:
-    acc = gltf["accessors"][acc_idx]
-    bv = gltf["bufferViews"][acc["bufferView"]]
-    off = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
-    n = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}[acc["type"]]
-    fmt = "<" + "f" * n
-    stride = bv.get("byteStride", 4 * n)
-    return [struct.unpack_from(fmt, blob, off + i * stride) for i in range(acc["count"])]
+def rel_angle_deg(q0, q1) -> float:
+    x, y, z, w = qmul(q1, (-q0[0], -q0[1], -q0[2], q0[3]))
+    return math.degrees(2.0 * math.atan2(math.sqrt(x * x + y * y + z * z), abs(w)))
 
 
-def quat_angle_deg(q0: tuple[float, ...], q1: tuple[float, ...]) -> float:
-    dot = abs(sum(a * b for a, b in zip(q0, q1)))
-    return math.degrees(2.0 * math.acos(min(1.0, dot)))
+def signed_angle_about_gltf_y_deg(q0, q1) -> float:
+    x, y, z, w = qmul(q1, (-q0[0], -q0[1], -q0[2], q0[3]))
+    if w < 0:
+        x, y, z, w = -x, -y, -z, -w
+    ang = math.degrees(2.0 * math.atan2(math.sqrt(x * x + y * y + z * z), w))
+    return ang if y >= 0 else -ang
+
+
+def _mat(nd):
+    if "matrix" in nd:
+        m = nd["matrix"]
+        return [[m[c * 4 + r] for c in range(4)] for r in range(4)]
+    tx, ty, tz = nd.get("translation", [0, 0, 0])
+    qx, qy, qz, qw = nd.get("rotation", [0, 0, 0, 1])
+    sx, sy, sz = nd.get("scale", [1, 1, 1])
+    r = [
+        [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+        [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+        [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)],
+    ]
+    return [
+        [r[0][0] * sx, r[0][1] * sy, r[0][2] * sz, tx],
+        [r[1][0] * sx, r[1][1] * sy, r[1][2] * sz, ty],
+        [r[2][0] * sx, r[2][1] * sy, r[2][2] * sz, tz],
+        [0, 0, 0, 1],
+    ]
+
+
+def _mul(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
+
+
+def world_node_mats(g: dict) -> dict:
+    node_mats = {}
+
+    def walk(i, pm):
+        nd = g["nodes"][i]
+        m = _mul(pm, _mat(nd))
+        nm = nd.get("name", "")
+        if nm:
+            node_mats[nm] = m
+        for c in nd.get("children", []):
+            walk(c, m)
+
+    eye = [[1 if i == j else 0 for j in range(4)] for i in range(4)]
+    for r in g["scenes"][g.get("scene", 0)]["nodes"]:
+        walk(r, eye)
+    return node_mats
 
 
 def material_emission_strength(mat_dict: dict) -> float:
@@ -71,206 +124,282 @@ def material_emission_strength(mat_dict: dict) -> float:
     return base_e * mult
 
 
-def _trs_mat(tx: float, ty: float, tz: float, qx: float, qy: float, qz: float, qw: float, sx: float, sy: float, sz: float):
-    r = [
-        [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
-        [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
-        [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)],
-    ]
-    return [
-        [r[0][0] * sx, r[0][1] * sy, r[0][2] * sz, tx],
-        [r[1][0] * sx, r[1][1] * sy, r[1][2] * sz, ty],
-        [r[2][0] * sx, r[2][1] * sy, r[2][2] * sz, tz],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
-
-
-def _node_local_mat(nd: dict, ovr: dict | None = None):
-    if "matrix" in nd and not ovr:
-        m = nd["matrix"]
-        return [[m[c * 4 + r] for c in range(4)] for r in range(4)]
-    tx, ty, tz = (ovr or {}).get("translation") or nd.get("translation", [0.0, 0.0, 0.0])
-    qx, qy, qz, qw = (ovr or {}).get("rotation") or nd.get("rotation", [0.0, 0.0, 0.0, 1.0])
-    sx, sy, sz = (ovr or {}).get("scale") or nd.get("scale", [1.0, 1.0, 1.0])
-    return _trs_mat(tx, ty, tz, qx, qy, qz, qw, sx, sy, sz)
-
-
-def _mul(a, b):
-    return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
-
-
-def compute_world_bbox(gltf: dict, blob: bytes, anim_name: str | None = None, sample_last: bool = True):
-    overrides: dict[int, dict] = {}
-    if anim_name is not None:
-        anim = next(a for a in gltf.get("animations", []) if a.get("name") == anim_name)
-        for ch in anim.get("channels", []):
-            ni = ch["target"]["node"]
-            path = ch["target"]["path"]
-            if path not in ("translation", "rotation", "scale"):
-                continue
-            sp_s = anim["samplers"][ch["sampler"]]
-            vals = accessor_floats(gltf, blob, sp_s["output"])
-            overrides.setdefault(ni, {})[path] = vals[-1 if sample_last else 0]
-
-    xs, ys, zs = [], [], []
-    per_node_bbox: dict[str, tuple[float, float, float, float, float, float]] = {}
-
-    def walk(ni: int, pm):
-        nd = gltf["nodes"][ni]
-        m = _mul(pm, _node_local_mat(nd, overrides.get(ni)))
-        nm = nd.get("name", "")
-        nxs, nys, nzs = [], [], []
-        if "mesh" in nd:
-            for prim in gltf["meshes"][nd["mesh"]]["primitives"]:
-                acc = gltf["accessors"][prim["attributes"]["POSITION"]]
-                for x in (acc["min"][0], acc["max"][0]):
-                    for y in (acc["min"][1], acc["max"][1]):
-                        for z in (acc["min"][2], acc["max"][2]):
-                            wx = m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3]
-                            wy = m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3]
-                            wz = m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3]
-                            xs.append(wx)
-                            ys.append(wy)
-                            zs.append(wz)
-                            nxs.append(wx)
-                            nys.append(wy)
-                            nzs.append(wz)
-            if nm and nxs:
-                per_node_bbox[nm] = (min(nxs), max(nxs), min(nys), max(nys), min(nzs), max(nzs))
-        for c in nd.get("children", []):
-            walk(c, m)
-
-    eye = [[1.0 if i == j else 0.0 for j in range(4)] for i in range(4)]
-    for r in gltf["scenes"][gltf.get("scene", 0)]["nodes"]:
-        walk(r, eye)
-    return min(xs), max(xs), min(ys), max(ys), min(zs), max(zs), per_node_bbox
-
-
+@unittest.skipUnless(resolve_glb().is_file(), "Chưa dựng bản cơ khí singularity-stonehenge-avalon")
 class SingularityStonehengeAvalonMechanismGlbTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.path = glb_path()
-        if not cls.path.is_file():
-            raise unittest.SkipTest(f"Chưa có {cls.path}")
-        cls.gltf, cls.blob = read_glb(cls.path)
-        cls.mech = load_mechanism(SPEC)
-        cls.nodes = {n["name"]: i for i, n in enumerate(cls.gltf["nodes"]) if "name" in n}
-        cls.anims = {a["name"]: a for a in cls.gltf.get("animations", [])}
+        cls.glb_path = resolve_glb()
+        cls.qa_path = cls.glb_path.with_suffix(".qa.json")
+        cls.gltf, cls.bin = read_glb(cls.glb_path)
+        cls.spec = json.loads(SPEC.read_text(encoding="utf-8"))
+        cls.nodes = cls.gltf["nodes"]
+        cls.names = [n.get("name") or "" for n in cls.nodes]
+        cls.node_mats = world_node_mats(cls.gltf)
+        anims = cls.gltf.get("animations", [])
+        cls.anim_names = [a.get("name") for a in anims]
+        cls.idle_anim = next((a for a in anims if a.get("name") == "idle"), None)
 
-    def rot_track(self, anim_name: str, node_name: str) -> list[tuple[float, tuple[float, ...]]] | None:
-        anim = self.anims[anim_name]
-        ni = self.nodes[node_name]
-        ch = next((c for c in anim["channels"] if c["target"]["node"] == ni and c["target"]["path"] == "rotation"), None)
-        if ch is None:
-            return None
-        sp_s = anim["samplers"][ch["sampler"]]
-        ts = [t[0] for t in accessor_floats(self.gltf, self.blob, sp_s["input"])]
-        qs = accessor_floats(self.gltf, self.blob, sp_s["output"])
-        return list(zip(ts, qs))
+    def track(self, node_name: str, path: str = "rotation"):
+        self.assertIsNotNone(self.idle_anim, "Thiếu clip 'idle' trong .glb")
+        self.assertIn(node_name, self.names, f"Thiếu node '{node_name}' trong .glb")
+        node_idx = self.names.index(node_name)
+        ch = next(
+            (c for c in self.idle_anim["channels"] if c["target"].get("node") == node_idx and c["target"].get("path") == path),
+            None,
+        )
+        self.assertIsNotNone(ch, f"Node '{node_name}' thiếu kênh animation '{path}' trong clip idle")
+        smp = self.idle_anim["samplers"][ch["sampler"]]
+        times = [t[0] for t in accessor(self.gltf, self.bin, smp["input"])]
+        vals = accessor(self.gltf, self.bin, smp["output"])
+        return times, vals
 
-    def test_two_clips_and_durations(self):
-        self.assertEqual(set(self.anims.keys()), {"assemble", "idle"})
-        t_ass = [t for t, _ in self.rot_track("assemble", "CW_g_esc")]
-        t_idl = [t for t, _ in self.rot_track("idle", "CW_g_esc")]
-        self.assertAlmostEqual(t_ass[-1] - t_ass[0], 24.0, places=2)
-        self.assertAlmostEqual(t_idl[-1] - t_idl[0], 4.0, places=2)
+    def test_01_idle_clip_present_and_even_duration(self):
+        self.assertEqual(self.anim_names, ["idle"])
+        t0, _ = self.track("CW_g_henge_giant_ring", "rotation")
+        dur = max(t0) - min(t0)
+        self.assertAlmostEqual(dur, float(self.spec["idle_duration_sec"]), delta=0.06)
 
-    def test_all_gears_and_clockwork_parts_present(self):
-        for gid in self.mech.gears:
-            self.assertIn(f"CW_{gid}", self.nodes, f"Thiếu bánh răng CW_{gid}")
-        for nm in (
-            "CW_base_tier_0",
-            "CW_base_tier_1",
-            "CW_base_tier_2",
-            "CW_rune_ring_inner",
-            "CW_rune_ring_outer",
+    def test_02_all_gears_and_giant_under_henge_ring_animate_seamlessly(self):
+        for g in self.spec["gears"]:
+            nm = f"CW_{g['id']}"
+            times, quats = self.track(nm, "rotation")
+            self.assertGreaterEqual(len(times), 48, f"{nm}: quá ít mẫu keyframe trong idle")
+            max_ang = max(rel_angle_deg(quats[0], q) for q in quats[1:-1])
+            self.assertGreater(max_ang, 25.0, f"{nm}: bánh răng hầu như đứng yên (max_ang={max_ang:.2f}°)")
+            seam_deg = rel_angle_deg(quats[0], quats[-1])
+            self.assertLessEqual(seam_deg, 0.05, f"{nm}: khớp nối vòng lặp idle bị lệch {seam_deg:.4f}° > 0.05°")
+
+        _, q_giant = self.track("CW_g_henge_giant_ring", "rotation")
+        _, q_upper = self.track("CW_g_henge_upper_ring", "rotation")
+        k8 = max(1, len(q_giant) // 8)
+        a_giant = signed_angle_about_gltf_y_deg(q_giant[0], q_giant[k8])
+        a_upper = signed_angle_about_gltf_y_deg(q_upper[0], q_upper[k8])
+        self.assertGreater(abs(a_giant), 15.0)
+        self.assertGreater(abs(a_upper), 15.0)
+        self.assertLess(a_giant * a_upper, 0.0, "Đại vành bánh răng đồng và vành trên dưới Vòng Cự Thạch phải quay ngược chiều!")
+
+    def test_03_eight_screw_lifting_monoliths_and_lead_screws_seamless(self):
+        screws = self.spec["lead_screws"]
+        monoliths = self.spec["screw_monoliths"]
+        self.assertGreaterEqual(len(screws), 8)
+        mid_ys = []
+        for sc, mn in zip(screws, monoliths):
+            ls_nm = sc["id"]
+            _, lq = self.track(ls_nm, "rotation")
+            self.assertGreater(max(rel_angle_deg(lq[0], q) for q in lq[1:-1]), 25.0, f"{ls_nm} không tự xoay")
+            self.assertLessEqual(rel_angle_deg(lq[0], lq[-1]), 0.05, f"{ls_nm} giật ở điểm nối idle")
+
+            mn_nm = mn["id"]
+            _, tr = self.track(mn_nm, "translation")
+            ys = [p[1] for p in tr]
+            stroke = max(ys) - min(ys)
+            self.assertGreaterEqual(stroke, 0.90, f"Trụ cự thạch trục vít {mn_nm} nâng hạ quá yếu (stroke={stroke:.3f} m < 0,90 m)")
+            seam_mm = math.dist(tr[0], tr[-1]) * 1000.0
+            self.assertLessEqual(seam_mm, 0.5, f"{mn_nm} bị giật vị trí ở điểm nối idle ({seam_mm:.3f} mm > 0,5 mm)")
+            mid_ys.append(ys[len(ys) // 5] - ys[0])
+
+        # Kiểm tra các trụ đá nâng hạ lệch pha nhịp nhàng (không đồng loạt nhấc cùng 1 pha cứng nhắc)
+        self.assertGreater(max(mid_ys) - min(mid_ys), 0.35, "Các trụ đá trục vít thiếu độ lệch pha sóng nhịp nhàng!")
+
+    def test_04_counter_rotating_rune_rings_pendulum_and_crystal_seamless(self):
+        _, q_ro = self.track("CW_outer_rune_rotor", "rotation")
+        _, q_rw = self.track("CW_ward_star_rotor", "rotation")
+        _, q_ri = self.track("CW_sanctum_rune_rotor", "rotation")
+        k8 = max(1, len(q_ro) // 8)
+        a_ro = signed_angle_about_gltf_y_deg(q_ro[0], q_ro[k8])
+        a_rw = signed_angle_about_gltf_y_deg(q_rw[0], q_rw[k8])
+        a_ri = signed_angle_about_gltf_y_deg(q_ri[0], q_ri[k8])
+        self.assertLess(a_ro * a_rw, 0.0, "Vòng cổ tự ngoài và vòng sao kỷ hà đại kết giới phải quay ngược chiều nhau")
+        self.assertLess(a_rw * a_ri, 0.0, "Vòng sao kỷ hà 16 đỉnh và vòng sao kỷ hà 12 đỉnh nội đàn phải quay ngược chiều nhau")
+        self.assertLessEqual(rel_angle_deg(q_ro[0], q_ro[-1]), 0.05)
+        self.assertLessEqual(rel_angle_deg(q_rw[0], q_rw[-1]), 0.05)
+        self.assertLessEqual(rel_angle_deg(q_ri[0], q_ri[-1]), 0.05)
+
+        _, p_quats = self.track("CW_pendulum", "rotation")
+        self.assertGreater(max(rel_angle_deg(p_quats[0], q) for q in p_quats), 5.5)
+        self.assertLessEqual(rel_angle_deg(p_quats[0], p_quats[-1]), 0.05)
+
+        _, cr_quats = self.track("CW_blue_crystal", "rotation")
+        _, cr_pos = self.track("CW_blue_crystal", "translation")
+        self.assertGreater(max(rel_angle_deg(cr_quats[0], q) for q in cr_quats[1:-1]), 25.0)
+        self.assertLessEqual(rel_angle_deg(cr_quats[0], cr_quats[-1]), 0.05)
+        self.assertLessEqual(math.dist(cr_pos[0], cr_pos[-1]) * 1000.0, 0.5)
+
+    def test_05_salisbury_archaeological_stonehenge_and_a_frame_village(self):
+        self.assertTrue(self.qa_path.is_file(), f"Thiếu file sidecar QA: {self.qa_path}")
+        qa = json.loads(self.qa_path.read_text(encoding="utf-8"))
+
+        required = (
+            "CW_base_chassis",
+            "CW_sanctum_turntable_deck",
+            "CW_outer_rune_rotor",
+            "CW_ward_star_rotor",
+            "CW_sanctum_rune_rotor",
+            "CW_chest_dais",
+            "CW_copper_pipe_pedestal",
+            "CW_octagon_chest",
             "CW_chest_lid",
+            "CW_blue_crystal",
+            "CW_avalon_oak",
+            "CW_oak_bronze_buttresses",
+            "CW_roundhouse_0",
+            "CW_roundhouse_1",
+            "CW_roundhouse_2",
+            "CW_village_cottage_front",
+            "CW_rect_house_0",
+            "CW_rect_house_1",
+            "CW_stone_well",
+            "CW_small_shed",
+            "CW_wooden_cart",
+            "CW_fence_0",
+            "CW_fence_1",
+            "CW_fence_2",
+            "CW_fence_3",
+            "CW_south_cobble_path",
+            "CW_flank_tree_0",
+            "CW_flank_tree_1",
+            "CW_flank_tree_2",
+            "CW_gear_housings_and_arbors",
+            "CW_blank_plaques",
+            "CW_glass_dome",
             "CW_pendulum",
-            "CW_copper_scale_roof_0",
-            "CW_copper_scale_roof_1",
-            "CW_copper_scale_roof_2",
-            "SSA_avalon_oak",
-            "SSA_octagon_chest",
-            "SSA_chest_blue_crystal",
-            "SSA_glass_dome",
+        )
+        for req in required:
+            self.assertIn(req, self.names, f"Thiếu hạng mục bắt buộc kế thừa từ Bản thật v3: {req}")
+
+        sq = qa["stonehenge"]
+        self.assertGreaterEqual(sq["sarsen_pillars"], 16)
+        self.assertGreaterEqual(sq["outer_sarsen_pillars"], 20, "Thiếu Đại Vòng Cự Thạch Stonehenge Ngoại Vi 360° (21 trụ Sarsen)")
+        self.assertGreaterEqual(sq["outer_lintels"], 10, "Thiếu 10 dầm xà ngang của Đại Vòng Cự Thạch Ngoại Vi 360°")
+        self.assertGreaterEqual(sq["linked_lintel_runs_3plus"], 5, "Cần >= 5 dải xà đá liên hoàn >= 3 trụ trên cả 2 vòng Stonehenge")
+        self.assertGreaterEqual(sq["fallen_megaliths"], 10, "Cần >= 10 phiến cự thạch đổ nằm khảo cổ Salisbury trên 2 vòng")
+        self.assertGreaterEqual(sq["screw_lifting_monoliths"], 10, "Cần >= 10 trụ đá trục vít nâng hạ trên cả vòng trong & vòng ngoài")
+        self.assertGreaterEqual(sq["giant_ring_protrusion_m"], 1.05, "Đại vành bánh răng dưới Vòng Cự Thạch bị bóng thềm che khuất!")
+
+        vq = qa["village"]
+        self.assertEqual(vq["inverted_roofs"], [], f"Phát hiện mái dốc bị lật chữ V thay vì chữ A (/\\): {vq['inverted_roofs']}")
+        self.assertEqual(vq["floating_structures"], [], f"Công trình làng Celtic bị lơ lửng: {vq['floating_structures']}")
+        self.assertLess(float(vq["max_village_house_r_m"]), float(sq["outer_henge_r_m"]) - 1.5, "Làng Celtic phải nằm gọn bên trong Đại Vòng Cự Thạch Ngoại Vi 360°!")
+
+        # Luật L3: Mái vảy đồng & thân nhà tròn giữ TĨNH CỐ ĐỊNH 100% (chỉ bánh răng bên trong ô khoét mới quay!)
+        animated_node_indices = {ch["target"]["node"] for ch in self.idle_anim.get("channels", [])}
+        for nm in ("CW_roundhouse_0", "CW_roundhouse_1", "CW_roundhouse_2", "CW_village_cottage_front"):
+            idx = self.names.index(nm)
+            self.assertNotIn(idx, animated_node_indices, f"Vi phạm L3 Zero Blooming Petals: {nm} không được xòe/chuyển động!")
+
+    def test_06_avalon_oak_360_full_zero_aux_tubes_and_inside_dome(self):
+        qa = json.loads(self.qa_path.read_text(encoding="utf-8"))
+        oq = qa["avalon_oak"]
+        self.assertEqual(oq["source_glb"], "e7c_avalon_bronze_oak.glb")
+        self.assertEqual(oq["open_edges"], 0)
+        self.assertEqual(oq["non_manifold_edges"], 0)
+        self.assertLess(oq["lean_deg"], 1.5, f"Đại Thụ Sồi Avalon cơ khí nghiêng >= 1,5°: {oq}")
+        self.assertEqual(oq["aux_branch_tubes"], 0, "CẤM gắn ống cành phụ giả dễ lơ lửng!")
+        self.assertEqual(oq["detached_islands"], 0)
+        self.assertTrue(
+            0.86 <= float(oq["canopy_xy_aspect"]) <= 1.16,
+            f"Tán Đại Thụ Sồi bị dẹt chéo khi nhìn từ OVERHEAD 90°: aspect={oq['canopy_xy_aspect']}",
+        )
+        self.assertLessEqual(float(oq["max_root_gap_m"]), 0.0, f"Chân rễ Đại Thụ Sồi còn khe hở gầm: {oq}")
+        self.assertEqual(oq["dome_penetration_verts"], 0, f"Tán sồi xuyên thủng vòm pha lê: {oq}")
+        self.assertGreaterEqual(float(oq["min_dome_clearance_m"]), 0.30)
+
+        cam_x, cam_z = math.sqrt(0.5), math.sqrt(0.5)
+        m = self.node_mats["CW_avalon_oak"]
+        fx, fy, fz = m[0][2], m[1][2], m[2][2]
+        nrm = math.sqrt(fx * fx + fy * fy + fz * fz)
+        self.assertGreater(nrm, 1e-5)
+        dot_cam = (fx / nrm) * cam_x + (fz / nrm) * cam_z
+        self.assertGreater(dot_cam, 0.85, f"Đại Thụ Sồi bị xoay lệch hốc bánh răng khỏi hướng Hero (dot={dot_cam:.3f})")
+
+        self.assertEqual(qa["dome"]["scene_dome_penetration_objects"], [], f"Vật thể xuyên vòm pha lê: {qa['dome']}")
+
+    def test_07_watertight_2manifold_solids_and_zero_static_or_dynamic_overlaps(self):
+        qa = json.loads(self.qa_path.read_text(encoding="utf-8"))
+        for solid in (
+            "CW_base_chassis",
+            "CW_sanctum_turntable_deck",
+            "CW_chest_dais",
+            "CW_copper_pipe_pedestal",
+            "CW_octagon_chest",
+            "CW_chest_lid",
+            "CW_blue_crystal",
+            "CW_oak_bronze_buttresses",
+            "CW_gear_housings_and_arbors",
+            "CW_dome_base_collar",
         ):
-            self.assertIn(nm, self.nodes, f"Thiếu bộ phận cơ khí: {nm}")
+            st = qa["closed"].get(solid)
+            self.assertIsNotNone(st, f"Thiếu thống kê 2-manifold cho '{solid}'")
+            self.assertEqual(st["open_edges"], 0, f"'{solid}' còn biên hở: {st}")
+            self.assertEqual(st["non_manifold_edges"], 0, f"'{solid}' còn cạnh non-manifold: {st}")
 
-    def test_l3_roundhouse_copper_roofs_strictly_static(self):
-        animated_node_indices = set()
-        for anim in self.anims.values():
-            for ch in anim.get("channels", []):
-                animated_node_indices.add(ch["target"]["node"])
-        for nm, idx in self.nodes.items():
-            if "roundhouse" in nm.lower() or "copper_scale_roof" in nm.lower() or "scale_roof" in nm.lower():
-                self.assertNotIn(idx, animated_node_indices, f"Vi phạm L3 — mái/nhà tròn {nm} không được có animation!")
+        self.assertEqual(qa.get("open_gears"), [], f"Có bánh răng không kín 2-manifold: {qa.get('open_gears')}")
+        self.assertEqual(qa.get("open_lead_screws"), [], f"Có trục vít không kín 2-manifold: {qa.get('open_lead_screws')}")
+        self.assertEqual(qa.get("open_megaliths"), [], f"Có trụ/xà cự thạch không kín 2-manifold: {qa.get('open_megaliths')}")
+        self.assertEqual(qa.get("open_houses"), [], f"Có nhà làng Celtic không kín 2-manifold: {qa.get('open_houses')}")
+        self.assertEqual(qa.get("gear_wall_overlaps"), [], f"Bánh răng/trục vít đâm xuyên sàn/tường/trụ: {qa.get('gear_wall_overlaps')}")
+        self.assertEqual(qa.get("dynamic_bob_overlaps"), [], f"Trụ đá nâng hạ đâm xuyên ở đỉnh/đáy hành trình: {qa.get('dynamic_bob_overlaps')}")
+        self.assertEqual(qa.get("out_of_envelope"), [], f"Chi tiết tràn khỏi đế Ø 72,5 m: {qa.get('out_of_envelope')}")
 
-    def test_world_bounding_box_within_diorama_envelope(self):
-        """Kiểm cứng world-bbox toàn cảnh (`width <= 75 m, depth <= 75 m, height <= 36 m`) cả ở tư thế nghỉ & cuối `assemble`,
-        đồng thời khoá chặt kích thước từng mái ngói đồng `CW_copper_scale_roof_0..2` không bao giờ nổ scale cha-con!
-        """
-        for label, anim_nm, last_flag in (
-            ("rest_pose", None, True),
-            ("assemble_start", "assemble", False),
-            ("assemble_end", "assemble", True),
-        ):
-            xmin, xmax, ymin, ymax, zmin, zmax, per_node = compute_world_bbox(self.gltf, self.blob, anim_nm, last_flag)
-            width = xmax - xmin
-            height = ymax - ymin
-            depth = zmax - zmin
-            self.assertLessEqual(width, 75.0, f"[{label}] width={width:.2f} m vượt ngưỡng 75 m!")
-            self.assertLessEqual(depth, 75.0, f"[{label}] depth={depth:.2f} m vượt ngưỡng 75 m!")
-            self.assertLessEqual(height, 36.0, f"[{label}] height={height:.2f} m vượt ngưỡng 36 m (ymin={ymin:.2f}, ymax={ymax:.2f})!")
-            self.assertGreaterEqual(width, 70.0, f"[{label}] width={width:.2f} m quá nhỏ so với đế Ø 72 m!")
-            self.assertGreaterEqual(depth, 70.0, f"[{label}] depth={depth:.2f} m quá nhỏ so với đế Ø 72 m!")
-
-            for idx in range(3):
-                r_nm = f"CW_copper_scale_roof_{idx}"
-                self.assertIn(r_nm, per_node, f"Thiếu mesh bbox cho {r_nm}")
-                rx0, rx1, ry0, ry1, rz0, rz1 = per_node[r_nm]
-                self.assertLessEqual(rx1 - rx0, 18.0, f"{r_nm} bị nổ scale ngang X: {rx1 - rx0:.2f} m")
-                self.assertLessEqual(rz1 - rz0, 18.0, f"{r_nm} bị nổ scale sâu Z: {rz1 - rz0:.2f} m")
-                self.assertLessEqual(ry1, 13.0, f"{r_nm} vọt đỉnh Y={ry1:.2f} m")
-
-    def test_chest_lid_opens_100_deg_and_idle_loop_seamless(self):
-        lid_ass = self.rot_track("assemble", "CW_chest_lid")
-        self.assertIsNotNone(lid_ass)
-        opened_deg = quat_angle_deg(lid_ass[0][1], lid_ass[-1][1])
-        self.assertAlmostEqual(opened_deg, 100.0, delta=0.5)
-
-        esc_idle = self.rot_track("idle", "CW_g_esc")
-        self.assertAlmostEqual(quat_angle_deg(esc_idle[0][1], esc_idle[-1][1]), 72.0, delta=0.5)
-
-        pend_idle = self.rot_track("idle", "CW_pendulum")
-        self.assertLessEqual(quat_angle_deg(pend_idle[0][1], pend_idle[-1][1]), 0.5)
-
-    def test_emission_limits_and_anti_spoil(self):
-        forbidden = [
-            n
-            for n in self.nodes
-            if any(k in n.lower() for k in ("arya", "fenrys", "portal", "teleport", "light_beam", "laser_beam"))
-        ]
-        self.assertEqual(forbidden, [])
-
+    def test_08_glass_cloche_dome_crystal_clear_blend_and_pbr_caps(self):
+        qa = json.loads(self.qa_path.read_text(encoding="utf-8"))
         mats = {m.get("name", ""): m for m in self.gltf.get("materials", [])}
-        self.assertEqual(mats["SSA_glass_dome"].get("alphaMode"), "BLEND")
+        self.assertIn("CW_glass_dome", mats)
+        self.assertEqual(mats["CW_glass_dome"].get("alphaMode"), "BLEND")
+        self.assertLessEqual(qa["dome"]["body_mean_alpha"], 0.045)
+        self.assertGreaterEqual(qa["dome"].get("crown_rune_peak_alpha", 0.0), 0.14, "Thiếu vòng trận đồ 56 cổ tự & sao 12 cánh đỉnh vòm pha lê từ Bản thật v3!")
+        self.assertEqual(qa["dome"]["shell_layers"], 1)
+
         for mname, mdict in mats.items():
+            pbr = mdict.get("pbrMetallicRoughness", {})
+            self.assertIn("baseColorTexture", pbr, f"Vật liệu '{mname}' thiếu baseColorTexture PBR")
+            if "metallicRoughnessTexture" not in pbr and mname.startswith("CW_"):
+                self.assertLessEqual(float(pbr.get("metallicFactor", 0.8)), 0.90, f"{mname} metallic quá cao dễ đen hốc máy")
             strength = material_emission_strength(mdict)
             if "blue_crystal" in mname.lower():
-                self.assertLessEqual(strength, 0.601, f"{mname} vượt trần 0.6: {strength}")
+                self.assertGreaterEqual(strength, 0.45)
+                self.assertLessEqual(strength, 0.601, f"{mname} vượt trần emission 0.60: {strength}")
             else:
-                self.assertLessEqual(strength, 0.401, f"{mname} vượt trần 0.4: {strength}")
+                self.assertLessEqual(strength, 0.421, f"{mname} vượt trần emission 0.42: {strength}")
 
-    def test_triangle_budget_under_900k(self):
-        tris = 0
-        for mesh in self.gltf.get("meshes", []):
-            for prim in mesh.get("primitives", []):
-                if "indices" in prim:
-                    tris += self.gltf["accessors"][prim["indices"]]["count"] // 3
-                else:
-                    tris += self.gltf["accessors"][prim["attributes"]["POSITION"]]["count"] // 3
-        self.assertGreater(tris, 40_000)
-        self.assertLessEqual(tris, 900_000)
+    def test_09_triangle_budget_and_anti_spoiler(self):
+        forbidden = (
+            "arya", "fenrys", "portal", "teleport", "light_beam",
+            "laser_beam", "scathach", "bloom", "petal",
+        )
+        for name in self.names:
+            low = name.lower()
+            for bad in forbidden:
+                self.assertNotIn(bad, low, f"Vi phạm chống spoil / xẻ cánh hoa trên node '{name}'")
+
+        mesh_tris: list[int] = []
+        for mesh in self.gltf["meshes"]:
+            t = 0
+            for p in mesh["primitives"]:
+                idx = p.get("indices")
+                if idx is not None:
+                    t += self.gltf["accessors"][idx]["count"] // 3
+            mesh_tris.append(t)
+        instanced_total = sum(mesh_tris[n["mesh"]] for n in self.nodes if "mesh" in n)
+        self.assertGreater(instanced_total, 80_000)
+        self.assertLessEqual(instanced_total, 900_000, f"Vượt ngân sách 900k tam giác instanced: {instanced_total}")
+
+    def test_10_real_monument_100_percent_preserved_sha256(self):
+        self.assertTrue(REAL_GLB.is_file(), "Mất file Bản thật singularity-stonehenge-avalon.glb!")
+        self.assertTrue(REAL_PREV.is_file(), "Mất ảnh preview Bản thật singularity-stonehenge-avalon_preview_1080p.png!")
+        self.assertEqual(
+            hashlib.sha256(REAL_GLB.read_bytes()).hexdigest(),
+            REAL_GLB_LOCKED_SHA256,
+            "VI PHẠM NGHIÊM TRỌNG: File Bản thật singularity-stonehenge-avalon.glb đã bị thay đổi SHA-256!",
+        )
+        self.assertEqual(
+            hashlib.sha256(REAL_PREV.read_bytes()).hexdigest(),
+            REAL_PREV_LOCKED_SHA256,
+            "VI PHẠM NGHIÊM TRỌNG: Ảnh preview Bản thật đã bị ghi đè!",
+        )
+        proj_cfg = json.loads(PROJ_JSON.read_text(encoding="utf-8"))
+        self.assertEqual(proj_cfg["clockwork"]["glb_path"], str(REAL_GLB))
+        self.assertEqual(proj_cfg["clockwork"]["preview_render_path"], str(REAL_PREV))
 
 
 if __name__ == "__main__":

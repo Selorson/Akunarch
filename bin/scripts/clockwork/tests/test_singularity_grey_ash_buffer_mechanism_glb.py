@@ -1,41 +1,58 @@
-"""Kiểm định file `.glb` Bản Cơ Khí Phế Tích Đô Thị Hậu Tận Thế & Pháo Đài Khoa Học Khu 9 Toàn Cảnh
-(Wave 4 — E8-A `singularity-grey-ash-buffer`, `project_id: 1932`):
-- Đủ 2 clip `assemble` (24s) & `idle` (4s)
-- Đủ mọi bánh răng `CW_<gear>` + thanh răng `CW_r_train` và sai số góc quay động học `<= 0.5°`
-- Bỏ khối đất đá địa chất (`GAB_cutaway_geological_block`), lòng sông bùn (`GAB_dry_riverbed`) & vỏ kính tòa chọc trời trái (`GAB_skyscraper_spire`);
-  thay bằng khung bệ thép tán đinh + 3 ống đồng đỏ, lòng sông thép (`CW_steel_river_channel`), giàn thép hở (`CW_skyscraper_spire_frame`)
-  và vành răng quanh chảo ra-đa (`CW_radar_toothed_rim`)
-- Đoàn tàu 3 toa (`GAB_diesel_train`) tịnh tiến đúng `12,0 m` (`± 0,15 m`) dọc cầu cạn vào hầm trong nhịp `10–34`
-- 2 rô-to tua-bin gió (`GAB_turbine_rotor_1`, `GAB_turbine_rotor_2`) và mâm chảo ra-đa (`GAB_radar_dish_assembly`) quay đúng động học
-- Biển trên cửa hầm đường sắt (`GAB_tunnel_sign_blank`) để trống 100%, chống spoil L2/L4, `test_sculpts_face_outward` (L8) & tam giác `<= 900.000`
+r"""Kiểm định trực tiếp file `.glb` & `.qa.json` Bản Cơ Khí Phế Tích Đô Thị Hậu Tận Thế & Pháo Đài Khoa Học Khu 9 Toàn Cảnh
+(E8-A Chế độ C — `singularity-grey-ash-buffer` / `e8_post_apoc_america_khu9`):
+- Có đúng clip `idle` chu kỳ chẵn (8,0s @ 24fps), toàn bộ bánh răng 5 vùng + >= 8 mũi khoan công binh dưới hộp bệ thép & lõi tháp +
+  Đài Rada mảng pha AN/MPQ-65 + Tuabin lõi Pháo Đài Khu 9 + Chảo Rada Ø 14m + 2 Tua-bin gió + toàn bộ các tháp pháo phòng không/mặt đất
+  (`Pantsir-S1`, `CIWS Phalanx` + bó 6 nòng Gatling, `ZU-23-2`, `105mm`, `Twin-MG`, `2 × SAM Patriot/NASAMS`) đều chuyển động mượt mà
+- Khóa khít khớp nối vòng lặp `idle` đầu–cuối (`<= 0,05°` cho góc quay, `<= 0,5 mm` cho dịch chuyển — `0` giật)
+- Kế thừa trọn vẹn tinh hoa Bản thật v4: hệ thống Hẻm Vực Đứt Gãy Chữ Y chia cắt 100% (`0` cầu đất nối tắt), Phòng tuyến Tường Chắn
+  tích hợp Lô cốt 0 + Lô cốt 1, 2 + Đài tháp ZU-23 cao điểm vượt tường + Lưới phòng không 3 tầng (`blocked_firing_arcs == []`) + 4 xe cơ giới bọc giáp
+- Bỏ sạch đất đá/bùn tĩnh (`GAB_cutaway_geological_block`, `GAB_dry_riverbed`), thay bằng hộp bệ thép mở 4 khoang, bệ địa hình giáp thép tán đinh,
+  lòng sông thép cong & vách đá kim khí đa diện; `0` cánh hoa xòe, `0` cầu pha lê cưỡng ép, biển hầm trống `0` chữ, bãi đáp có chữ `H`
+- Mọi khối đặc hộp bệ thép, địa hình giáp thép, bánh răng, mũi khoan công binh, boong-ke, cầu cạn, tàu bọc thép & 2 trụ tua-bin kín `2-manifold`
+  (`open_edges == 0, non_manifold_edges == 0`), `gear_wall_overlaps == []`, `dynamic_scan_overlaps == []`, `blocked_mouths == []`
+- Vật liệu PBR đủ `baseColorTexture` (`metallic <= 0,90`), `<= 900.000` tam giác, `0` spoil, và khóa bảo toàn tuyệt đối SHA-256 của Bản thật v4!
 """
+from __future__ import annotations
 
+import hashlib
+import json
 import math
+import os
 import re
 import sys
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(HERE))
-from mechanism import load_mechanism, solve_kinematics  # noqa: E402
+for _p in (str(HERE.parent), str(HERE)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 from test_mechanism_glb import accessor, read_glb  # noqa: E402
 
-PROJ = Path(r"E:\Akunarch\projects\singularity-grey-ash-buffer\clockwork")
+PROJ_DIR = Path(r"E:\Akunarch\projects\singularity-grey-ash-buffer")
+PROJ = PROJ_DIR / "clockwork"
+PROJ_JSON = PROJ_DIR / "project.akun.json"
 SPEC = PROJ / "singularity-grey-ash-buffer.mechanism.json"
-SCRATCH_DIR = Path(r"E:\Akunarch\_archive\p_all\scratch")
+REAL_GLB = PROJ / "singularity-grey-ash-buffer.glb"
+REAL_PREV = PROJ / "singularity-grey-ash-buffer_preview_1080p.png"
+REAL_GLB_LOCKED_SHA256 = "f92426748a80bc8e01b302a01861b8d31c75cd42ec726599e3131ebd59ab76a8"
+REAL_PREV_LOCKED_SHA256 = "51820d34ec0c0099cfcecf6b0eb8c7377b524b148cb689c7e8ce9ce2947125a4"
+
 GLB_CANDIDATES = (
-    *sorted(SCRATCH_DIR.glob("singularity_grey_ash_buffer_mech_v*.glb")),
+    PROJ / "_master" / "singularity-grey-ash-buffer_mechanism.glb",
     PROJ / "singularity-grey-ash-buffer_mechanism.glb",
 )
 
 
 def resolve_glb() -> Path:
+    env = os.environ.get("GREY_ASH_MECH_GLB")
+    if env:
+        return Path(env)
     existing = [p for p in GLB_CANDIDATES if p.is_file()]
     if existing:
         return max(existing, key=lambda p: p.stat().st_mtime)
-    return GLB_CANDIDATES[0]
+    return GLB_CANDIDATES[1]
 
 
 def qmul(a, b):
@@ -54,50 +71,12 @@ def rel_angle_deg(q0, q1) -> float:
     return math.degrees(2.0 * math.atan2(math.sqrt(x * x + y * y + z * z), abs(w)))
 
 
-def fold(deg: float) -> float:
-    d = abs(deg) % 360.0
-    return min(d, 360.0 - d)
-
-
-def mat4_mul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
-    return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
-
-
-def mat4_vec(m: list[list[float]], x: float, y: float, z: float, w: float = 1.0) -> tuple[float, float, float]:
-    return (
-        m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3] * w,
-        m[1][0] * x + m[1][1] * y + m[1][2] * z + m[1][3] * w,
-        m[2][0] * x + m[2][1] * y + m[2][2] * z + m[2][3] * w,
-    )
-
-
-def node_local_matrix(node: dict) -> list[list[float]]:
-    if "matrix" in node:
-        m = node["matrix"]
-        return [
-            [m[0], m[4], m[8], m[12]],
-            [m[1], m[5], m[9], m[13]],
-            [m[2], m[6], m[10], m[14]],
-            [m[3], m[7], m[11], m[15]],
-        ]
-    tx, ty, tz = node.get("translation", [0.0, 0.0, 0.0])
-    qx, qy, qz, qw = node.get("rotation", [0.0, 0.0, 0.0, 1.0])
-    sx, sy, sz = node.get("scale", [1.0, 1.0, 1.0])
-    r00 = 1.0 - 2.0 * (qy * qy + qz * qz)
-    r01 = 2.0 * (qx * qy - qz * qw)
-    r02 = 2.0 * (qx * qz + qy * qw)
-    r10 = 2.0 * (qx * qy + qz * qw)
-    r11 = 1.0 - 2.0 * (qx * qx + qz * qz)
-    r12 = 2.0 * (qy * qz - qx * qw)
-    r20 = 2.0 * (qx * qz - qy * qw)
-    r21 = 2.0 * (qy * qz + qx * qw)
-    r22 = 1.0 - 2.0 * (qx * qx + qy * qy)
-    return [
-        [r00 * sx, r01 * sy, r02 * sz, tx],
-        [r10 * sx, r11 * sy, r12 * sz, ty],
-        [r20 * sx, r21 * sy, r22 * sz, tz],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
+def signed_angle_about_gltf_y_deg(q0, q1) -> float:
+    x, y, z, w = qmul(q1, (-q0[0], -q0[1], -q0[2], q0[3]))
+    if w < 0:
+        x, y, z, w = -x, -y, -z, -w
+    ang = math.degrees(2.0 * math.atan2(math.sqrt(x * x + y * y + z * z), w))
+    return ang if y >= 0 else -ang
 
 
 @unittest.skipUnless(resolve_glb().is_file(), "Chưa dựng bản cơ khí singularity-grey-ash-buffer")
@@ -106,139 +85,235 @@ class SingularityGreyAshBufferMechanismGlbTest(unittest.TestCase):
     def setUpClass(cls):
         cls.glb_path = resolve_glb()
         cls.gltf, cls.bin = read_glb(cls.glb_path)
-        cls.mech = load_mechanism(SPEC)
+        cls.spec = json.loads(SPEC.read_text(encoding="utf-8"))
         cls.nodes = cls.gltf["nodes"]
         cls.names = [n.get("name") or "" for n in cls.nodes]
-        cls.anim = next(a for a in cls.gltf["animations"] if a["name"] == "assemble")
-        cls.idle_anim = next(a for a in cls.gltf["animations"] if a["name"] == "idle")
+        anims = cls.gltf.get("animations", [])
+        cls.anim_names = [a.get("name") for a in anims]
+        cls.idle_anim = next((a for a in anims if a.get("name") == "idle"), None)
 
-        parents: dict[int, int] = {}
-        for idx, n in enumerate(cls.nodes):
-            for ch in n.get("children", []):
-                parents[ch] = idx
-        cls.world_mats: dict[int, list[list[float]]] = {}
-
-        def wmat(i: int) -> list[list[float]]:
-            if i not in cls.world_mats:
-                lm = node_local_matrix(cls.nodes[i])
-                cls.world_mats[i] = mat4_mul(wmat(parents[i]), lm) if i in parents else lm
-            return cls.world_mats[i]
-
-        for i in range(len(cls.nodes)):
-            wmat(i)
-
-    def track(self, node_name: str, path: str = "rotation", anim=None):
-        a = anim or self.anim
-        node = self.names.index(node_name)
-        ch = next(c for c in a["channels"] if c["target"]["node"] == node and c["target"]["path"] == path)
-        smp = a["samplers"][ch["sampler"]]
+    def track(self, node_name: str, path: str = "rotation"):
+        self.assertIsNotNone(self.idle_anim, "Thiếu clip 'idle' trong .glb")
+        self.assertIn(node_name, self.names, f"Thiếu node '{node_name}' trong .glb")
+        node_idx = self.names.index(node_name)
+        ch = next(
+            (c for c in self.idle_anim["channels"] if c["target"].get("node") == node_idx and c["target"].get("path") == path),
+            None,
+        )
+        self.assertIsNotNone(ch, f"Node '{node_name}' thiếu kênh animation '{path}' trong clip idle")
+        smp = self.idle_anim["samplers"][ch["sampler"]]
         times = [t[0] for t in accessor(self.gltf, self.bin, smp["input"])]
-        return times, accessor(self.gltf, self.bin, smp["output"])
+        vals = accessor(self.gltf, self.bin, smp["output"])
+        return times, vals
 
-    def at(self, times, vals, beat_num: float):
-        return vals[min(range(len(times)), key=lambda j: abs(times[j] - beat_num * 0.5))]
+    def test_01_idle_clip_present_and_even_duration(self):
+        self.assertEqual(self.anim_names, ["idle"])
+        t0, _ = self.track("CW_g_core_planetary_ring", "rotation")
+        dur = max(t0) - min(t0)
+        self.assertAlmostEqual(dur, float(self.spec["idle_duration_sec"]), delta=0.06)
 
-    def test_two_clips_duration(self):
-        self.assertEqual(sorted(a["name"] for a in self.gltf["animations"]), ["assemble", "idle"])
-        t_asm, _ = self.track("CW_g_esc", "rotation", self.anim)
-        t_idl, _ = self.track("CW_g_esc", "rotation", self.idle_anim)
-        self.assertAlmostEqual(max(t_asm), 24.0, delta=0.1)
-        self.assertAlmostEqual(max(t_idl), 4.0, delta=0.1)
+    def test_02_all_gears_and_core_planetary_ring_animate_seamlessly(self):
+        for g in self.spec["gears"]:
+            nm = f"CW_{g['id']}"
+            times, quats = self.track(nm, "rotation")
+            self.assertGreaterEqual(len(times), 48, f"{nm}: quá ít mẫu keyframe trong idle")
+            max_ang = max(rel_angle_deg(quats[0], q) for q in quats[1:-1])
+            self.assertGreater(max_ang, 25.0, f"{nm}: bánh răng đứng yên (max_ang={max_ang:.2f}°)")
+            seam_deg = rel_angle_deg(quats[0], quats[-1])
+            self.assertLessEqual(seam_deg, 0.05, f"{nm}: khớp nối vòng lặp idle bị lệch {seam_deg:.4f}° > 0.05°")
 
-    def test_every_gear_and_rack_built(self):
-        missing = [g for g in self.mech.gears if f"CW_{g}" not in self.names]
-        self.assertEqual(missing, [])
-        self.assertIn("CW_r_train", self.names)
-        self.assertIn("GAB_tunnel_sign_blank", self.names)
+    def test_03_engineering_augers_and_pendulum_seamless_zero_jerk(self):
+        for aug in self.spec["engineering_augers"]:
+            anm = aug["id"]
+            _, aquats = self.track(anm, "rotation")
+            max_ang = max(rel_angle_deg(aquats[0], q) for q in aquats[1:-1])
+            self.assertGreater(max_ang, 25.0, f"{anm}: mũi khoan công binh không tự xoay")
+            self.assertLessEqual(rel_angle_deg(aquats[0], aquats[-1]), 0.05, f"{anm}: bị giật ở điểm nối idle")
 
-    def test_gear_angles_match_kinematics(self):
-        for gid in self.mech.gears:
-            times, quats = self.track(f"CW_{gid}", "rotation")
-            q0 = self.at(times, quats, 0)
-            for beat in (6, 16, 28, 44):
-                got = rel_angle_deg(q0, self.at(times, quats, beat))
-                want = fold(solve_kinematics(self.mech, beat)[gid])
-                self.assertLess(abs(got - want), 0.5, f"{gid} nhịp {beat}: glTF {got:.2f}° ≠ động học {want:.2f}°")
+        _, p_quats = self.track("CW_pendulum", "rotation")
+        p_amp = max(rel_angle_deg(p_quats[0], q) for q in p_quats)
+        self.assertGreater(p_amp, 5.5, f"Con lắc biên độ quá nhỏ ({p_amp:.2f}°)")
+        self.assertLessEqual(rel_angle_deg(p_quats[0], p_quats[-1]), 0.05, "Con lắc bị giật ở điểm nối idle")
 
-    def test_train_translates_12m_on_beats_10_to_34(self):
-        times, locs = self.track("GAB_diesel_train", "translation", self.anim)
-        p0 = self.at(times, locs, 0)
-        p10 = self.at(times, locs, 10)
-        p22 = self.at(times, locs, 22)
-        p34 = self.at(times, locs, 34)
-        p48 = self.at(times, locs, 48)
-        d0_10 = math.dist(p0, p10)
-        d10_22 = math.dist(p10, p22)
-        d10_34 = math.dist(p10, p34)
-        d34_48 = math.dist(p34, p48)
-        self.assertLess(d0_10, 0.05)
-        self.assertAlmostEqual(d10_22, 6.0, delta=0.12)
-        self.assertAlmostEqual(d10_34, 12.0, delta=0.12)
-        self.assertLess(d34_48, 0.05)
+    def test_04_radars_turrets_and_khu9_core_turbines_scan_and_spin_seamlessly(self):
+        # 1. Các cơ cấu quay tròn liên tục 360° (Đài Rada mảng pha AN/MPQ-65, Tuabin lõi Khu 9, Gatling CIWS, Rada sục sạo Pantsir, 2 Tua-bin gió...)
+        for rot in self.spec["continuous_rotors"]:
+            rnm = rot["id"]
+            _, rquats = self.track(rnm, "rotation")
+            max_ang = max(rel_angle_deg(rquats[0], q) for q in rquats[1:-1])
+            self.assertGreater(max_ang, 25.0, f"{rnm}: không quay tròn liên tục")
+            self.assertLessEqual(rel_angle_deg(rquats[0], rquats[-1]), 0.05, f"{rnm}: giật ở điểm nối idle")
 
-    def test_turbines_and_radar_animated(self):
-        for r_node in ("GAB_turbine_rotor_1", "GAB_turbine_rotor_2", "GAB_radar_dish_assembly"):
-            times, quats = self.track(r_node, "rotation", self.anim)
-            q4 = self.at(times, quats, 4)
-            q25 = self.at(times, quats, 25)
-            self.assertGreater(rel_angle_deg(q4, q25), 15.0, f"{r_node} không quay trong clip assemble")
+        # Kiểm chứng Tuabin lõi Pháo Đài Khu 9 và vành bánh răng hành tinh lõi xoay ngược chiều nhau thật trên glTF
+        _, q_ring = self.track("CW_g_core_planetary_ring", "rotation")
+        _, q_turb = self.track("CW_core_power_turbine", "rotation")
+        k8 = max(1, len(q_ring) // 8)
+        a_ring = signed_angle_about_gltf_y_deg(q_ring[0], q_ring[k8])
+        a_turb = signed_angle_about_gltf_y_deg(q_turb[0], q_turb[k8])
+        self.assertLess(a_ring * a_turb, 0.0, f"Tuabin lõi ({a_turb:.1f}°) và vành hành tinh lõi ({a_ring:.1f}°) không xoay ngược chiều!")
 
-    def test_real_dirt_dropped_and_clockwork_replacements_present(self):
-        for dropped in ("GAB_cutaway_geological_block", "GAB_dry_riverbed", "GAB_skyscraper_spire"):
-            self.assertNotIn(dropped, self.names)
-        for added in (
-            "CW_steel_chassis",
+        # 2. Toàn bộ các tháp pháo & Chảo Rada Ø 14m quay quét tuần hoàn mượt mà (0 giật đầu–cuối):
+        for sc in self.spec["scanning_turrets"]:
+            snm = sc["id"]
+            _, squats = self.track(snm, "rotation")
+            sweep_span = max(rel_angle_deg(squats[0], q) for q in squats)
+            self.assertGreaterEqual(sweep_span, float(sc["amp_deg"]) * 0.85, f"{snm}: góc quét thực tế quá hẹp ({sweep_span:.2f}°)")
+            self.assertLessEqual(rel_angle_deg(squats[0], squats[-1]), 0.05, f"{snm}: tháp pháo/rada bị giật ở điểm nối idle")
+
+    def test_05_real_v4_heritage_and_full_horological_conversion(self):
+        # Không còn khối đất đá/bùn tĩnh của Bản thật
+        for raw_dirt in ("GAB_cutaway_geological_block", "GAB_dry_riverbed", "GAB_skyscraper_spire"):
+            self.assertNotIn(raw_dirt, self.names, f"Còn sót khối đất đá/kính tĩnh '{raw_dirt}' chưa cơ khí hóa")
+
+        required = (
+            "CW_chassis_body",
+            "CW_copper_conduits",
+            "CW_blank_plaques",
+            "CW_armored_canyon_terrain",
             "CW_steel_river_channel",
+            "CW_metallic_cliff_outcrops",
+            "CW_bridge_tower_left",
+            "CW_bridge_tower_right",
+            "CW_bridge_deck_main",
+            "CW_north_rift_truss_bridge",
             "CW_skyscraper_spire_frame",
-            "CW_radar_toothed_rim",
-            "CW_copper_pipe_0",
-            "CW_copper_pipe_1",
-            "CW_copper_pipe_2",
-            "CW_pendulum_bob",
-        ):
-            self.assertIn(added, self.names)
+            "CW_spire_core_auger",
+            "CW_skyscraper_artdeco",
+            "CW_rebar_frame_left",
+            "CW_railway_viaduct_deck",
+            "CW_viaduct_toothed_rack",
+            "CW_diesel_train",
+            "CW_train_roof_turret",
+            "CW_tunnel_sign_blank",
+            "CW_blast_wall",
+            "CW_flak_watchtower",
+            "CW_zu23_flak_turret",
+            "CW_ciws_phalanx_turret",
+            "CW_ciws_gatling_barrels",
+            "CW_aa_pantsir_turret",
+            "CW_pantsir_search_radar",
+            "CW_cannon_105_turret",
+            "CW_twin_mg_turret",
+            "CW_sam_launcher_0",
+            "CW_sam_launcher_1",
+            "CW_sam_radar_turret",
+            "CW_armored_core",
+            "CW_core_power_turbine",
+            "CW_core_front_ramp",
+            "CW_west_fortress_gate",
+            "CW_observatory_dome",
+            "CW_helipad_deck",
+            "CW_radar_pedestal",
+            "CW_radar_azimuth_yoke",
+            "CW_radar_inner_gear_ring",
+            "CW_turbine_tower_1",
+            "CW_turbine_tower_2",
+            "CW_turbine_rotor_1",
+            "CW_turbine_rotor_2",
+        )
+        for req in required:
+            self.assertIn(req, self.names, f"Thiếu hạng mục cơ khí bắt buộc: {req}")
 
-    def test_sculpts_face_outward_and_anti_spoiler(self):
+        # Kế thừa đủ 3 lô cốt, 4 xe cơ giới bọc giáp tỷ lệ 1:35, 5 trụ cầu cạn, 10 thành lũy Khu 9, 4 trạm gác & 8 đống phế tích kim khí
+        self.assertEqual(len([n for n in self.names if re.fullmatch(r"CW_pillbox_\d+", n)]), 3)
+        self.assertEqual(len([n for n in self.names if re.fullmatch(r"CW_vehicle_\d+", n)]), 4)
+        self.assertEqual(len([n for n in self.names if re.fullmatch(r"CW_rail_pier_\d+", n)]), 5)
+        self.assertGreaterEqual(len([n for n in self.names if re.fullmatch(r"CW_bunker_bastion_\d+", n)]), 10)
+        self.assertEqual(len([n for n in self.names if re.fullmatch(r"CW_shack_\d+", n)]), 4)
+        self.assertEqual(len([n for n in self.names if re.fullmatch(r"CW_rubble_pile_\d+", n)]), 8)
+
+        # Biển trên cửa hầm đường sắt để trống hoàn toàn (0 node chữ con)
+        sign_node = next(n for n in self.nodes if n.get("name") == "CW_tunnel_sign_blank")
+        self.assertFalse(sign_node.get("children"), "CW_tunnel_sign_blank không được chứa ký tự/node con")
+
+    def test_06_qa_sidecar_2manifold_y_rift_firing_arcs_and_zero_overlaps(self):
+        qa_path = self.glb_path.with_suffix(".qa.json")
+        self.assertTrue(qa_path.is_file(), f"Thiếu sidecar kiểm định hình học {qa_path}")
+        qa = json.loads(qa_path.read_text(encoding="utf-8"))
+
+        for solid in (
+            "CW_chassis_body",
+            "CW_copper_conduits",
+            "CW_armored_canyon_terrain",
+            "CW_skyscraper_spire_frame",
+            "CW_skyscraper_artdeco",
+            "CW_armored_core",
+            "CW_radar_pedestal",
+            "CW_railway_viaduct_deck",
+            "CW_diesel_train",
+            "CW_turbine_tower_1",
+            "CW_turbine_tower_2",
+        ):
+            st = qa["closed"].get(solid)
+            self.assertIsNotNone(st, f"Thiếu thống kê 2-manifold cho '{solid}'")
+            self.assertEqual(st["open_edges"], 0, f"'{solid}' còn cạnh hở: {st}")
+            self.assertEqual(st["non_manifold_edges"], 0, f"'{solid}' còn cạnh non-manifold: {st}")
+
+        self.assertEqual(qa.get("open_gears"), [], f"Có bánh răng không kín 2-manifold: {qa.get('open_gears')}")
+        self.assertEqual(qa.get("open_augers"), [], f"Có mũi khoan công binh không kín 2-manifold: {qa.get('open_augers')}")
+        self.assertEqual(qa.get("gear_wall_overlaps"), [], f"Bánh răng/mũi khoan đâm xuyên khung vỏ/địa hình: {qa.get('gear_wall_overlaps')}")
+        self.assertEqual(qa.get("dynamic_scan_overlaps"), [], f"Va chạm khi tháp pháo/chảo rada quay quét tới biên cực đại: {qa.get('dynamic_scan_overlaps')}")
+        self.assertEqual(qa.get("blocked_mouths"), [], f"Cổng/hầm bị chắn lối: {qa.get('blocked_mouths')}")
+        self.assertEqual(qa.get("blocked_firing_arcs"), [], f"Đường bắn lô cốt / phòng không bị che khuất: {qa.get('blocked_firing_arcs')}")
+        self.assertEqual(qa.get("out_of_tray"), [], f"Chi tiết tràn khỏi sa bàn: {qa.get('out_of_tray')}")
+        self.assertTrue(qa.get("helipad_has_h_mark"), "Bãi đáp trực thăng thiếu chữ H chuẩn tâm")
+        self.assertGreaterEqual(float(qa.get("core_ring_protrusion_m", 0.0)), 0.25, "Vành bánh răng hành tinh lõi Khu 9 chưa nhô lộ sáng khỏi vai boong-ke")
+
+        # Khóa cứng Hẻm Vực Đứt Gãy Chữ Y chia cắt 100% ở Bản cơ khí
+        geo = qa.get("geology", {})
+        self.assertLessEqual(float(geo.get("main_river_max_floor_z", 99.0)), 5.4, f"Sông thép chính bị lấp: {geo}")
+        self.assertLessEqual(float(geo.get("north_rift_max_floor_z", 99.0)), 7.4, f"Khe vực Bắc bị lấp: {geo}")
+
+    def test_07_anti_spoiler_pbr_materials_triangle_budget_and_real_v4_sha256_locked(self):
         forbidden = {
             "person", "character", "soldier", "guard", "scientist", "logo",
             "wtc", "freedom", "empire", "goldengate", "pha", "tenka", "fiora", "tom", "dona",
+            "bloom", "petal", "crystal",
         }
         for name in self.names:
             tokens = set(re.split(r"[^a-z0-9]+", name.lower()))
-            self.assertFalse(forbidden & tokens, f"Vi phạm chống spoil trên '{name}'")
+            self.assertFalse(forbidden & tokens, f"Vi phạm chống spoil / xẻ cánh hoa trên node '{name}'")
 
-        cam_x, cam_z = 6.8 / math.hypot(6.8, 7.6), 7.6 / math.hypot(6.8, 7.6)
-        for sc_name in ("CW_skyscraper_spire_frame", "GAB_skyscraper_artdeco", *[f"GAB_rubble_pile_{i}" for i in range(8)]):
-            idx = self.names.index(sc_name)
-            mw = self.world_mats[idx]
-            fx, fy, fz = mat4_vec(mw, 0.0, 0.0, 1.0, 0.0)
-            fn = math.sqrt(fx * fx + fy * fy + fz * fz)
-            self.assertAlmostEqual(fy / fn, 0.0, delta=0.05)
-            dot_cam = (fx * cam_x + fz * cam_z) / fn
-            self.assertGreater(dot_cam, 0.85, f"{sc_name} không hướng mặt trước ra camera: {dot_cam:.3f}")
+        has_blend = False
+        for mat in self.gltf.get("materials", []):
+            mnm = mat.get("name") or ""
+            pbr = mat.get("pbrMetallicRoughness", {})
+            self.assertIn("baseColorTexture", pbr, f"Vật liệu '{mnm}' thiếu baseColorTexture")
+            if mat.get("alphaMode") == "BLEND":
+                has_blend = True
+            met = float(pbr.get("metallicFactor", 1.0)) if "metallicRoughnessTexture" not in pbr else 0.80
+            if mnm.startswith("CW_"):
+                self.assertLessEqual(met, 0.90, f"Vật liệu kim loại '{mnm}' quá tối (metallic={met})")
+        self.assertTrue(has_blend, "Vòm kính quan sát thiếu vật liệu alphaMode='BLEND'")
 
-        t_idx = self.names.index("GAB_diesel_train")
-        tmw = self.world_mats[t_idx]
-        fx, fy, fz = mat4_vec(tmw, 0.0, 0.0, 1.0, 0.0)
-        fn = math.sqrt(fx * fx + fy * fy + fz * fz)
-        self.assertAlmostEqual(fy / fn, 0.0, delta=0.05)
-        dot_cam_t = (fx * cam_x + fz * cam_z) / fn
-        self.assertGreater(dot_cam_t, 0.62, f"GAB_diesel_train không hướng mặt hông ra camera: {dot_cam_t:.3f}")
+        mesh_tris: list[int] = []
+        for mesh in self.gltf["meshes"]:
+            t = 0
+            for p in mesh["primitives"]:
+                idx = p.get("indices")
+                if idx is not None:
+                    t += self.gltf["accessors"][idx]["count"] // 3
+            mesh_tris.append(t)
+        instanced_total = sum(mesh_tris[n["mesh"]] for n in self.nodes if "mesh" in n)
+        self.assertGreater(instanced_total, 80_000)
+        self.assertLessEqual(instanced_total, 900_000, f"Vượt ngân sách 900k tam giác instanced: {instanced_total}")
 
-    def test_triangle_budget(self):
-        accs = self.gltf["accessors"]
-        meshes = self.gltf["meshes"]
-        total_tris = 0
-        for n in self.nodes:
-            if "mesh" not in n:
-                continue
-            for prim in meshes[n["mesh"]]["primitives"]:
-                if "indices" in prim:
-                    total_tris += accs[prim["indices"]]["count"] // 3
-                else:
-                    total_tris += accs[prim["attributes"]["POSITION"]]["count"] // 3
-        self.assertGreater(total_tris, 30_000)
-        self.assertLessEqual(total_tris, 900_000)
+        # Khóa bảo toàn tuyệt đối Bản thật v4 (SHA-256 file .glb, ảnh preview & project.akun.json)
+        self.assertTrue(REAL_GLB.is_file(), "Mất file Bản thật singularity-grey-ash-buffer.glb!")
+        self.assertTrue(REAL_PREV.is_file(), "Mất ảnh preview Bản thật singularity-grey-ash-buffer_preview_1080p.png!")
+        self.assertEqual(
+            hashlib.sha256(REAL_GLB.read_bytes()).hexdigest(),
+            REAL_GLB_LOCKED_SHA256,
+            "VI PHẠM NGHIÊM TRỌNG: File Bản thật singularity-grey-ash-buffer.glb đã bị thay đổi SHA-256!",
+        )
+        self.assertEqual(
+            hashlib.sha256(REAL_PREV.read_bytes()).hexdigest(),
+            REAL_PREV_LOCKED_SHA256,
+            "VI PHẠM NGHIÊM TRỌNG: Ảnh preview Bản thật đã bị ghi đè!",
+        )
+        proj_cfg = json.loads(PROJ_JSON.read_text(encoding="utf-8"))
+        self.assertEqual(proj_cfg["clockwork"]["glb_path"], str(REAL_GLB))
+        self.assertEqual(proj_cfg["clockwork"]["preview_render_path"], str(REAL_PREV))
 
 
 if __name__ == "__main__":

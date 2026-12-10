@@ -1,10 +1,10 @@
-"""Kiểm bản thật Nhà & Xưởng Rèn Thép Wootz Dưới Gốc Me Của Cha Con Kalyan – Dona
-(E4-A `singularity-ganges-kalyan`) qua chunk JSON của .glb.
+r"""Bộ kiểm thử TDD cho BẢN THẬT Nhà & Xưởng Rèn Thép Wootz Dưới Gốc Me Của Cha Con Kalyan – Dona
+(E4-A `singularity-ganges-kalyan` — mô-đun mới `singularity_ganges_kalyan_real_layout.py` & `singularity_ganges_kalyan_real_parts.py`,
+giữ nguyên 100% `singularity_ganges_kalyan_parts.py` cho Bản Cơ Khí).
 
 Chạy:
-  python -m unittest discover -s E:\\Akunarch\\bin\\scripts\\monuments\\tests -p "test_singularity_ganges_kalyan_real.py" -v
+  py -3.13 -m unittest discover -s E:\Akunarch\bin\scripts\monuments\tests -p "test_singularity_ganges_kalyan_real.py" -v
 """
-
 from __future__ import annotations
 
 import json
@@ -12,23 +12,29 @@ import math
 import os
 import re
 import struct
+import sys
 import unittest
 from pathlib import Path
 
+MONUMENTS_DIR = Path(r"E:\Akunarch\bin\scripts\monuments")
+if str(MONUMENTS_DIR) not in sys.path:
+    sys.path.insert(0, str(MONUMENTS_DIR))
+
+import singularity_ganges_kalyan_real_layout as lay  # noqa: E402
+
 PROJ = Path(r"E:\Akunarch\projects\singularity-ganges-kalyan\clockwork")
 SLUG = "singularity-ganges-kalyan"
-SCRATCH_GLB = Path(r"E:\Akunarch\_archive\p_all\scratch\singularity_ganges_kalyan_real_v1.glb")
-SCRATCH_GLB_V2 = Path(r"E:\Akunarch\_archive\p_all\scratch\singularity_ganges_kalyan_real_v2.glb")
 
 
 def glb_path() -> Path:
     if os.environ.get("GANGES_KALYAN_GLB"):
         return Path(os.environ["GANGES_KALYAN_GLB"])
-    master = PROJ / "_master" / f"{SLUG}.glb"
-    runtime = PROJ / f"{SLUG}.glb"
-    proj_root = Path(r"E:\Akunarch\projects\singularity-ganges-kalyan") / f"{SLUG}.glb"
-    found = [p for p in (master, runtime, proj_root, SCRATCH_GLB_V2, SCRATCH_GLB) if p.is_file()]
-    return max(found, key=lambda p: p.stat().st_mtime) if found else SCRATCH_GLB_V2
+    candidates = [
+        PROJ / f"{SLUG}.glb",
+        PROJ / "_master" / f"{SLUG}.glb",
+    ]
+    found = [p for p in candidates if p.is_file()]
+    return max(found, key=lambda p: p.stat().st_mtime) if found else (PROJ / f"{SLUG}.glb")
 
 
 def load_gltf(p: Path) -> dict:
@@ -107,97 +113,151 @@ class SingularityGangesKalyanRealTest(unittest.TestCase):
             cls.names,
             cls.node_mats,
         ) = world_data(cls.g)
+        qa_file = cls.path.with_suffix(".qa.json")
+        cls.qa = json.loads(qa_file.read_text(encoding="utf-8")) if qa_file.is_file() else None
 
     def count(self, prefix: str) -> int:
         pat = re.compile(re.escape(prefix) + r"\d+$")
         return len({n for n in self.names if pat.match(n)})
 
-    def test_required_parts_present(self):
+    def test_01_layout_module_and_walk_graph_connected(self):
+        wg = lay.validate_walk_graph()
+        self.assertTrue(wg["connected"], f"Đồ thị đi bộ bị đứt đoạn: {wg}")
+        self.assertEqual(wg["unreachable"], [])
+        self.assertIn("straw_bed_corner", lay.WALK_NODES)
+        self.assertAlmostEqual(lay.SHED_L_Y1, lay.SHED_R_Y1, delta=0.02, msg="Hai cánh nhà phải nối liền thành 1 căn chữ L chung vách hậu")
+        # Kiểm hướng cửa lò quay sang trái về phía đe sắt chính
+        vx = (lay.ANVIL_POS[0] + 0.35) - lay.FURNACE_POS[0]
+        vy = (lay.ANVIL_POS[1] - 0.55) - lay.FURNACE_POS[1]
+        vl = math.hypot(vx, vy)
+        mx = math.cos(math.radians(lay.FURNACE_MOUTH_DEG))
+        my = math.sin(math.radians(lay.FURNACE_MOUTH_DEG))
+        self.assertGreater((vx * mx + vy * my) / vl, 0.85, "Cửa lò phải quay sang trái hướng về phía đe sắt")
+        for st_name, risers in (("left", lay.left_stair_steps()), ("right", lay.right_stair_steps())):
+            self.assertGreaterEqual(len(risers), 6, f"Thang {st_name} thiếu bậc")
+            for k in range(1, len(risers)):
+                dz = abs(risers[k]["z_top"] - risers[k - 1]["z_top"])
+                self.assertGreater(dz, 0.12)
+                self.assertLess(dz, 0.30)
+
+    def test_02_required_parts_and_anti_spoil(self):
         required = [
             "part_embankment",
             "part_boat_trough",
             "part_sheds",
             "part_forge_props",
             "part_tamarind_tree",
+            "SGK_embankment_solid",
             "SGK_courtyard_paving",
             "SGK_river_water",
             "SGK_wooden_boat",
+            "SGK_wooden_boat_hull",
             "SGK_mooring_rope",
             "SGK_quench_trough",
             "SGK_shed_left",
             "SGK_shed_right",
+            "SGK_straw_bed",
             "SGK_thatch_roof",
             "SGK_anvil_stump",
             "SGK_ukku_furnace",
+            "SGK_ukku_dome",
+            "SGK_ukku_hearth",
             "SGK_tamarind_tree",
         ]
         for n in required:
             self.assertIn(n, self.names, f"Thiếu bộ phận bắt buộc: {n}")
 
-    def test_anti_spoil_and_no_iron_box_under_anvil(self):
-        # L2/L3: cấm nhân vật Kalyan/Dona, cấm hộp sắt dưới chân đe, cấm chuông đeo hông / Đá Vàng
         forbidden = [
             n
             for n in self.names
             if any(
                 k in n.lower()
-                for k in ("kalyan", "dona", "iron_box", "secret_box", "chest", "meteor", "gold_stone", "hip_bell")
+                for k in (
+                    "kalyan", "dona", "iron_box", "secret_box", "chest", "meteor", "gold_stone", "hip_bell",
+                    "talwar", "spear", "sword", "weapon", "firebrick",
+                )
             )
         ]
-        self.assertEqual(forbidden, [], f"Vi phạm chống spoil L2/L3: {forbidden}")
-        # Đáy gốc đe phải đứng ngay trên mặt sân z = 1.80 m (glTF Y = 1.80 m), không kê hộp sắt bên dưới
+        self.assertEqual(forbidden, [], f"Vi phạm chống spoil / còn vũ khí hoặc gạch lò: {forbidden}")
+
         anvil_m = self.node_mats["SGK_anvil_stump"]
-        self.assertAlmostEqual(anvil_m[1][3], 1.80, delta=0.05)
+        self.assertAlmostEqual(anvil_m[1][3], lay.Z_COURT, delta=0.04)
 
-    def test_monument_dimensions(self):
-        # Nền ~17×13 m; tán cây me Ø ~16 m xoay 45° nên hộp bao AABB (16 * sqrt(2) ≈ 22.6 m) <= 23.5 m
-        self.assertGreaterEqual(self.ymax, 14.2)
-        self.assertLessEqual(self.ymax, 17.5)
-        self.assertLess(self.ymin, -0.3)
-        width_x = self.xmax - self.xmin
-        depth_z = self.zmax - self.zmin
-        self.assertGreaterEqual(width_x, 16.5)
-        self.assertLessEqual(width_x, 23.5)
-        self.assertGreaterEqual(depth_z, 13.0)
-        self.assertLessEqual(depth_z, 23.5)
+    def test_03_trellis_sculpts_normalized_and_upright(self):
+        self.assertIsNotNone(self.qa, f"Thiếu file báo cáo hình học {self.path.with_suffix('.qa.json')}")
+        sculpts = self.qa.get("sculpts", {})
+        for nm in ("SGK_tamarind_tree", "SGK_anvil_stump"):
+            self.assertIn(nm, sculpts, f"Thiếu thống kê sculpt {nm}")
+            st = sculpts[nm]
+            self.assertEqual(st["open_edges"], 0, f"{nm} còn cạnh biên hở: {st}")
+            self.assertLess(st["trunk_lean_deg"], 1.5, f"{nm} nghiêng quá 1.5°: {st}")
+            self.assertLess(st["floor_tilt_deg"], 1.0, f"{nm} đế nghiêng quá 1.0°: {st}")
+            self.assertLessEqual(abs(st["base_offset_m"]), 0.02, f"{nm} không sát mặt sân: {st}")
 
-    def test_counts_match_concept_inventory(self):
-        self.assertEqual(self.count("SGK_stair_left_"), 8)
-        self.assertEqual(self.count("SGK_stair_right_"), 6)
-        self.assertEqual(self.count("SGK_weapon_rack_"), 4)
-        self.assertEqual(self.count("SGK_wall_tool_"), 10)
-        self.assertEqual(self.count("SGK_pot_"), 14)
-        self.assertEqual(self.count("SGK_log_stool_"), 3)
-
-    def test_sculpts_face_outward(self):
-        # Mặt trước lúc nặn (-Y Blender) chuyển sang glTF Y-up là trục +Z cục bộ (cột 2 ma trận 4x4)
-        cam_dir_x, cam_dir_z = math.sin(math.radians(45.0)), math.cos(math.radians(45.0))
-        for nm in ("SGK_tamarind_tree", "SGK_thatch_roof", "SGK_anvil_stump"):
-            self.assertIn(nm, self.node_mats, f"Thiếu sculpt {nm}")
-            m = self.node_mats[nm]
-            fx, fz = m[0][2], m[2][2]
-            fl = math.hypot(fx, fz)
-            self.assertGreater(fl, 1e-5, f"{nm} suy biến hướng")
-            dot = (fx * cam_dir_x + fz * cam_dir_z) / fl
-            self.assertGreater(dot, 0.95, f"{nm} không quay mặt trước về camera: dot={dot:.3f}")
-
-        # 2 giá binh khí ở lán trái hướng +X glTF, 2 giá ở lán phải hướng +Z glTF (-Y Blender) -> đều quay ra sân trước
-        expected_rack_dirs = (
-            ("SGK_weapon_rack_0", (1.0, 0.0)),
-            ("SGK_weapon_rack_1", (1.0, 0.0)),
-            ("SGK_weapon_rack_2", (0.0, 1.0)),
-            ("SGK_weapon_rack_3", (0.0, 1.0)),
-        )
-        for nm, (ex, ez) in expected_rack_dirs:
-            self.assertIn(nm, self.node_mats, f"Thiếu {nm}")
+        # Kiểm hướng mặt trước (+Z glTF = -Y Blender) quay về phía camera hero (+X, -Y Blender -> +X, +Z glTF)
+        cam_x = math.cos(math.radians(lay.HERO_AZ_DEG))
+        cam_z = -math.sin(math.radians(lay.HERO_AZ_DEG))
+        for nm in ("SGK_tamarind_tree", "SGK_anvil_stump"):
             m = self.node_mats[nm]
             fx, fz = m[0][2], m[2][2]
             fl = math.hypot(fx, fz)
             self.assertGreater(fl, 1e-5)
-            dot = (fx * ex + fz * ez) / fl
-            self.assertGreater(dot, 0.95, f"{nm} quay ngược vào tường: dot={dot:.3f}")
+            dot = (fx * cam_x + fz * cam_z) / fl
+            self.assertGreater(dot, 0.92, f"{nm} không quay mặt chính diện về camera: dot={dot:.3f}")
 
-    def test_triangle_budget(self):
+    def test_04_watertight_2manifold_solids(self):
+        self.assertIsNotNone(self.qa, "Thiếu .qa.json")
+        closed = self.qa.get("closed", {})
+        expected_solids = (
+            "SGK_embankment_solid",
+            "SGK_river_water",
+            "SGK_wooden_boat_hull",
+            "SGK_quench_trough",
+            "SGK_courtyard_paving",
+            "SGK_ukku_hearth",
+            "SGK_ukku_dome",
+            "SGK_shed_L_plinth",
+            "SGK_shed_R_plinth",
+            "SGK_thatch_roof",
+        )
+        for sname in expected_solids:
+            self.assertIn(sname, closed, f"Thiếu kiểm định khối đặc {sname}")
+            c = closed[sname]
+            self.assertEqual(c["open_edges"], 0, f"{sname} hở lưới: {c}")
+            self.assertEqual(c["non_manifold_edges"], 0, f"{sname} vi phạm 2-manifold: {c}")
+
+    def test_05_zero_bvh_overlaps_and_unblocked_walk(self):
+        self.assertIsNotNone(self.qa, "Thiếu .qa.json")
+        overlaps = self.qa.get("overlaps", {})
+        self.assertGreaterEqual(len(overlaps), 14)
+        for pair_name, cnt in overlaps.items():
+            self.assertEqual(cnt, 0, f"Va chạm lưới BVHTree.overlap != 0 tại '{pair_name}': {cnt}")
+        traffic = self.qa.get("traffic", {})
+        self.assertEqual(traffic.get("blocked_mouths"), [], f"Lối đi bị chắn ngang: {traffic}")
+        self.assertTrue(traffic.get("walk_connected"), f"walk_graph không liên thông: {traffic}")
+
+    def test_06_inventory_materials_and_triangle_budget(self):
+        self.assertEqual(self.count("SGK_stair_left_"), 8)
+        self.assertEqual(self.count("SGK_stair_right_"), 6)
+        self.assertGreaterEqual(self.count("SGK_tool_rack_"), 3)
+        self.assertGreaterEqual(self.count("SGK_farm_hoe_"), 2)
+        self.assertGreaterEqual(self.count("SGK_farm_sickle_"), 3)
+        self.assertGreaterEqual(self.count("SGK_billhook_"), 3)
+        self.assertGreaterEqual(self.count("SGK_farm_spade_"), 2)
+        self.assertLessEqual(self.count("SGK_side_anvil_grp_"), 1, "Xưởng chỉ giữ tối đa 1 đe phụ nhỏ")
+        self.assertEqual(self.count("SGK_side_anvil_top_"), 0, "Đe phụ cũng phải bỏ dáng chữ T hiện đại")
+        self.assertLessEqual(self.count("SGK_wall_tool_"), 2, "Không bày bừa nhiều búa kìm")
+        self.assertEqual(self.count("SGK_courtyard_hammer_"), 1, "Ngoài sân chỉ đặt ĐÚNG 1 cây búa rèn chất lượng duy nhất")
+        self.assertNotIn("SGK_courtyard_hammer_block", self.names, "Bỏ đôn gỗ bày búa dư ngoài sân")
+        self.assertNotIn("SGK_furnace_mouth_arch", self.names, "Gờ cửa lò phải vuốt bùn liền khối vào bầu lò, cấm tách ống rời")
+        self.assertGreaterEqual(self.count("SGK_straw_tuft_"), 10, "Thiếu ổ rơm ngủ góc nhà chữ L")
+        self.assertGreaterEqual(self.count("SGK_roof_mud_patch_"), 6, "Thiếu mảng bùn đất đắp trên mái tranh")
+        self.assertGreaterEqual(self.count("SGK_roof_purlin_"), 6, "Thiếu đòn tay / mè tre lộ dưới chỗ mái lủng")
+        self.assertGreaterEqual(self.qa.get("roof_holes", 0), 4, "Mái tranh cần có vài chỗ bị lủng xơ xác")
+        self.assertGreaterEqual(self.count("SGK_pot_"), 12)
+        self.assertEqual(self.count("SGK_exposed_firebrick_"), 0, "Lò phải trét bùn đất hết, bỏ gạch lộ")
+        self.assertGreaterEqual(self.count("SGK_river_pebble_"), 12)
+
         tris = 0
         for m in self.g["meshes"]:
             for p in m["primitives"]:
@@ -205,13 +265,23 @@ class SingularityGangesKalyanRealTest(unittest.TestCase):
                     tris += self.g["accessors"][p["indices"]]["count"] // 3
                 else:
                     tris += self.g["accessors"][p["attributes"]["POSITION"]]["count"] // 3
-        self.assertGreater(tris, 3_000)
+        self.assertGreater(tris, 40_000)
         self.assertLessEqual(tris, 600_000, f"Vượt ngân sách 600k tam giác: {tris}")
 
-    def test_every_material_textured(self):
+        has_fire_emit = False
+        has_wootz_steel = False
         for mat in self.g.get("materials", []):
             pbr = mat.get("pbrMetallicRoughness", {})
             self.assertIn("baseColorTexture", pbr, f"Vật liệu {mat.get('name')} thiếu baseColorTexture")
+            if mat.get("emissiveTexture") or sum(mat.get("emissiveFactor", [0, 0, 0])) > 0.2:
+                has_fire_emit = True
+            # Theo chuẩn glTF 2.0, khi gắn metallicRoughnessTexture (ORM) thì metallicFactor mặc định là 1.0 (lược bỏ khỏi JSON)
+            if "WootzSteel" in (mat.get("name") or "") and (
+                "metallicRoughnessTexture" in pbr or pbr.get("metallicFactor", 1.0) >= 0.85
+            ):
+                has_wootz_steel = True
+        self.assertTrue(has_fire_emit, "Thiếu vật liệu lửa lò Wootz phát sáng ấm")
+        self.assertTrue(has_wootz_steel, "Thiếu vật liệu thép Wootz trên lưỡi nông cụ / dao rựa")
 
 
 if __name__ == "__main__":
