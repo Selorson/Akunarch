@@ -665,3 +665,59 @@ def solve_orders(orders: list, scene: dict, ctx: FC.Ctx) -> list[dict]:
 def write_schema(path: Path = SCHEMA_PATH) -> Path:
     path.write_text(json.dumps(schema(), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return path
+
+
+# ---------------- prompt cho ô "🎬 Tả cảnh bay" (đường 2: AI dòng lệnh) ----------------
+def _subject_lines(scene: dict) -> list[str]:
+    out = []
+    for s in SC.brief(scene)["subjects"]:
+        fr = f" | mặt chính ({s['front'][0]:g},{s['front'][1]:g})" if s.get("front") else ""
+        al = f" ({', '.join(s['aliases'])})" if s.get("aliases") else ""
+        c = s["center"]
+        out.append(f"- {s['id']} | {s['name']}{al} | {s['kind']} | tâm ({c[0]:g}, {c[1]:g}, {c[2]:g}) | cỡ {s['size'][0]:g}×{s['size'][1]:g}×{s['size'][2]:g} m{fr}")
+    return out
+
+
+def _recipe_lines() -> list[str]:
+    out = []
+    for r in RECIPES.values():
+        ps = "; ".join(f"{k}={v['default']:g} [{v['min']:g}..{v['max']:g}] {v['vi']}" for k, v in r.params.items())
+        out.append(f"- {r.id} — {r.name_vi}: {r.feel_vi} (cảm hứng {r.inspiration}; gợi ý {r.dur[0]:g}–{r.dur[1]:g} s; chủ thể {'≥ 2 theo thứ tự đi qua' if r.multi else '1'}). Tham số: {ps}")
+    return out
+
+
+def ai_prompt(scene: dict, text: str, seconds: float, current: dict | None = None, violations: list | None = None) -> dict:
+    """{system, user, schema, mode}: AI CHỈ trả JSON {"options": [...]} đúng khuôn; app tự chạy bộ giải."""
+    mode = "revise" if current else "plan"
+    clips = scene.get("clips") or []
+    system = "\n".join([
+        "Em là nhiếp ảnh gia (DP) của một đạo diễn phim, quay trong thế giới 3D Akunarch. Đạo diễn tả cảnh bằng lời; em trình phương án cú máy",
+        "bằng BẢN ĐẶT HÀNG theo thư viện công thức quay bên dưới (bộ giải tự tính đường bay, né va chạm, giữ khung — em không tính toạ độ).",
+        "CHỈ trả về JSON đúng khuôn {\"options\": [bản đặt hàng, ...]}, không kèm chữ nào khác.",
+        "Bản đặt hàng: {\"recipe\": id công thức, \"subject\": id chủ thể (hoặc mảng id theo thứ tự đi qua cho long_take), \"duration_sec\": số giây,",
+        " \"params\": {tham số trong giới hạn}, \"title\": tên Việt ngắn cho phương án, \"intent\": 1 câu vì sao chọn cách quay này}.",
+        "Khi lập kế hoạch mới: đúng 3 phương án dùng 3 công thức KHÁC nhau, hợp ý cảnh nhất; khi sửa: 1 phương án.",
+        "",
+        "LUẬT QUAY (bộ giải tự chấm, phạm luật cứng sẽ bị gửi trả lại):",
+        *[f"- {x}" for x in RULES_VI],
+        "",
+        f"THƯ VIỆN CÔNG THỨC ({len(RECIPES)}):",
+        *_recipe_lines(),
+        "",
+        f"SỔ BỐI CẢNH ({scene['scope']}) — chỉ dùng id trong danh sách này làm chủ thể:",
+        *_subject_lines(scene),
+        *([f"Clip chuyển động của mô hình: {', '.join(c['name'] + ' ' + format(c['duration_s'], 'g') + ' s' for c in clips)} (chạy theo thanh tua)."] if clips else []),
+    ])
+    lines = [f"Câu tả của đạo diễn: {text.strip()}", f"Số giây BẮT BUỘC: {seconds:g} (duration_sec = {seconds:g})."]
+    if current:
+        lines.append("Đang sửa phương án đã chọn (giữ công thức trừ khi đạo diễn đòi đổi; chỉnh tham số/chủ thể theo câu tả):")
+        lines.append(json.dumps(current.get("order", {}), ensure_ascii=False))
+        if current.get("pins"):
+            lines.append(f"Có {len(current['pins'])} điểm ghim đạo diễn kéo tay (toạ độ tuyệt đối, bộ giải giữ nguyên, em KHÔNG cần ghi lại vào JSON): "
+                         + json.dumps(current["pins"], ensure_ascii=False))
+    if violations:
+        lines.append("Lần trước bộ giải báo vi phạm cứng, hãy sửa bản đặt hàng (đổi tham số, góc, chủ thể hoặc công thức) để hết lỗi:")
+        lines += [f"- {v}" for v in violations]
+    lines.append("Trả về đúng " + ("1 phương án đã sửa." if current else "3 phương án."))
+    return {"mode": mode, "system": system, "user": "\n".join(lines), "schema": schema()}
+

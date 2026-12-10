@@ -32,7 +32,15 @@ import type {
 	VnSaveResult,
 	VramReleaseResult,
 	WorldAtlas,
-	WorldImportReport
+	WorldImportReport,
+	FlycamScene,
+	FlycamSolveResponse,
+	FlycamListItem,
+	FlycamResult,
+	FlycamAiStatus,
+	FlycamAiPlanRequest,
+	FlycamAiPlanResponse,
+	FlycamExportReport
 } from './types';
 
 export function isTauriRuntime(): boolean {
@@ -78,6 +86,25 @@ export const api = {
 	projectsRescan: () => invoke<ProjectRecord[]>('projects_rescan'),
 	worldAtlasLoad: () => invoke<WorldAtlas>('world_atlas_load'),
 	worldAtlasImport: () => invoke<WorldImportReport>('world_atlas_import'),
+	// ---- Flycam 3D (Đợt 4) ----
+	flycamScene: (scope: string, brief = false) => invoke<FlycamScene>('flycam_scene', { scope, brief }),
+	flycamSolve: (scope: string, payload: Record<string, unknown>, save = false, id: string | null = null) =>
+		invoke<FlycamSolveResponse>('flycam_solve', { scope, payload, save, id }),
+	flycamList: (scope: string) => invoke<FlycamListItem[]>('flycam_list', { scope }),
+	flycamLoad: (scope: string, id: string) => invoke<FlycamResult>('flycam_load', { scope, id }),
+	flycamDelete: (scope: string, id: string) => invoke<void>('flycam_delete', { scope, id }),
+	flycamAiStatus: (force = false) => invoke<FlycamAiStatus>('flycam_ai_status', { force }),
+	flycamAiPlan: (req: FlycamAiPlanRequest) => invoke<FlycamAiPlanResponse>('flycam_ai_plan', { req }),
+	flycamAiCancel: () => invoke<number>('flycam_ai_cancel'),
+	flycamFilmforgeProjects: () => invoke<{ id: string; name: string; path: string }[]>('flycam_filmforge_projects'),
+	flycamExportBegin: (req: { scope: string; id: string; width: number; height: number; fps: number; frames: number }) =>
+		invoke<string>('flycam_export_begin', { req }),
+	/** Lô khung RGBA thô gửi dạng nhị phân (không base64) — ledger rủi ro 3.7. */
+	flycamExportPush: (session: string, kind: 'beauty' | 'depth', bytes: Uint8Array) =>
+		invoke<number>('flycam_export_push', bytes, { headers: { 'x-flycam-session': session, 'x-flycam-kind': kind } }),
+	flycamExportFinish: (session: string, camera: Record<string, unknown>, filmforgeProject: string | null) =>
+		invoke<FlycamExportReport>('flycam_export_finish', { session, camera, filmforgeProject }),
+	flycamExportCancel: (session: string) => invoke<void>('flycam_export_cancel', { session }),
 	projectsCreate: (input: CreateProjectInput) =>
 		invoke<ProjectRecord>('projects_create', { input }),
 	projectsUpdate: (manifest: ProjectManifest, originalSlug?: string) =>

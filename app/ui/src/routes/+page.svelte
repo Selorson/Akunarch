@@ -13,6 +13,7 @@
 	import { setAllLoopsSuspended } from '$lib/webgl/on-demand-loop';
 	import { requestWebglVramRelease } from '$lib/webgl/webgl-stage';
 	import { listen } from '@tauri-apps/api/event';
+	import { flycamBridge, installFlycamHook } from '$lib/flycam/flycam-bridge.svelte';
 	import type {
 		AssetLibraryRow,
 		ComfyCloudConfig,
@@ -29,6 +30,18 @@
 	type NavTab = 'vault' | 'projects' | 'chunks' | 'vn' | 'cinema' | 'gpu' | 'sync' | 'update';
 
 	let activeTab = $state<NavTab>('vault');
+
+	// Flycam (Đợt 4): Claude trong khung chat mở khung Flycam qua window.__akunarchFlycam.open({scope, ids})
+	installFlycamHook();
+	$effect(() => {
+		const r = flycamBridge.request;
+		if (!r) return;
+		if (r.scope === 'world') activeTab = 'chunks';
+		else {
+			selectedProjectSlug = r.scope.split(':')[1];
+			activeTab = 'projects';
+		}
+	});
 	let appVersion = $state('2.3.4');
 	let completedGpuCounter = $state(0);
 	let dbPath = $state('');

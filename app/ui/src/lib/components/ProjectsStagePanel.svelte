@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import RealPbrStageViewport from './RealPbrStageViewport.svelte';
+	import FlycamStudio from '$lib/flycam/FlycamStudio.svelte';
+	import { flycamBridge } from '$lib/flycam/flycam-bridge.svelte';
 	import { api, fileToBase64, isTauriRuntime, mediaUrl } from '$lib/ipc';
 	import type {
 		AiMeshEntry,
@@ -82,6 +84,17 @@
 	let newUnlockCh = $state(1);
 	let newCowriterKey = $state('');
 	let newDescVi = $state('');
+
+	// Flycam dự án lẻ: bản thật (`project:<slug>`) hoặc sa bàn cơ khí (`project:<slug>:mechanism`)
+	let flycamScope = $state<string | null>(null);
+	let flycamIds = $state<string[]>([]);
+	$effect(() => {
+		const r = flycamBridge.request;
+		if (r && r.scope.startsWith('project:')) {
+			flycamIds = r.ids;
+			flycamScope = r.scope;
+		}
+	});
 
 	let selectedProject = $derived.by(
 		() => projects.find((p) => p.slug === selectedSlug) ?? projects[0] ?? null
@@ -707,6 +720,25 @@
 
 	<!-- Center Column: Real AAA PBR/HDRI Stage + BYOA Quick Hub -->
 	<div class="stage-center-col">
+		{#if selectedProject && draft?.clockwork?.glb_path}
+			<div class="flycam-launch">
+				<button type="button" class="btn btn-sm" onclick={() => ((flycamIds = []), (flycamScope = `project:${selectedProject?.slug}`))}>🎬 Flycam bản thật</button>
+				{#if draft?.clockwork?.mechanism_glb_path}
+					<button type="button" class="btn btn-sm" onclick={() => ((flycamIds = []), (flycamScope = `project:${selectedProject?.slug}:mechanism`))}>🎬 Flycam sa bàn cơ khí</button>
+				{/if}
+			</div>
+		{/if}
+		{#if flycamScope && selectedProject && flycamScope.split(':')[1] === selectedProject.slug}
+		<div style="flex: 1; min-height: 0; display: flex;">
+			<FlycamStudio
+				scope={flycamScope}
+				title={draft?.title ?? selectedProject.slug}
+				glbPath={flycamScope.endsWith(':mechanism') ? (draft?.clockwork?.mechanism_glb_path ?? null) : (draft?.clockwork?.glb_path ?? null)}
+				openIds={flycamIds}
+				onClose={() => (flycamScope = null)}
+			/>
+		</div>
+		{:else}
 		<div style="flex: 1; min-height: 0;">
 			<RealPbrStageViewport
 				slug={selectedProject?.slug ?? 'unselected-stage'}
@@ -750,6 +782,7 @@
 				}}
 			/>
 		</div>
+		{/if}
 
 		<!-- Bring-Your-Own-Assets (BYOA) & Direct GPU Forge Bar -->
 		<div class="byoa-hub-strip card">
@@ -1362,5 +1395,10 @@
 		flex-direction: column;
 		gap: 2px;
 		flex: 1;
+	}
+	.flycam-launch {
+		display: flex;
+		gap: 6px;
+		padding: 4px 0;
 	}
 </style>

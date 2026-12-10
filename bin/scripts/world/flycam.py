@@ -16,7 +16,8 @@ Va chạm: chướng ngại từ sổ bối cảnh (flycam_scene.py) lọc theo 
 
 Chạy: python flycam.py <waypoints.json>                         (cách cũ: ghi đè tệp, chướng ngại = 17 nhà)
       python flycam.py scene <world|project:slug[:mechanism]> [--brief] [--out f.json]
-      python flycam.py solve <orders.json> --scope <...> [--out f.json] [--save]
+      python flycam.py solve <orders.json> --scope <...> [--out f.json] [--save] [--id x] [--save-dir d]
+      python flycam.py recipes | list --scope <...> | prompt --scope <...> --text "..." --seconds 8 [--current f] [--violations f]
 """
 
 from __future__ import annotations
@@ -765,6 +766,20 @@ def main(argv: list[str]) -> int:
 
         _emit(R.library(), out)
         print("[FLYCAM_OK]", json.dumps({"recipes": len(R.RECIPES)}))
+        return 0
+    if cmd == "prompt":
+        import flycam_recipes as R
+        import flycam_scene as SC
+
+        scope = _arg(argv, "--scope", "world")
+        scene = SC.load_scene(scope, db_path=Path(db) if db else None)
+        cur = _arg(argv, "--current")
+        vio = _arg(argv, "--violations")
+        d = R.ai_prompt(scene, _arg(argv, "--text", ""), float(_arg(argv, "--seconds", "8")),
+                        current=json.loads(Path(cur).read_text(encoding="utf-8")) if cur else None,
+                        violations=json.loads(Path(vio).read_text(encoding="utf-8")) if vio else None)
+        _emit(d, out)
+        print("[FLYCAM_OK]", json.dumps({"mode": d["mode"], "chars": len(d["system"]) + len(d["user"])}))
         return 0
     if cmd == "list":
         scope = _arg(argv, "--scope", "world")

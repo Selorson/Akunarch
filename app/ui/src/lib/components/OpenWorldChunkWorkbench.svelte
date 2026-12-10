@@ -12,6 +12,7 @@
 	import { getSharedKtx2Loader } from '$lib/webgl/ktx2';
 	import { stageMode } from '$lib/webgl/stage-mode.svelte';
 	import WorldTourViewer from './WorldTourViewer.svelte';
+	import { flycamBridge } from '$lib/flycam/flycam-bridge.svelte';
 
 	type ThreeModule = typeof import('three');
 	import type {
@@ -62,6 +63,9 @@
 
 	// Khung xem toàn đại lục (Xưởng Thế Giới Mở): bay tham quan + nạp ô từ gói export_chunks.py
 	let showWorldTour = $state(false);
+	$effect(() => {
+		if (flycamBridge.request?.scope === 'world') showWorldTour = true;
+	});
 
 	const POLYHAVEN_GRASS = 'E:\\Tools-3D\\polyhaven\\textures\\aerial_grass_rock\\Diffuse_2k.jpg';
 	const POLYHAVEN_CLIFF = 'E:\\Tools-3D\\polyhaven\\textures\\cliff_side\\Diffuse_2k.jpg';

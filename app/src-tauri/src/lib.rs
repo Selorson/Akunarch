@@ -1,7 +1,9 @@
+pub mod ai_cli;
 pub mod child_procs;
 pub mod cloud_bridge;
 pub mod cowriter_bridge;
 pub mod db;
+pub mod flycam;
 pub mod gpu_queue;
 pub mod media_protocol;
 pub mod projects;
@@ -122,6 +124,94 @@ async fn projects_list() -> Result<Vec<ProjectRecord>, String> {
     })
     .await
     .map_err(|e| format!("Lỗi đọc danh sách dự án: {e}"))?
+}
+
+// ---------------- Flycam 3D (Đợt 4) ----------------
+#[tauri::command]
+async fn flycam_scene(scope: String, brief: Option<bool>) -> Result<serde_json::Value, String> {
+    flycam::scene(&scope, brief.unwrap_or(true)).await
+}
+
+#[tauri::command]
+async fn flycam_recipes() -> Result<serde_json::Value, String> {
+    flycam::recipes().await
+}
+
+#[tauri::command]
+async fn flycam_solve(scope: String, payload: serde_json::Value, save: Option<bool>, id: Option<String>) -> Result<serde_json::Value, String> {
+    flycam::solve(&scope, &payload, save.unwrap_or(false), id.as_deref(), None).await
+}
+
+#[tauri::command]
+async fn flycam_list(scope: String) -> Result<Vec<serde_json::Value>, String> {
+    let dir = flycam::flycam_dir(&scope)?;
+    tokio::task::spawn_blocking(move || flycam::list_in(&dir)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn flycam_load(scope: String, id: String) -> Result<serde_json::Value, String> {
+    let dir = flycam::flycam_dir(&scope)?;
+    tokio::task::spawn_blocking(move || flycam::load_in(&dir, &id)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn flycam_delete(scope: String, id: String) -> Result<(), String> {
+    let dir = flycam::flycam_dir(&scope)?;
+    tokio::task::spawn_blocking(move || flycam::delete_in(&dir, &id)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn flycam_ai_status(ai: tauri::State<'_, ai_cli::AiCliManager>, force: Option<bool>) -> Result<serde_json::Value, String> {
+    Ok(flycam::ai_status(&ai, force.unwrap_or(false)).await)
+}
+
+#[tauri::command]
+async fn flycam_ai_plan(app: tauri::AppHandle, ai: tauri::State<'_, ai_cli::AiCliManager>, req: flycam::AiPlanRequest) -> Result<serde_json::Value, String> {
+    use tauri::Emitter;
+    let h = app.clone();
+    flycam::ai_plan(&ai, &req, move |stage, msg| {
+        let _ = h.emit("akunarch://flycam-progress", serde_json::json!({"stage": stage, "msg": msg}));
+    })
+    .await
+}
+
+#[tauri::command]
+async fn flycam_ai_cancel(ai: tauri::State<'_, ai_cli::AiCliManager>) -> Result<usize, String> {
+    Ok(ai.cancel_active().await)
+}
+
+#[tauri::command]
+async fn flycam_filmforge_projects() -> Result<Vec<serde_json::Value>, String> {
+    tokio::task::spawn_blocking(|| flycam::filmforge_projects_in(&flycam::filmforge_root())).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn flycam_export_begin(req: flycam::ExportBegin) -> Result<String, String> {
+    let dir = flycam::export_dir_for(&req.scope, &req.id)?;
+    flycam::export_begin_in(req, dir)
+}
+
+/// Thân nhị phân = lô khung RGBA thô; tiêu đề `x-flycam-session`, `x-flycam-kind` (beauty | depth).
+#[tauri::command]
+async fn flycam_export_push(request: tauri::ipc::Request<'_>) -> Result<u32, String> {
+    let hdr = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string).ok_or(format!("thiếu tiêu đề {k}"));
+    let sid = hdr("x-flycam-session")?;
+    let kind = hdr("x-flycam-kind")?;
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => flycam::export_push(&sid, &kind, bytes).await,
+        _ => Err("Lô khung phải gửi dạng nhị phân.".into()),
+    }
+}
+
+#[tauri::command]
+async fn flycam_export_finish(session: String, camera: serde_json::Value, filmforge_project: Option<String>) -> Result<serde_json::Value, String> {
+    flycam::export_finish(&session, camera, filmforge_project.as_deref(), &flycam::filmforge_root()).await
+}
+
+#[tauri::command]
+async fn flycam_export_cancel(session: String) -> Result<(), String> {
+    flycam::export_cancel(&session);
+    Ok(())
 }
 
 #[tauri::command]
@@ -752,6 +842,7 @@ pub fn run() {
             media_protocol::handle_akunmedia_request(request)
         })
         .manage(AppState { gpu_queue, cloud })
+        .manage(ai_cli::AiCliManager::new())
         .setup(move |app| {
             use tauri::Manager;
             for win in app.webview_windows().values() {
@@ -786,6 +877,20 @@ pub fn run() {
             projects_rescan,
             world_atlas_load,
             world_atlas_import,
+            flycam_scene,
+            flycam_recipes,
+            flycam_solve,
+            flycam_list,
+            flycam_load,
+            flycam_delete,
+            flycam_ai_status,
+            flycam_ai_plan,
+            flycam_ai_cancel,
+            flycam_filmforge_projects,
+            flycam_export_begin,
+            flycam_export_push,
+            flycam_export_finish,
+            flycam_export_cancel,
             projects_create,
             projects_update,
             projects_export_bundle,

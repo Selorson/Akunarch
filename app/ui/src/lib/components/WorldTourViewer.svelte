@@ -3,12 +3,16 @@
 	// nhà chỉ nạp khi camera tới gần (nhả khi đi xa) để cửa sổ realtime không gánh 5,5 triệu tam giác một lúc.
 	import { onDestroy, untrack } from 'svelte';
 	import type * as THREE from 'three';
-	import { api, mediaUrl } from '$lib/ipc';
+	import { api } from '$lib/ipc';
 	import { acquireStage, type StageLease } from '$lib/webgl/webgl-stage';
 	import { createOnDemandLoop, type OnDemandLoop } from '$lib/webgl/on-demand-loop';
 	import { disposeObject3DDeep } from '$lib/webgl/dispose';
 	import { getSharedKtx2Loader } from '$lib/webgl/ktx2';
-	import { placementWorldY, streamDecision, terrainColor, tourDuration, tourPose } from '$lib/world-tour';
+	import { placementWorldY, tourDuration, tourPose } from '$lib/world-tour';
+	import { hfovToMm, lensToVFov } from '$lib/flycam/flycam-math';
+	import { buildTerrain, makeHouses, streamHouses as streamWorldHouses, type HouseSlot } from '$lib/flycam/world-stage';
+	import { flycamBridge } from '$lib/flycam/flycam-bridge.svelte';
+	import FlycamStudio from '$lib/flycam/FlycamStudio.svelte';
 	import type { WorldAtlas, WorldImportReport, WorldTour } from '$lib/types';
 
 	interface Props {
@@ -16,9 +20,6 @@
 		onImported?: () => void;
 	}
 	let { onClose, onImported }: Props = $props();
-
-	const LOAD_R = 700;
-	const UNLOAD_R = 1000;
 
 	let host = $state<HTMLDivElement | null>(null);
 	let atlas = $state<WorldAtlas | null>(null);
@@ -30,6 +31,17 @@
 	let importing = $state(false);
 	let report = $state<WorldImportReport | null>(null);
 	let loadedCount = $state(0);
+	let flycamOpen = $state(false);
+	let flycamIds = $state<string[]>([]);
+
+	// Claude trong khung chat (MCP ui_open_flycam) hoặc nút 🎬 Flycam: mở khung Flycam thế giới mở
+	$effect(() => {
+		const r = flycamBridge.request;
+		if (r && r.scope === 'world') {
+			flycamIds = r.ids;
+			flycamOpen = true;
+		}
+	});
 
 	let activeTour = $derived(atlas?.tours.find((t) => t.id === tourId) ?? atlas?.tours[0] ?? null);
 	let duration = $derived(activeTour ? tourDuration(activeTour) : 0);
@@ -41,17 +53,6 @@
 				)
 			: []
 	);
-
-	interface HouseSlot {
-		key: string;
-		path: string;
-		pos: THREE.Vector3;
-		rotY: number;
-		scale: number;
-		obj: THREE.Object3D | null;
-		loading: boolean;
-		marker: THREE.Line;
-	}
 
 	interface Stage {
 		T: typeof THREE;
@@ -79,115 +80,24 @@
 	}
 	loadAtlas();
 
-	function buildTerrain(T: typeof THREE, a: WorldAtlas): THREE.Group {
-		const group = new T.Group();
-		const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-		for (const c of a.chunks) {
-			const r = c.grid_resolution;
-			if (c.heightmap_values.length !== r * r) continue;
-			const geo = new T.PlaneGeometry(256, 256, r - 1, r - 1);
-			geo.rotateX(-Math.PI / 2);
-			const pos = geo.attributes.position as THREE.BufferAttribute;
-			for (let i = 0; i < pos.count; i++) pos.setY(i, c.heightmap_values[i] ?? 0);
-			geo.computeVertexNormals();
-			const nrm = geo.attributes.normal as THREE.BufferAttribute;
-			const colors = new Float32Array(pos.count * 3);
-			for (let i = 0; i < pos.count; i++) {
-				const [cr, cg, cb] = terrainColor(pos.getY(i), 1 - Math.abs(nrm.getY(i)));
-				colors[i * 3] = cr;
-				colors[i * 3 + 1] = cg;
-				colors[i * 3 + 2] = cb;
-			}
-			geo.setAttribute('color', new T.BufferAttribute(colors, 3));
-			const mesh = new T.Mesh(geo, mat);
-			mesh.position.set(c.chunk_x * 256, 0, c.chunk_z * 256);
-			group.add(mesh);
-		}
-		const [lo, hi] = a.chunk_range;
-		const span = (hi - lo + 1) * 256 + 4000;
-		const water = new T.Mesh(
-			new T.PlaneGeometry(span, span),
-			new T.MeshStandardMaterial({ color: '#1f5b7a', roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.86 })
-		);
-		water.rotateX(-Math.PI / 2);
-		water.position.y = 0.05;
-		group.add(water);
-		return group;
-	}
-
-	function makeHouses(T: typeof THREE, a: WorldAtlas, scene: THREE.Scene): HouseSlot[] {
-		// Nhà chưa nạp (ở xa): cột sáng 60 m bằng đường kẻ — luật v2.0 cấm khối đồ chơi giữ chỗ
-		const markerGeo = new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(0, 60, 0)]);
-		const markerMat = new T.LineBasicMaterial({ color: '#f5b942' });
-		const slots: HouseSlot[] = [];
-		for (const c of a.chunks) {
-			for (const pl of c.placements) {
-				if (!pl.glb_path) continue;
-				const pos = new T.Vector3(
-					c.chunk_x * 256 + pl.x,
-					placementWorldY(c.heightmap_values, c.grid_resolution, pl),
-					c.chunk_z * 256 + pl.z
-				);
-				const marker = new T.Line(markerGeo, markerMat);
-				marker.position.copy(pos);
-				scene.add(marker);
-				slots.push({
-					key: `${c.slug}:${pl.id}`,
-					path: pl.glb_path,
-					pos,
-					rotY: (pl.rot_y_deg * Math.PI) / 180,
-					scale: Math.max(0.05, pl.scale || 1),
-					obj: null,
-					loading: false,
-					marker
-				});
-			}
-		}
-		return slots;
-	}
-
 	function streamHouses(s: Stage) {
-		const cam = s.camera.position;
-		for (const h of s.houses) {
-			const d = cam.distanceTo(h.pos);
-			const act = streamDecision(d, Boolean(h.obj) || h.loading, LOAD_R, UNLOAD_R);
-			if (act === 'load') {
-				h.loading = true;
-				s.loader.load(
-					mediaUrl(h.path),
-					(gltf) => {
-						h.loading = false;
-						if (s.disposed) {
-							disposeObject3DDeep(gltf.scene);
-							return;
-						}
-						h.obj = gltf.scene;
-						h.obj.position.copy(h.pos);
-						h.obj.rotation.y = h.rotY;
-						h.obj.scale.setScalar(h.scale);
-						s.scene.add(h.obj);
-						h.marker.visible = false;
-						loadedCount = s.houses.filter((x) => x.obj).length;
-						s.loop.invalidate();
-					},
-					undefined,
-					() => {
-						h.loading = false; // .glb thiếu: giữ cột đánh dấu
-					}
-				);
-			} else if (act === 'unload' && h.obj) {
-				s.scene.remove(h.obj);
-				disposeObject3DDeep(h.obj);
-				h.obj = null;
-				h.marker.visible = true;
+		void streamWorldHouses(
+			s.houses,
+			s.scene,
+			s.loader,
+			s.camera.position,
+			() => {
 				loadedCount = s.houses.filter((x) => x.obj).length;
-			}
-		}
+				s.loop.invalidate();
+			},
+			() => s.disposed
+		);
 	}
 
 	function applyTour(s: Stage, tour: WorldTour, t: number) {
 		const p = tourPose(tour, t);
-		s.camera.fov = tour.fov_deg || 50;
+		// fov_deg của đường bay là góc NGANG (chuẩn Blender, ledger F1) — Three.js cần góc DỌC theo tỷ lệ khung
+		s.camera.fov = lensToVFov(hfovToMm(tour.fov_deg || 50), s.camera.aspect);
 		s.camera.updateProjectionMatrix();
 		s.camera.position.set(p.pos[0], p.pos[1], p.pos[2]);
 		s.controls.target.set(p.look[0], p.look[1], p.look[2]);
@@ -197,7 +107,7 @@
 	$effect(() => {
 		const el = host;
 		const a = atlas;
-		if (!el || !a) return;
+		if (!el || !a || flycamOpen) return;
 		let teardown: (() => void) | null = null;
 		let cancelled = false;
 		(async () => {
@@ -388,6 +298,9 @@
 			/>
 			<span class="wt-muted">{tourT.toFixed(1)} / {duration.toFixed(1)} s</span>
 		{/if}
+		<button type="button" onclick={() => ((flycamIds = []), (flycamOpen = true))} disabled={!atlas} title="Camera tự bay + AI làm nhiếp ảnh gia">
+			🎬 Flycam
+		</button>
 		<button type="button" onclick={importChunks} disabled={!atlas || importing}>
 			{importing ? 'Đang nạp…' : '📥 Nạp ô vào dự án'}
 		</button>
@@ -403,6 +316,11 @@
 				: ''}
 		</p>
 	{/if}
+	{#if flycamOpen && atlas}
+		<div class="wt-body">
+			<FlycamStudio scope="world" title="Toàn đại lục Akunalia" {atlas} openIds={flycamIds} onClose={() => (flycamOpen = false)} />
+		</div>
+	{:else}
 	<div class="wt-body">
 		<div class="wt-viewport" bind:this={host}></div>
 		{#if spawns.length > 0}
@@ -414,6 +332,7 @@
 			</aside>
 		{/if}
 	</div>
+	{/if}
 </div>
 
 <style>

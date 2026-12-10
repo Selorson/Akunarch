@@ -71,7 +71,8 @@ test('Audit Round 2: UI chặn lộ khóa trần trên ô nhập, giữ nguyên 
 	assert.ok(updaterState.includes('hw.remote_mutex_locked'));
 	assert.ok(updaterState.includes('(hw.remote_running_count ?? 0) > 0'));
 	assert.ok(updaterState.includes('(hw.remote_queued_count ?? 0) > 0'));
-	assert.ok(updaterState.includes("version = $state('2.3.4')"));
+	const pkgVersion = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+	assert.ok(updaterState.includes(`version = $state('${pkgVersion}')`), 'phiên bản dự phòng trùng package.json');
 });
 
 test('Đợt 2 · Phần C: thẻ Trạm Mây chỉ đẩy món anh tick, có ảnh thu nhỏ, bảng xác nhận CU, duyệt 4 góc + Gắn/Đúc lại, nén KTX2 giữ JPEG', () => {

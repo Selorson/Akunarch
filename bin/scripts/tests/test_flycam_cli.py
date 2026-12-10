@@ -110,6 +110,44 @@ class FlycamCliTest(unittest.TestCase):
         self.assertEqual(r["report"]["hard_violations"], 0)
 
 
+class FlycamPromptTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="flycam_prompt_"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_prompt_plan_is_compact_and_complete(self):
+        out = self.tmp / "p.json"
+        p = run("prompt", "--scope", "world", "--text", "Bay thấp từ cổng thành lướt qua mặt hồ rồi ngước lên đỉnh tháp", "--seconds", "8", "--out", str(out))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        d = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(set(d), {"system", "user", "schema", "mode"})
+        self.assertEqual(d["mode"], "plan")
+        for rid in ("orbit", "hero_reveal", "long_take", "dolly_zoom"):
+            self.assertIn(rid, d["system"])
+        self.assertIn("e1a", d["system"])
+        self.assertIn("8", d["user"])
+        self.assertIn("3 công thức KHÁC nhau", d["system"])
+        self.assertLess(len(d["system"]) + len(d["user"]) + len(json.dumps(d["schema"])), 20000, "agy nhận prompt qua dòng lệnh: phải gọn")
+
+    def test_prompt_revise_keeps_current_and_pins_and_violations(self):
+        cur = self.tmp / "cur.json"
+        cur.write_text(json.dumps({"order": {"recipe": "orbit", "subject": "e1a", "duration_sec": 8, "params": {"arc_deg": 90}},
+                                   "pins": [{"u": 0.5, "pos": [430, -330, 80]}]}), encoding="utf-8")
+        vio = self.tmp / "v.json"
+        vio.write_text(json.dumps(["PA1: giây 3,2–4,0: đồi che Tháp Đồng Hồ Eryndor"], ensure_ascii=False), encoding="utf-8")
+        out = self.tmp / "p.json"
+        p = run("prompt", "--scope", "world", "--text", "cao lên chút đoạn giữa", "--seconds", "10", "--current", str(cur), "--violations", str(vio), "--out", str(out))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        d = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(d["mode"], "revise")
+        self.assertIn("orbit", d["user"])
+        self.assertIn("điểm ghim", d["user"])
+        self.assertIn("đồi che", d["user"])
+        self.assertIn("10", d["user"])
+
+
 class BlenderKeysTest(unittest.TestCase):
     def test_pure_keys_carry_per_frame_lens_and_roll(self):
         spec = {"frames": [{"pos": [0, 0, 10], "look": [0, 100, 10], "fov_deg": 50, "lens_mm": 24.0, "roll_deg": 0.0},

@@ -814,3 +814,143 @@ export interface WorldImportReport {
 	updated: string[];
 	skipped: string[];
 }
+
+// ---------------- Flycam 3D (Đợt 4) ----------------
+export interface FlycamSceneItem {
+	id: string;
+	name: string;
+	aliases: string[];
+	kind: string;
+	center: [number, number, number];
+	box: { c: [number, number]; half: [number, number]; rot_deg: number; z0: number; z1: number };
+	front: [number, number] | null;
+	obstacle: boolean;
+	subject: boolean;
+}
+
+export interface FlycamScene {
+	schema: string;
+	scope: string;
+	glb?: string;
+	ground: { type: 'heightmap' | 'plane'; z?: number };
+	items: FlycamSceneItem[];
+	clips: { name: string; duration_s: number }[];
+	depth: { near: number; far: number };
+	defaults: { min_agl: number; min_gap: number; scale_m: number };
+	extent: { min: [number, number, number]; max: [number, number, number] };
+}
+
+export interface FlycamViolation {
+	rule: string;
+	hard: boolean;
+	f0: number;
+	f1: number;
+	t0: number;
+	t1: number;
+	msg: string;
+	pin: number | null;
+}
+
+export interface FlycamFrame {
+	pos: number[];
+	look: number[];
+	fov_deg: number;
+	lens_mm?: number;
+	roll_deg?: number;
+}
+
+export interface FlycamWaypoint {
+	pos: number[] | { tube_s: number; h?: number };
+	u?: number;
+	pin?: number | null;
+	[k: string]: unknown;
+}
+
+export interface FlycamOrder {
+	recipe: string;
+	subject: string | string[];
+	duration_sec: number;
+	params?: Record<string, number>;
+	pins?: { u: number; pos: number[] }[];
+	title?: string;
+	intent?: string;
+	notes?: string[];
+}
+
+export interface FlycamResult {
+	id?: string;
+	name?: string;
+	prompt?: string;
+	error?: string;
+	duration_sec: number;
+	fps: number;
+	scope?: string;
+	waypoints: FlycamWaypoint[];
+	frames: FlycamFrame[];
+	three_frames: FlycamFrame[];
+	violations: FlycamViolation[];
+	report: Record<string, number | number[] | null>;
+	order?: FlycamOrder;
+	recipe?: { id: string; name_vi: string; feel_vi: string; candidate: number };
+	subjects?: { id: string; name: string }[];
+	ai?: { cli?: string; model?: string; effort?: string };
+	[k: string]: unknown;
+}
+
+export interface FlycamSolveResponse {
+	scope: string;
+	results: FlycamResult[];
+	saved: string[];
+}
+
+export interface FlycamListItem {
+	id: string;
+	name: string;
+	duration_sec: number | null;
+	recipe: string | null;
+	recipe_name: string | null;
+	prompt: string;
+	updated_at: string | null;
+	frames: number;
+	hard_violations: number | null;
+	has_order: boolean;
+}
+
+export interface FlycamAiStatus {
+	status: {
+		claude: { installed: boolean; logged_in: boolean; version?: string | null };
+		agy: { installed: boolean; logged_in: boolean; models: { value: string; label: string }[]; auth_state: string };
+		codex: { installed: boolean; path?: string | null };
+		busy: boolean;
+	};
+	claude_models: { value: string; label: string }[];
+	effort_levels: string[];
+	default: { cli: string; model: string; effort: string };
+}
+
+export interface FlycamAiPlanRequest {
+	scope: string;
+	text: string;
+	seconds: number;
+	cli: string;
+	model: string;
+	effort: string;
+	current?: { order: FlycamOrder; pins: { u: number; pos: number[] }[] } | null;
+}
+
+export interface FlycamAiPlanResponse {
+	scope: string;
+	results: FlycamResult[];
+	options: FlycamOrder[];
+	ai: { cli: string; provider_used: string; fallback: boolean; model: string; effort: string; seconds_total: number; seconds_first_ai: number; asked_again: boolean; first_violations: string[] };
+}
+
+export interface FlycamExportReport {
+	dir: string;
+	frames_expected: number;
+	beauty_frames: number | null;
+	depth_frames: number | null;
+	seconds: number;
+	filmforge_dir: string | null;
+}
+
