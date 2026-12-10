@@ -1,3 +1,14 @@
+## Akunarch v2.3.6 — Flycam 3D: camera tự bay quay điện ảnh (2026-12-10)
+
+- **🎬 Flycam trong app:** tả cảnh bay bằng lời (vd "lướt mặt hồ rồi ngước lên đỉnh tháp, 8 giây"), AI dựng 3 phương án theo 10 công thức quay của các đạo diễn lừng danh (hé lộ đại cảnh, vòng ôm, dolly zoom, cú máy dài chui hầm Khu 9…); xem qua khung cine 2,39:1 + lưới 1/3, vạch đỏ chỉ chỗ phạm luật quay kèm lời giải thích.
+- **Dùng cho cả thế giới mở lẫn từng công trình và sa bàn cơ khí** (clip lắp ráp chạy theo thanh tua); kéo chấm trên bản đồ nhỏ thành điểm ghim, gõ sửa bằng lời mà điểm ghim vẫn giữ; đổi số giây cho khớp câu thoại.
+- **Máy tự bay an toàn và êm:** không xuyên nhà/đất/đồ anh tự đặt, không để đồi che chủ thể, tự hãm tốc để không giật; quá ngắn so với quãng đường thì gợi ý số giây nên dùng.
+- **🎞 Xuất nháp sang FilmForge:** clip màu + clip độ sâu 1280×720 gửi thẳng vào dự án FilmForge làm nền 3D.
+- **Claude trong khung chat** điều khiển được Flycam (MCP `flycam_scene`, `flycam_recipes`, `flycam_solve`, `ui_open_flycam`).
+- Gồm luôn bản v2.3.5 chưa phát hành: **Trạm Mây Colab ngay trong app** (đúc TRELLIS, nén KTX2 trên Colab) và **🌍 Toàn đại lục Akunalia** (bay tham quan 76 ô, nạp ô vào dự án).
+
+---
+
 ## Akunarch v2.3.5 — Trạm Mây Colab & Toàn đại lục Akunalia (2026-12-10)
 
 - **Trạm Mây Colab ngay trong app:** đúc mảnh 3D TRELLIS và nén KTX2 trên máy Colab qua Làn Remote riêng, không chặn GPU máy nhà; xem xoay 4 góc rồi mới gắn vào công trình; có nút báo đã cho phép Google Drive; tự trả máy khi xong.

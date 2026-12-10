@@ -5,7 +5,7 @@ import { sanitizeReleaseNotes, sanitizeUpdaterError } from './updater-sanitize';
 export { sanitizeReleaseNotes, sanitizeUpdaterError };
 
 class UpdaterController {
-	version = $state('2.3.5');
+	version = $state('2.3.6');
 	checking = $state(false);
 	downloading = $state(false);
 	hasUpdate = $state(false);
