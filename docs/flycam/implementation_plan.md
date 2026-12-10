@@ -79,7 +79,7 @@ Mã: `E:\FilmForge\app\src-tauri\src\store.rs`, `commands.rs`, UI `StepScenes.sv
 
 - [x] Cập nhật `HOAN_THIEN_PHAN_MEM.md` Đợt 4 (đánh `[x]`, 1 dòng nhật ký), `AGENTS.md` nếu thêm lệnh MCP mới, `NHAT_KY_TONG.md`.
 - [x] Nâng phiên bản + tag: Akunarch và FilmForge đang khoan phát hành tới hết Đợt 6, nên **chưa gắn tag mới ở Đợt 4**; chỉ commit. Tag gom 1 lần cuối Đợt 6 (như cách Đợt 1–3).
-- [ ] Hot-swap exe thật: **hỏi anh trước**.
+- [x] Hot-swap exe thật: **hỏi anh trước** — anh chốt 2026-12-10: không build máy nhà, không hot-swap; **phát hành qua CI** Akunarch `v2.3.6` + FilmForge `v0.1.8` (gồm cả v2.3.5 / v0.1.7 chưa từng đẩy), anh tự cập nhật trong app.
 
 ## Ước lượng
 
