@@ -95,6 +95,9 @@
 
 *(2026-11-13, Claude)*
 
+- **Máy chủ HTTP giả trong test Rust phải đọc đủ đầu + thân (theo `Content-Length`) rồi mới trả lời.** Đóng kết nối sớm làm Windows báo `WinError 10054` cho bên gửi, test đỏ chập chờn khi máy bận (`read_full_test_request` trong `gpu_queue.rs`). *(2026-12-02, Claude)*
+- **Tệp CRLF:** heredoc / `sed -i` của Git Bash có thể biến `\r\n` trong chuỗi mã thành ký tự CR thật hoặc đổi cả tệp sang LF. Sửa bằng tool Edit hoặc Python đọc/ghi byte, rồi kiểm số `\r\n` trước và sau. *(2026-12-02, Claude)*
+
 ## 6. Đồng bộ, git, dữ liệu
 
 - **Đẩy sang Selorson luôn phải hỏi anh** (trừ lần thử 2026-11-13). Luôn ở trạng thái Nháp.
@@ -177,3 +180,57 @@
 - **Ảnh cắt bị mái/cây che** cho lưới rộng gấp 2 cao (đồi); co đều theo chiều cao làm lưới tràn sa bàn. Co theo 3 trục và xoay dọc mép sa bàn.
 - **Test đo hộp bao bằng góc AABB cục bộ đã xoay** sẽ phình với vật lớn xoay chéo (phong xoay 37°: 31,6 m dù thật ±14,5). Nướng phép xoay vào lưới con, giữ hướng trên node nhóm.
 - **Mặt khuất của chi tiết TRELLIS lấy từ ảnh nền trắng có thể ra trắng nhợt** (đồi trái E3 nhìn như tuyết ở góc sau) — soát bằng QA 4 góc; nhân màu (`tint`) hoặc cho ảnh vào có nền tối.
+
+## 15. Làm lại công trình từ concept (2026-11-29, Claude — A2 Eldarin)
+- **Bộ công cụ `_archive\p_all\scratch\e3\` (camfit/overlay/qa4) đã bị dọn.** Bản viết lại: `E:\Akunarch\scratch\redo\a2_eldarin_sanctuary\{camfit.py, compose.py (CMP + OVL chồng mờ + zoom), qa4.mjs}` — chép sang thư mục nhà khác rồi sửa đường dẫn.
+- **Địa hình nhiều thềm khớp ảnh hero:** vạch vùng thềm (đa giác pixel) trên concept, mỗi vùng một hàm cao độ → chiếu ngược **biên** vùng xuống mặt cao độ của nó (đồng phẳng ⇒ đa giác mặt bằng), tô từ vùng thấp lên vùng cao, ô khuất lấp bằng hàng xóm thấp nhất (vách đứng tại mép trên trong ảnh). Đừng gán "vùng cao nhất chiếu trúng" (thềm cao nuốt thềm thấp phía trước). Mẫu: `bin\scripts\monuments\eldarin_real_layout.py`.
+- **Ở góc ngẩng thấp (~17°), 3 m cao độ ≈ 10 m chiều sâu** khi chiếu ngược: chọn cao độ theo bằng chứng trên ảnh (chiều cao vách tính bằng px), kiểm mặt bằng (`planviz.py`) trước khi dựng.
+- **Hàm cao độ có gò → chiếu ngược lặp điểm bất động có thể phân kỳ** (điểm văng ra góc sa bàn). Kẹp/kiểm điểm chiếu ngược trước khi dùng làm tuyến đường hay vùng cấm.
+- **glb Draco không đọc hình học trong unittest** → script assemble ghi `<stem>.qa.json` (khối kín theo bmesh, giao nhau công trình/đá bằng BVH overlap, số đếm) để test đọc.
+- **Đường đi / đồ vật nối công trình (cầu, cửa, bậc) phải vẽ trên mặt bằng theo toạ độ công trình**, không chiếu ngược từng pixel (lệch trục cầu 1,6 m, xuyên nhà — anh bắt 2026-11-29). Thác phải có đá ôm 2 bên + nối liền mặt suối; kiểm thêm góc nhìn từ trên (el ~55°), anh hay xoay xem từ trên.
+- **Công trình đặt cao độ cứng trên địa hình dựng từ vùng ảnh có thể bị vùi** (bậc đá A2 lọt trong thềm): khoét địa hình theo công trình (rãnh bậc, lòng suối) và test phần lộ (raycast). Thác phải có **nguồn** phía trên (suối/hồ trên mỏm) chứ không chỉ khe đá. Vùng cấm đá nên là chữ nhật theo nhà + xét cao độ, hình tròn rộng làm vách trơn.
+- **Thác/màn nước đứng:** lấy bề rộng theo hướng ngang khung hình hero (vector phải của camera chiếu xuống mặt đất) để nhìn thẳng mặt thác; làm màn liền khối (không dải rời); dùng vật liệu sọc dọc riêng (`falls_streak_material` trong `eldarin_sanctuary_village_real_parts.py`) — vân gợn mặt hồ của kit dựng đứng sẽ thành ô vuông. QA4: thu gọn bảng "Cụm chi tiết" trước khi chụp (`qa4.mjs` đã làm).
+
+## 16. Trạm Mây Colab: gắn Google Drive (2026-12-03, Claude)
+- **Phép dò `credentials-propagation` dryrun không xác nhận được anh đã bấm Cho phép** (luôn `success=False`, log `~/.config/colab-cli/history/selorson.jsonl`). Gửi Enter sớm thì Google trả 400, gắn Drive hỏng (01/12). Cầu nối giờ chỉ gửi Enter khi có tệp `%LOCALAPPDATA%\Selorson-Cloud\drive_consent.ack` ghi SAU lúc hiện link (nút «✅ Em đã bấm Cho phép» trong Trạm Mây, hoặc tạo tay); Google vẫn từ chối thì tự mở lại trang tới hết hạn.
+- **Link xin quyền ghi sẵn tài khoản (`login_hint`)**: bấm Cho phép bằng tài khoản Google khác thì vẫn bị từ chối. Trạm Mây hiện tên tài khoản cần chọn.
+- **Lý do hụt card / kẹt Drive**: xem `%LOCALAPPDATA%\Selorson-Cloud\bridge.log` (toàn bộ output cầu nối, đã lọc token, quá 2 MB thì đổi sang `bridge.log.1`).
+
+## 17. Chuẩn hóa mảnh TRELLIS, cầu thang liền mạch & tự soi cận cảnh (2026-12-04, Antigravity — E5 Samos–Olympus)
+- **Tách bạch Xoay (`Rotation`) và Trượt dọc (`Vertical Z-Shear`) khi chuẩn hóa mảnh TRELLIS (`prep_sculpts.py`):**
+  - *Tượng / vật có đế vuông phẳng (đúc từ ảnh nền trắng góc 3/4):* dùng `best_tilt` san phẳng đáy, xoay bù `rz` để cạnh đế vuông song song `0,0°` với trục bệ đá, và **chỉ lấy tâm XY trên lát cắt chân đế mỏng (`z < 0,06`, dùng `(min + max)/2`)**. Nếu lấy tâm hộp bao toàn bộ vật thể, tay vươn / cành lá / vũ khí sẽ kéo lệch tâm đế `5–20 %` làm tượng đặt lệch khỏi bệ đá.
+  - *Cây cổ thụ / chóp tháp / mỏm đá hữu cơ cắt từ concept phối cảnh 3/4:* Pixal3D/TRELLIS thường dựng thân đã thẳng đứng theo mặt ảnh nhưng làm đĩa sàn dưới chân bị dốc theo góc chúc camera (`z_floor = a·x + b·y + c`). Dùng **phép trượt dọc `Z` (`z' = z - a·x - b·y`)** để san phẳng mặt đáy về `0°` mà **giữ nguyên trục thân đứng thẳng `< 1,5°`** (xoay nghiêng cả cây rồi cắt ngang sẽ làm thân nghiêng ~9–15° và để lộ hàm ếch rỗng một bên).
+- **Cấm gọt sườn bên vỏ rỗng TRELLIS & cấm `holes_fill(sides=0)` toàn cục:** Chỉ cắt phẳng ngang đĩa sàn thừa ở đáy (giữ nguyên 100 % vỏ ngoài gò đá/rễ), và đóng kín từng vòng biên hở (`open_edges == 0`) bằng quạt tâm gán điểm UV sạch cùng màu đá/gỗ — `holes_fill(sides=0)` sẽ bỏ sót vòng biên phức tạp (tạo lỗ đen nhìn xuyên vào mặt trái tối đen) hoặc kéo dãn UV lá cây tím/xanh xuống mảng đá gốc.
+- **Bệ đỡ đúng tầm cao & lộ trọn gốc/rễ:** Dựng bệ kiến trúc đúng chiều cao và đồng tâm tuyệt đối (`offset = 0,0 mm`) trên sân để nâng mảnh TRELLIS từ bên dưới, quay mặt chính diện hướng về camera hero; **không đắp đá thô chèn cao che lấp mất bộ rễ hay chân chạm trổ** của mảnh TRELLIS.
+- **Kỷ luật cầu thang, má thang & lan can mép cao:**
+  - Cầu thang phải dẫn **liền một mạch tới thẳng mặt sàn/hành lang phẳng đích** (cấm bắc cầu thang phụ đâm ngang xuống cầu thang chính; kiểm liên thông bằng `walk_graph`).
+  - Hai má thang (`cheeks`) kết thúc mượt vào trụ vuông phẳng (nếu đặt cột/lư đầu thang thì thu gọn vừa tầm mắt đặt thẳng lên trụ kết thúc má thang), không để mấu nhọn hay gờ viền tròn nhô cắt ngang mặt sàn đi bộ gây vấp té; không rải đèn dày đặc dọc giữa thân thang gây rối mắt.
+  - Mọi sảnh/ban công/hành lang cao nhìn xuống vực hoặc quảng trường phải có lan can / tường chắn ngực (`h ≈ 0,85–0,95 m`), mở đúng khe tại miệng cầu thang.
+- **Tự soi ảnh cận cảnh zoom `1:1` & xả cache WebGL trước `QA4`:**
+  - Luôn render thêm góc trên cao (`TOP`, kiểm đồng tâm/vuông trục) + góc cận cảnh ngang tầm mắt ngay chỗ ghép mảnh TRELLIS vào bệ đặt sát cạnh ảnh zoom `Concept gốc | 3D` trước khi báo anh.
+  - Nếu sân khấu 3D của cùng `slug` đang mở sẵn trong `akunarch.exe`, gọi `uiOpenProject` lại sẽ giữ nguyên `.glb` cũ trong RAM WebGL: bắt buộc `osWindowControl.restore()` + `window.location.reload()` rồi mở lại dự án trước khi chụp 4 góc `QA4` và kiểm đủ 4 mã băm SHA-256 khác nhau.
+
+## 18. Bản Cơ Khí Chuyển Động Thẩm Mỹ (Chế độ C): Cơ khí hóa thượng tầng, tán cây `360°` & khóa bảo vệ Bản thật (2026-12-07, Antigravity)
+- **Bảo vệ tuyệt đối `glb_path` & `preview_render_path` của Bản thật khi chạy `GpuJobQueue`:**
+  - Trong `gpu_queue.rs`, mọi job `hunyuan3d` (`mode: 'sculpt_concept'`) hoặc `blender` (`mode: 'render_preview_card'`) nếu truyền `slug != null` sẽ tự động ghi đè `clockwork.glb_path` / `preview_render_path` của dự án sang mảnh phụ vừa đúc hoặc ảnh nháp vừa chụp (làm mất hiển thị Bản thật trên app dù file `.glb` Bản thật vẫn còn trên ổ đĩa).
+  - **Quy tắc bắt buộc:** Mọi job đúc chi tiết phụ và mọi job render ảnh xem trước của Bản cơ khí phải truyền **`slug = null`** (xuất phôi phụ vào `clockwork\parts\`). Chỉ duy nhất job đóng gói chính thức `mode: 'assemble_mechanism_glb'` mới truyền `slug` (chỉ cập nhật `mechanism_glb_path`), và luôn đọc lại `project.akun.json` kiểm tra `glb_path` của Bản thật ngay sau khi xuất.
+- **Cơ khí hóa đồng bộ cả phần Thượng tầng (linh hoạt theo bản sắc từng công trình & ý anh, không đặt khối tĩnh lên hộp bánh răng):**
+  - Bản cơ khí chỉ thật sự "đã mắt" khi chất kim khí (`blued-steel / gunmetal`, đồng thau sáng, đồng đỏ tán đinh, `metallic = 0,72..0,82` sáng rõ, tránh phụ kiện nhỏ màu đỏ tươi lạc tông) và chuyển động lan lên cả phần kiến trúc phía trên mặt bệ mà vẫn tôn trọng phom dáng văn hóa gốc (không xẻ mái cánh hoa, không nhét cầu phát sáng khiên cưỡng).
+  - Tùy cấu trúc từng công trình (và ưu tiên biến tấu theo gợi ý của anh): kiến trúc tháp/đài nhiều tầng có thể cho các tầng & vành bánh răng hành tinh lớn (đường kính nhô hẳn ra ngoài gờ mái để không bị bóng mái che khuất) xoay ngược chiều nhau quanh trục vít trung tâm; các trụ thẳng/rặng cây mảnh/chóp đỉnh/chân vịt có thể đúc thành **mũi khoan vít xoắn đôi (`2-flute double-helix auger` `2-manifold`) gắn đốt bánh răng tự xoay liên tục**; sống mái/đầu hồi/thủy đình tích hợp hộp số bánh răng hoa thị, ống đồng thủy lực, tuabin nước hoặc tời cam.
+- **Khối cây cổ thụ / thực vật 3D tròn đầy `360°` (Soi kép `Hero` + `Top-Down OVERHEAD`, cấm cành ống phụ rời):**
+  - Ảnh concept cơ khí thường dùng góc máy thấp; nếu xếp các cụm lá trên một mặt phẳng vuông góc camera thì góc `Hero` đẹp nhưng nhìn từ đỉnh xuống (`Top-Down`) sẽ bị **dẹt chéo hình xúc xích**, còn nếu góc phối cảnh ép sát mép cắt thì rễ dễ thò ra ngoài mặt sông. Khi gặp thế đất hẹp, chủ động **nới nhẹ diện tích sàn bệ thép (`+10..20%`)** và khôi phục độ sâu `sc_y` đẳng hướng `~1:1` cho khối điêu khắc gốc rễ để toàn bộ bệ đá/rễ nằm gọn trên thềm.
+  - Dùng phép **trượt cụm mây lá dọc đúng vector tia nhìn `fwd` của camera Hero (`P_ray = P_hero + s_ray * fwd`)** kết hợp bán kính phân múi bất đối xứng và xuyên sáng lá mỏng (`Emission = 0,14..0,18 * BaseColor`): nhìn từ Đỉnh xuống (`OVERHEAD`) tán cây bung tròn `360°` phân múi tự nhiên, trong khi ở góc `Hero` các cụm trước/sau nằm trùng phương tia mắt nên không bao giờ làm bít khe trời phân tầng (`Ma`).
+  - **Cấm gắn thêm ống cành phụ giả (`aux tubes`) vào khoảng hở sau thân cây uốn chữ S** (rất dễ hụt gốc lơ lửng giữa không trung khi xoay cận cảnh) — luôn đặt vòm lá gối trực tiếp lên bộ xương cành thật liền khối của bản điêu khắc, và luôn render soi chéo đủ **3 tầm nhìn (`Hero` + `OVERHEAD 90°` + `CLOSEUP` cận cảnh thượng tầng/gốc cây)** trước khi đóng gói chính thức.
+
+## 19. Thế giới mở: heightmap, Blender nền, soát ảnh (2026-12-10, Claude — Xưởng Thế Giới Mở G2)
+- **Gọi Blender từ Git Bash phải kèm `< /dev/null`** (hoặc `stdin=DEVNULL` trong Python). Thiếu thì `blender -b ... | grep` có lúc treo vô hạn (1 s CPU, không ra gì). `run_world_render.py` đã thêm `stdin=DEVNULL`.
+- **Python của Blender không có PIL.** Muốn thu nhỏ texture thì dùng `bpy.data.images.load` → `image.scale()` → `save()`. Texture phụ (làng, cầu, hầm) dùng bản 1k để giữ VRAM render ≤ 12 GB.
+- **Mọi phép "ép"/khắc địa hình phải liên tục qua mép vùng.** `np.where(mask, a, b)` với a ≠ b tại biên chính là vách đứng (bán nguyệt 6 m v1, bậc 2,5–6 m ở ổ cắm ven biển, vách 10 m ở vịnh E5). Dùng hàm tắt dần (`smoothstep`) và test "bậc giữa 2 ô kề nhau".
+- **`max(H, base + gò)` phải giới hạn trong vùng gò.** Quên giới hạn thì cả bản đồ bị nâng lên cao độ đế (64 m). Test ổ cắm của nhà khác bắt được ngay.
+- **Trần cao độ ≠ giới hạn độ dốc.** Muốn sườn không dốc quá g thì dùng bao Lipschitz min-cộng (`world_heightmap.minplus`), chạy SAU bước ổ cắm, và cho mỗi nhà một "váy" dốc g quanh đế. Chạy trước thì ổ cắm đắp lại thành tường.
+- **Heightmap 1 lớp không có mái hắt:** mặt cổng hầm/hang luôn có 1 ô đất cắt chéo qua lòng. Cách xử lý: ẩn phần địa hình nằm trong lòng bằng thuộc tính đỉnh + shader trong suốt, mix ở CUỐI chuỗi (sau lớp sương phát sáng; alpha gắn ở BSDF sẽ bị mất).
+- **Test tự phá phải độc lập với mã.** Test dùng chung hàm trợ giúp với mã (`_road_near`) thì phá hàm đó xong test vẫn xanh. Đọc thẳng dữ liệu gốc (mặt nạ đường dưới mái nhà).
+- **Đặt ngưỡng test sau khi hiểu dữ liệu, và ghi lại khi đổi.** Ngưỡng đặt cảm tính (bất đối xứng vịnh 0,15; mặt bắc 45°) thì đo xong phải ghi ledger: số đo cũ/mới, vì sao đổi, cái gì vẫn giữ.
+- **Soát cận cảnh trước khi render chính thức** (`render_world_views.py`, ~25–100 s/lượt). 3 lượt soát bắt được những lỗi test không thấy: cây/đá trên tuyết thành chấm đen, mây quá đặc rồi quá mờ, đất xuyên sàn hầm, cửa thép khép ngang đường bay, camera soát đặt dưới đồi (giờ z < 0 = cao trên mặt đất).
+- **Không bao giờ chạy lệnh ghi file với tên mặc định sau một phép thay chữ chưa kiểm.** Nối bằng `&&` và để phép thay `assert` khi trượt (khác CRLF/LF). Lần này bản đồ v1 bị ghi đè; `docs/the-gioi-mo` chưa vào git nên mất hẳn. Cất bản cũ (`renders/v1/`) TRƯỚC khi render đè.
+

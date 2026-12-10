@@ -1,0 +1,22 @@
+# Kế Hoạch Thực Thi (`implementation_plan.md`) — Làm Lại Bản Thật E8-A Khu 9 (`singularity-grey-ash-buffer`)
+
+- [x] **Bước 1 — Khảo sát, kiểm kê 1:1 & chuẩn hóa mảnh `comfy\`:**
+  - [x] Đọc `SKILL.md`, `AKUNARCH_3D_PIPELINE.md`, `KINH_NGHIEM.md` (§14–§17) và 5 dòng đầu `NHAT_KY_TONG.md`.
+  - [x] Chạy kiểm chứng bộ test cơ khí hiện có (`test_singularity_grey_ash_buffer_mechanism*.py`: `14/14 OK`), khóa không chỉnh sửa `singularity_grey_ash_buffer_parts.py`.
+  - [x] Cắt 6 vùng zoom 1:1 từ `concept_house_e8_post_apoc_america_khu9_real_hero.jpg` và kiểm định 4 mảnh `comfy\`; chuẩn hóa sạch `e8a_rubble_pile_redo.glb` (`open_edges = 0`, `non_manifold_edges = 0`, `lean = 0,0°`, tâm đế `(0, 0)`).
+- [x] **Bước 2 — Khớp camera phối cảnh, mặt bằng `real_layout.py` & bộ test khóa lỗi TDD:**
+  - [x] Giải camera phối cảnh 28 mốc (`camfit.py` → `e8a_hero.camera.json` + `camfit_wireframe_overlay.png`, `RMS = 14,18 px`).
+  - [x] Viết `singularity_grey_ash_buffer_real_layout.py` (thuần toán học & `numpy`: hàm cao độ địa hình đa thềm + hẻm vực chữ S, mạng giao thông đi bộ/cơ giới `walk_graph` 18 nút liên thông 100%, hằng số vị trí chống va chạm).
+  - [x] Cập nhật `tests/test_singularity_grey_ash_buffer_real.py` khóa chặt toàn bộ yêu cầu: khối địa chất & công trình `2-manifold` (`open_edges == 0`, `non_manifold_edges == 0`), đủ hạng mục & số lượng, biển hầm trống `0` chữ, chữ `H` trên texture bãi đáp, `walk_graph` liên thông, `27` cặp `BVHTree.overlap == 0`, ngân sách `<= 600k` tam giác; chạy thấy đỏ trước khi dựng.
+- [x] **Bước 3 — Dựng toàn bộ hình học & vật liệu PBR (`singularity_grey_ash_buffer_real_parts.py` + `assemble_singularity_grey_ash_buffer.py`):**
+  - [x] Khối địa chất cắt lớp xám tro `70 × 70 m` đúc đặc `2-manifold`, hẻm vực đá phân tầng + `42` mỏm đá 9 cạnh vát tầng & lòng sông khô đất nứt chân chim + mặt đường nhựa sân trũng.
+  - [x] Cụm cao ốc đổ nát bờ trái (Tháp kính vát kim tự hốc vỡ lộ dầm thép I, Cao ốc đá Art Deco hốc vỡ lộ khung thép, Khung nhà bê tông cốt thép 7 tầng góc trái + sàn sập nghiêng, Khung thép trung tầng, mảng mặt dựng đổ nghiêng + 8 cụm `e8a_rubble_pile_redo`).
+  - [x] Cầu Treo Thép Đỏ Gỉ kiểu Golden Gate 2 trụ tháp chữ H cao, cáp võng catenary chính, dây treo thẳng đứng, giàn mắt cáo dưới gầm nối liền mạch sang Cổng Trái Pháo Đài.
+  - [x] Pháo Đài Khoa Học Khu 9: thành lũy bê tông vát nghiêng trụ chống dày, boong-ke trung tâm bọc giáp thép đen gân dọc + dốc lên cửa chính + 2 chụp thông gió nấm, Tháp Rada Chảo Parabol Khổng Lồ Ø `14,0 m` + 3 giàn ăng-ten viễn thông + Mái vòm kính khung thép `BLEND`, Bãi đáp trực thăng chữ `H` + xe xúc lật vàng + 2 Tua-bin Điện Gió 3 cánh cao vút.
+  - [x] Tuyến Cầu Cạn Đường Sắt 5 trụ chữ H + Đoàn tàu bọc thép 3 toa chạy thẳng vào Cổng Hầm Trên sọc vàng – đen + Cổng Hầm Đường Bộ Tầng Dưới sọc vàng – đen + tường chắn bê tông chữ L & 4 trạm gác nhỏ.
+- [x] **Bước 4 — Tự soi 3 vòng khắt khe (`r1 → r2 → final`):**
+  - [x] Render qua `GpuJobQueue` (`HERO`, `TOP`, `REAR`, 4 ảnh cận cảnh 1:1), ghép `CMP` & `OVL`, soi lỗi đóng vai "anh khó tính", sửa dứt điểm kèm ghi `ledger.md`.
+- [x] **Bước 5 — Xuất bản chính thức, chụp `QA4_final` an toàn song song & ghi nhật ký:**
+  - [x] Chạy `gpu_enqueue('singularity-grey-ash-buffer', 'blender', {mode: 'assemble_glb'})` (`job #732`) chờ hoàn tất cả job preview kế tiếp (`job #733`).
+  - [x] Kiểm tra/tạo khóa `E:\Akunarch\scratch\redo\_qa4_stage.lock` (chờ nếu khóa `< 4 phút`, không tắt ngang `akunarch.exe`), `restore` + `reload` WebGL, tắt `⊞ Thước`, chụp đủ 4 góc `QA4_final_{0,90,180,270}.png` khác mã SHA-256 + ghép `QA4_final_sheet.png`, xóa khóa ngay khi xong.
+  - [x] Chạy lại toàn bộ test Bản thật (`6/6 OK`) + Bản cơ khí (`14/14 OK`) xanh 100%, đọc lại đầu `NHAT_KY_TONG.md` và ghi báo cáo phiên chạy.

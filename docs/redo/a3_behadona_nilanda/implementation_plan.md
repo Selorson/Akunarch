@@ -1,0 +1,23 @@
+# Kế Hoạch Thực Thi (`implementation_plan.md`) — Làm Lại Bản Thật House A3 `behadona-nilanda`
+
+- [x] **Bước 1 — Khảo sát Concept & Nguyên liệu TRELLIS:**
+  - [x] Soi ảnh gốc `concept_house_a3_behadona_nilanda_real_hero.jpg` (`1024 × 1024`) và 4 ảnh cắt zoom 1:1.
+  - [x] Đo đạc & chụp 4 góc kiểm tra các mảnh TRELLIS trong `projects\behadona-nilanda\comfy\` (`trellis_cay_phong_do_3d_ComfyUI_00004.glb`, `trellis_thuyen_dau_rong_3d_ComfyUI_00005.glb`, `a3_stone_lantern_a3_stone_lantern_00001.glb`).
+  - [x] Sao lưu an toàn toàn bộ script cũ sang `scratch\redo\a3_behadona_nilanda\old\` (không xóa file cũ).
+- [x] **Bước 2 — Giải Camera & Thiết kế Bố cục Tọa độ (`45 × 45 m`):**
+  - [x] Giải camera phối cảnh (`camfit.py`, `RMS = 4,96 px`) và chiếu ngược các mốc chính ra hệ mét chuẩn.
+  - [x] Lập bảng kiểm kê hạng mục & quy tắc khóa sống mái `0,000°` trong `docs\redo\a3_behadona_nilanda\design.md`.
+- [x] **Bước 3 — Chuẩn hóa Mảnh TRELLIS & Viết Bộ Test Khóa Lỗi (TDD):**
+  - [x] Viết & chạy `scratch\redo\a3_behadona_nilanda\sculpt\prep_sculpts.py` xuất `a3r_crimson_maple.glb`, `a3r_autumn_maple.glb`, `a3r_dragon_boat.glb`, `a3r_stone_lantern.glb` vào `projects\behadona-nilanda\parts\` (`lean_deg < 2,0°`, tâm đế `(0, 0)`, `open_edges == 0`, bảo toàn đèn treo mũi thuyền rồng).
+  - [x] Viết `bin\scripts\monuments\behadona_nilanda_real_layout.py` (thuần `numpy`, kiểm tra `walk_graph` liên thông 100 % & tọa độ trực giao `0,0°`).
+  - [x] Viết `bin\scripts\monuments\tests\test_behadona_nilanda_real.py` (TDD: kiểm tra đỏ trước khi dựng, khóa cứng sống mái `0,000°` trùng cột, khối địa hình/kè đá đúc đặc 360° `non_manifold == 0` & `cantilever == 0`, cầu thang liền mạch `0` thang phụ đâm ngang, má thang kết thúc vào trụ vuông, lan can `0,90 m`, `BVHTree.overlap == 0`, thuyền rồng thoáng nước không chạm bậc/đá, ngân sách `<= 600k` tam giác).
+- [x] **Bước 4 — Dựng Mô Hình 3D Chi Tiết & 3 Vòng Tự Soi Khắt Khe (`r1 → r2 → r3`):**
+  - [x] Viết `bin\scripts\monuments\behadona_nilanda_real_parts.py` và cập nhật `assemble_behadona_nilanda.py` (giữ nguyên `behadona_nilanda_parts.py` cho bản cơ khí).
+  - [x] Render qua `GpuJobQueue` (`render_preview_card`) đủ 4 góc kiểm tra mỗi vòng: `CMP/OVL` góc hero + `TOP` thẳng đứng + `REAR` mặt hậu + `CLOSEUP` 1:1 bến thuyền/đầu thang/gốc cây; ghi bảng lỗi & sửa dứt điểm qua 3 vòng vào `ledger.md`.
+- [x] **Bước 5 — Lắp Bản Chính Thức & Nghiệm Thu `QA4_final` Trong `akunarch.exe`:**
+  - [x] Chạy `assemble_glb` qua `GpuJobQueue` (job `#585`) xuất `projects\behadona-nilanda\clockwork\behadona-nilanda.glb` (`13,10 MB` JPEG Draco, `303.668` tam giác duy nhất / `599.828` instanced, tuyệt đối không chạy KTX2).
+  - [x] Chạy toàn bộ test bản thật (`6/6`) + bản cơ khí (`13/13`) xanh 100 %.
+  - [x] Restore + reload `akunarch.exe` chụp 4 góc `QA4_final_{0,90,180,270}.png` kiểm đủ 4 mã băm `SHA-256` khác nhau + ghép `QA4_final_sheet.png`.
+- [x] **Bước 6 — Hoàn Tất Sổ Cái & Nhật Ký Vận Hành:**
+  - [x] Hoàn thiện `docs\redo\a3_behadona_nilanda\ledger.md` kèm bảng tự chấm trung thực và Ruling `R1–R4`.
+  - [x] Ghi `docs\ops\runs\2026-12-04_antigravity_redo-a3_behadona_nilanda.md` và cập nhật dòng đầu `NHAT_KY_TONG.md`.
