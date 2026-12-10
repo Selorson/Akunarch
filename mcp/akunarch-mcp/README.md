@@ -27,7 +27,9 @@ Antigravity: khai báo cùng lệnh stdio này (`command: node`, `args: ["--disa
 | `project_patch` | Sửa manifest bằng patch gộp sâu, trường không nhắc tới giữ nguyên |
 | `project_create` | Tạo dự án mới |
 | `project_import_file` | Nhập ảnh concept, `.glb` hoặc nhạc vào dự án |
-| `gpu_enqueue` / `gpu_wait` / `gpu_jobs` / `gpu_cancel` | Xếp, chờ, xem, huỷ job trong GpuJobQueue |
+| `gpu_enqueue` / `gpu_wait` / `gpu_jobs` / `gpu_cancel` | Xếp, chờ, xem, huỷ job trong GpuJobQueue (hỗ trợ Làn Remote Colab độc lập) |
+| `comfy_cloud_config` / `comfy_cloud_shutdown` | Cấu hình 1 chạm `URL#Token`, kiểm tra kết nối và tắt máy Colab tức thì |
+| `comfy_cloud_status` / `comfy_cloud_push_selected` | Đợt 2: tiến độ + số dư CU + việc chờ đẩy / chờ duyệt; đẩy đúng món đã chọn (TRELLIS.2 theo id, nén KTX2 theo đường dẫn), `dry_run` cho bảng ước tính CU. Không có chế độ đẩy tất cả; Gắn/Đúc lại do anh bấm trong app |
 | `ui_open_project` | Mở dự án trên giao diện, tuỳ chọn bật sân khấu 3D |
 | `ui_screenshot` | Chụp ảnh app → PNG (mặc định `E:\Akunarch\docs\p0\screenshots`) |
 | `cowriter_entity` / `cowriter_search` | Đọc Co-Writer, chỉ đọc |

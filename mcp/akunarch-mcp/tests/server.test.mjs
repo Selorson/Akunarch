@@ -9,12 +9,13 @@ const EXPECTED = [
 	'app_status',
 	'project_list', 'project_get', 'project_patch', 'project_create', 'project_import_file',
 	'gpu_enqueue', 'gpu_jobs', 'gpu_wait', 'gpu_cancel',
+	'comfy_cloud_config', 'comfy_cloud_shutdown', 'comfy_cloud_status', 'comfy_cloud_push_selected',
 	'ui_open_project', 'ui_screenshot',
 	'cowriter_entity', 'cowriter_search',
 	'selorson_audit', 'selorson_push_draft'
 ];
 
-test('server liệt kê đúng 16 tool và kiểm tham số bằng zod', async () => {
+test('server liệt kê đúng 20 tool (kèm Trạm Mây Colab Đợt 2) và kiểm tham số bằng zod', async () => {
 	const client = new Client({ name: 'test', version: '0' });
 	await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--disable-warning=ExperimentalWarning', SERVER] }));
 	try {
@@ -24,6 +25,12 @@ test('server liệt kê đúng 16 tool và kiểm tham số bằng zod', async (
 		const r = await client.callTool({ name: 'project_patch', arguments: { patch: {} } });
 		assert.equal(r.isError, true);
 		assert.match(JSON.stringify(r.content), /slug/);
+
+		const badTarget = await client.callTool({
+			name: 'comfy_cloud_config',
+			arguments: { target: 'invalid_lane' }
+		});
+		assert.equal(badTarget.isError, true);
 	} finally {
 		await client.close();
 	}

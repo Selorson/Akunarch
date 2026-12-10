@@ -5,7 +5,17 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { appStatus, connectApp, createSessionGetter } from './app.mjs';
 import { projectList, projectGet, projectPatch, projectCreate, projectImportFile, ASSET_KINDS } from './projects.mjs';
-import { gpuEnqueue, gpuJobs, gpuWait, gpuCancel } from './gpu.mjs';
+import {
+	gpuEnqueue,
+	gpuJobs,
+	gpuWait,
+	gpuCancel,
+	comfyCloudConfig,
+	comfyCloudShutdown,
+	comfyCloudStatus,
+	comfyCloudPushSelected,
+	redactMcpSecrets
+} from './gpu.mjs';
 import { uiOpenProject, uiScreenshot } from './ui.mjs';
 import { openCowriterRO, cowriterEntity, cowriterSearch } from './cowriter.mjs';
 import { selorsonAudit, selorsonPushDraft } from './selorson.mjs';
@@ -20,7 +30,7 @@ const run = (fn) => async (args) => {
 	try {
 		return await fn(args ?? {});
 	} catch (e) {
-		return { isError: true, content: [{ type: 'text', text: String(e?.message ?? e) }] };
+		return { isError: true, content: [{ type: 'text', text: redactMcpSecrets(e?.message ?? e) }] };
 	}
 };
 function withCowriter(fn) {
@@ -64,7 +74,7 @@ tool(
 
 tool(
 	'gpu_enqueue',
-	'Xếp job vào GpuJobQueue của app (một model một lúc). payload.mode chọn việc (vd assemble_glb, optimize_glb_runtime, render_intro_mp4, sculpt_hero_parts, probe).',
+	'Xếp job vào GpuJobQueue của app. Với comfy_workflow, đặt target="remote" để xếp cho Làn Colab: việc nằm chờ tới khi được chọn đẩy bằng comfy_cloud_push_selected (hoặc anh tick trong thẻ Trạm Mây).',
 	{ slug: z.string().nullable().optional(), worker_kind: z.enum(WORKER_KINDS), payload: Obj },
 	async ({ slug, worker_kind, payload }) => text(await gpuEnqueue(await app(), slug ?? null, worker_kind, payload))
 );
@@ -80,7 +90,42 @@ tool(
 tool('gpu_cancel', 'Huỷ job đang ở trạng thái queued hoặc running (thu hồi cả cây tiến trình con).', { job_id: z.number().int() }, async ({ job_id }) =>
 	text(await gpuCancel(await app(), job_id))
 );
+tool(
+	'comfy_cloud_config',
+	'Xem hoặc cập nhật cấu hình Trạm Mây Colab (hỗ trợ dán 1 chạm connection_input dạng https://...#token, chuyển target local|remote, bật/tắt auto_shutdown, và probe kiểm tra kết nối; luôn ẩn khóa thô).',
+	{
+		connection_input: z.string().optional(),
+		target: z.enum(['local', 'remote']).optional(),
+		remote_url: z.string().optional(),
+		token: z.string().optional(),
+		auto_shutdown: z.boolean().optional(),
+		probe: z.boolean().optional()
+	},
+	async (opts) => text(await comfyCloudConfig(await app(), opts))
+);
+tool(
+	'comfy_cloud_shutdown',
+	'Gửi POST /selorson/shutdown để sao lưu Outbox Google Drive và tắt máy ảo Colab ngay lập tức trong 5 giây.',
+	{ reason: z.string().optional(), force: z.boolean().optional() },
+	async ({ reason, force }) => text(await comfyCloudShutdown(await app(), { reason, force }))
+);
 
+tool(
+	'comfy_cloud_status',
+	'Trạng thái Trạm Mây: tiến độ lượt đang chạy (dò phiên/xin card/chờ anh cho phép Drive/nạp model/chạy/trả máy), số dư CU (refresh=true đọc lại, tối đa 1 lần/60 giây), việc TRELLIS.2 chờ đẩy và kết quả .glb chờ anh duyệt. Không trả token.',
+	{ refresh: z.boolean().optional() },
+	async ({ refresh }) => text(await comfyCloudStatus(await app(), { refresh: refresh ?? false }))
+);
+tool(
+	'comfy_cloud_push_selected',
+	'Đẩy đúng các món đã chọn lên Colab (job_ids việc TRELLIS.2 đang chờ và/hoặc ktx2_paths .glb JPEG cần nén; bản JPEG giữ ở _master/). Chế độ SSH tự bật cầu nối, dùng khóa chung với FilmForge. dry_run=true chỉ trả bảng xác nhận + ước tính CU. Luôn giữ lưu Google Drive (chỉ anh được chọn bỏ trong app). Không có chế độ đẩy tất cả; duyệt kết quả (Gắn/Đúc lại) là việc của anh trong app.',
+	{
+		job_ids: z.array(z.number().int().positive()).optional(),
+		ktx2_paths: z.array(z.string()).optional(),
+		dry_run: z.boolean().optional()
+	},
+	async (opts) => text(await comfyCloudPushSelected(await app(), opts))
+);
 tool(
 	'ui_open_project',
 	'Mở tab Dự án và chọn dự án; stage3d=true thì bật sân khấu 3D và chờ lên hình. variant="mechanism" chuyển sang bản cơ khí; seekSec dừng animation ở giây đó (assemble 0–24 s).',
