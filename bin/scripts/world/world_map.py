@@ -42,7 +42,7 @@ def colorize(H: np.ndarray, road: np.ndarray, grid_m: float) -> np.ndarray:
     return np.clip(rgb, 0, 255).astype(np.uint8)
 
 
-def render_map(hm: dict, houses, flycam: dict | None, out: Path, budget_lines: list[str], extra_flycams=(), title="Đại lục Akunalia — Bố cục v2 (sau Cổng Duyệt)") -> None:
+def render_map(hm: dict, houses, flycam: dict | None, out: Path, budget_lines: list[str], extra_flycams=(), title="Đại lục Akunalia — Bố cục v3 (nới bản đồ B0)") -> None:
     H, g, half = hm["h"], hm["grid_m"], hm["half"]
     n = H.shape[0]
     px = 1600
@@ -171,8 +171,8 @@ def budget(houses, hm) -> list[str]:
     H = hm["h"]
     return [
         "# Tỷ lệ",
-        f"2.304 × 2.304 m = 9 × 9 ô 256 m (ô [0,0] ở tâm)",
-        f"Lưới cao độ 2 m ({H.shape[0]}²), mỗi ô xuất 129×129",
+        f"{2 * L.HALF:,.0f} × {2 * L.HALF:,.0f} m = {L.CHUNK_MAX - L.CHUNK_MIN + 1} × {L.CHUNK_MAX - L.CHUNK_MIN + 1} ô 256 m (ô [0,0] ở tâm)".replace(",", "."),
+        f"Lưới cao độ 2 m ({H.shape[0]}²), mỗi ô xuất 65×65 cho app (bước 4 m)",
         f"Đất liền {(H > 0).mean() * 100:.0f}% · đáy biển {H.min():.0f} m · đỉnh {H.max():.0f} m",
         f"17 nhà bản thật = {tot_tris / 1e6:.2f} triệu tam giác, {tot_mb:.0f} MB GLB",
         "# Ngân sách bản gốc Blender (render offline)",
@@ -192,7 +192,7 @@ if __name__ == "__main__":
     ap.add_argument("--heightmap", default=str(L.WORLD_DIR / "data" / "heightmap_2m.npz"))
     ap.add_argument("--flycam", default=str(L.WORLD_DIR / "flycam" / "eryndor_test.json"))
     ap.add_argument("--extra-flycam", action="append", default=[str(L.WORLD_DIR / "flycam" / "khu9_ham.json")])
-    ap.add_argument("--out", default=str(L.DOCS_DIR / "ban_do_tong_the_v2.png"))
+    ap.add_argument("--out", default=str(L.DOCS_DIR / "ban_do_tong_the_v3.png"))
     a = ap.parse_args()
     houses = L.attach_bounds()
     hm = WH.load(Path(a.heightmap))

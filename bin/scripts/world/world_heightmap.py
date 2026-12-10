@@ -23,14 +23,32 @@ G_LIP = 1.15  # dốc tối đa mặt bắc sau giới hạn (49°)
 
 
 # ---------- nhiễu ----------
+# Lưới ngẫu nhiên neo theo toạ độ tuyệt đối của bản đồ 9x9 cũ (±1152 m), không theo mép lưới đang
+# dựng: nới bản đồ (B0, ledger R38) thì địa hình trong vùng cũ giữ nguyên, phần ngoài lấy luồng ngẫu nhiên riêng.
+LEGACY_HALF = 1152.0
+
+
+def _lattice(cell: float, rng_seed: int, ox: int, oy: int, w: int, h: int) -> np.ndarray:
+    lo = int(np.floor(-LEGACY_HALF / cell))
+    lw = int(np.floor(LEGACY_HALF / cell)) - lo + 2
+    legacy = np.random.default_rng(rng_seed).random((lw, lw)) * 2.0 - 1.0
+    if ox >= lo and oy >= lo and ox + w <= lo + lw and oy + h <= lo + lw:
+        return legacy[oy - lo : oy - lo + h, ox - lo : ox - lo + w]
+    lat = np.random.default_rng(rng_seed + 7919).random((h, w)) * 2.0 - 1.0
+    r0, r1 = max(oy, lo), min(oy + h, lo + lw)
+    c0, c1 = max(ox, lo), min(ox + w, lo + lw)
+    if r0 < r1 and c0 < c1:
+        lat[r0 - oy : r1 - oy, c0 - ox : c1 - ox] = legacy[r0 - lo : r1 - lo, c0 - lo : c1 - lo]
+    return lat
+
+
 def _value_noise(xs: np.ndarray, ys: np.ndarray, cell: float, rng_seed: int) -> np.ndarray:
-    rng = np.random.default_rng(rng_seed)
     gx, gy = xs / cell, ys / cell
     x0, y0 = np.floor(gx).astype(np.int64), np.floor(gy).astype(np.int64)
     fx, fy = gx - x0, gy - y0
-    ox, oy = x0.min(), y0.min()
-    w, h = x0.max() - ox + 2, y0.max() - oy + 2
-    lat = rng.random((h, w)) * 2.0 - 1.0
+    ox, oy = int(x0.min()), int(y0.min())
+    w, h = int(x0.max()) - ox + 2, int(y0.max()) - oy + 2
+    lat = _lattice(cell, rng_seed, ox, oy, w, h)
     ix, iy = x0 - ox, y0 - oy
     sx, sy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
     a = lat[iy, ix] + (lat[iy, ix + 1] - lat[iy, ix]) * sx

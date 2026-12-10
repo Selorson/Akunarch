@@ -19,8 +19,10 @@ WORLD_DIR = AKUNARCH / "world"
 DOCS_DIR = AKUNARCH / "docs" / "the-gioi-mo"
 
 CHUNK = 256.0
-CHUNK_MIN, CHUNK_MAX = -4, 4  # 9 x 9 ô
-HALF = CHUNK * (CHUNK_MAX - CHUNK_MIN + 1) / 2.0  # 1152 m
+# B0 (ledger R38): 9x9 -> 11x11 ô để dãy tuyết có chỗ cao lại mà mặt bắc vẫn thoải; giữ lưới vuông đối xứng
+# (mọi chỉ số lưới tính từ HALF) — phần mới ngoài bờ là biển, xuất ô bỏ qua ô toàn biển.
+CHUNK_MIN, CHUNK_MAX = -5, 5  # 11 x 11 ô
+HALF = CHUNK * (CHUNK_MAX - CHUNK_MIN + 1) / 2.0  # 1408 m
 GRID_M = 2.0  # lưới cao độ 2 m -> 129 điểm mỗi cạnh ô
 SEA_LEVEL = 0.0
 
@@ -115,8 +117,9 @@ class House:
 HOUSES: list[House] = [
     # Dãy tuyết phương Bắc
     # Q6 hạ dãy tuyết để mặt bắc thoải ra biển -> đế đặt lại theo R4 (trung vị thế đất mới quanh nhà), ledger R18
-    House("E4B", "singularity-mount-meru", "Quần Phong Tuyết Sơn Meru", "Dãy Tuyết Bắc", -330, 700, 175.0),
-    House("A1", "temple-of-zyberon", "Đền Ngũ Giác Zyberon & Tabaoki", "Dãy Tuyết Bắc", 250, 650, 210.0),
+    # B0 nới bản đồ -> dãy tuyết cao lại (đỉnh ~470 m) -> đế nâng theo R4 (vành đất quanh đế lệch < 25 m), ledger R38
+    House("E4B", "singularity-mount-meru", "Quần Phong Tuyết Sơn Meru", "Dãy Tuyết Bắc", -330, 700, 245.0),
+    House("A1", "temple-of-zyberon", "Đền Ngũ Giác Zyberon & Tabaoki", "Dãy Tuyết Bắc", 250, 650, 275.0),
     # Cổng Duyệt Q3: mặt đế 200 m (đáy đảo ~173 m), dưới là hồ núi + thác + biển mây
     House("A5", "sky-sanctum-spire", "Quần Đảo Bay Thiên Không", "Cao Nguyên Mây", 600, 470, 200.0, kind="floating"),
     # Đồi xanh Tây Bắc & vịnh bão
@@ -197,7 +200,7 @@ TUNNEL = {
 }
 
 # Mặt bắc dãy tuyết (Q6): thoải thành sườn băng xuống biển.
-NORTH_COAST_RY = 1075.0  # bán trục bắc của elip lục địa (cũ 950) -> có chỗ cho sườn thoải
+NORTH_COAST_RY = 1330.0  # bán trục bắc của elip lục địa (v1 950, v2 1075) — B0 nới bản đồ cho đỉnh cao lại (R38)
 NORTH_MAX_GRADE = 1.3  # dốc tối đa (tan) trên đoạn 10 m của cả mặt bắc (52°; v1 là 78–80°)
 NORTH_APRON_MAX_GRADE = 0.8  # phần bờ băng dưới 150 m: tối đa 39°
 

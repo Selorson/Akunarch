@@ -136,7 +136,7 @@ def tunnel_hide_mask(hm) -> np.ndarray:
 # (mã, tên, phong cách, điểm mong muốn (X, Y), số nhà)
 VILLAGES = [
     ("V1", "Làng Tuyết Chân Đèo", "tuyet", (40.0, 590.0), 9),
-    ("V2", "Thôn Đồi Xanh Avalon", "doi_xanh", (-560.0, 330.0), 10),
+    ("V2", "Thôn Đồi Xanh Avalon", "doi_xanh", (-580.0, 360.0), 10),  # B0: đồi quanh (-560, 330) dốc hơn sau nới bản đồ, chỉ còn 5 chỗ dựng nhà (R38)
     ("V3", "Làng Chài Vịnh Bão", "vinh_bao", (-830.0, 270.0), 8),
     ("V4", "Bến Nhà Sàn Behadona", "song", (95.0, -130.0), 10),
     ("V5", "Phố Phong Đỏ", "phong_do", (360.0, 120.0), 9),
