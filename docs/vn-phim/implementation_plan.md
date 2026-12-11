@@ -258,20 +258,20 @@ Thư mục: `E:\FilmForge\app`. Đầu giai đoạn đọc `store.rs` (`Project`
 - Đọc Kho cảnh: mở `%LOCALAPPDATA%\Akunarch\akunarch.db` **chỉ đọc** (`?mode=ro` + `PRAGMA query_only = ON`), chỉ lấy mục `duyet`/`khoa`.
 - Nộp clip vào kho: ghi `E:\Akunarch\library\inbox\<tên>\` (tệp + `meta.json` đúng khuôn Task 1.2), không ghi DB Akunarch.
 - `preview` tự ghép nháp: lấy tối đa 6 đoạn 2–3 giây đều nhau từ các part `segment` của tập kế.
-- [ ] Test: `reads_library_readonly` (ghi thử bị từ chối), `inbox_meta_matches_akunarch_schema`, `auto_preview_from_next_episode`, `total_duration` ~15 phút cảnh báo khi lệch ±30 % → PASS → commit.
+- [x] Test: `reads_library_readonly` (ghi thử bị từ chối), `inbox_meta_matches_akunarch_schema`, `auto_preview_from_next_episode`, `total_duration` ~15 phút cảnh báo khi lệch ±30 % → PASS → commit.
 
 ### Task 5.2: Xuất tập
 
 **Files:** Create `app/src-tauri/src/episode_export.rs`.
 - Dựng lệnh ffmpeg: nối part, giọng thoại tại `at_sec`, nhạc hạ khi có thoại (`sidechaincompress`), tổng `loudnorm` −14 LUFS (dùng hàm có sẵn trong `media.rs`), `1920×1080`, 24 khung/giây, `libx264 -crf 16 -preset slow`, AAC 320 kbps; xuất thêm `.vtt` VI và EN; tùy chọn SeedVR2 / FILM qua workflow sẵn có trong `workflows.rs`; tùy chọn bản 9:16 cắt giữa.
 - Hàng đợi chạy suốt đêm: mỗi part là một bước có dấu hoàn thành trên đĩa, chạy lại bỏ qua bước đã xong.
-- [ ] Test (chỉ dựng chuỗi lệnh và tệp `.vtt`, không chạy ffmpeg dài): `export_args_1080p24_crf16`, `ducking_filter_present_when_dialogue`, `vtt_formats_timestamps`, `resume_skips_done_parts` → PASS. Chạy thật 1 lần với 2 clip ngắn có sẵn (CPU, < 1 phút) để chắc ffmpeg nhận lệnh → commit.
+- [x] Test (chỉ dựng chuỗi lệnh và tệp `.vtt`, không chạy ffmpeg dài): `export_args_1080p24_crf16`, `ducking_filter_present_when_dialogue`, `vtt_formats_timestamps`, `resume_skips_done_parts` → PASS. Chạy thật 1 lần với 2 clip ngắn có sẵn (CPU, < 1 phút) để chắc ffmpeg nhận lệnh → commit.
 
 ### Task 5.3: Lên Selorson + cổng MCP FilmForge
 
 - Ô "Link YouTube" trong tập + nút "Gửi Nháp lên Selorson": tạo mục `/videos` Nháp với `video_path = link YouTube` (frontend Selorson đã nhận link YouTube trong `lib/video/video-utils.ts`). Bản desktop/Beta: nút "Đẩy tệp lên Beta" tải từng khúc (backend giới hạn 512 MB/lần; thêm đường nhận từng khúc ở backend Selorson nếu chưa có, chỉ bật ở Beta).
 - `E:\FilmForge\mcp\filmforge-mcp\` theo khuôn akunarch-mcp (CDP cổng **9242**): `episode_create`, `episode_get`, `episode_set_parts`, `library_list`, `episode_export_enqueue`, `episode_link_youtube_draft`.
-- [ ] Test MCP (giả `invoke`) + test link YouTube hợp lệ / không hợp lệ → PASS → commit → `/code-review` GĐ5 → `walkthrough.md`.
+- [x] Test MCP (giả `invoke`) + test link YouTube hợp lệ / không hợp lệ → PASS → commit → `/code-review` GĐ5 → `walkthrough.md`.
 
 ---
 

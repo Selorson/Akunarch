@@ -234,3 +234,63 @@ Lỗi thấy khi chạy thật và đã sửa: tiêu đề serif vỡ dấu ti�
 - `VNScenePlayer.svelte` (thế giới mở) giữ nguyên; bộ giải zip của trình chơi mới là bản riêng.
 - Dev server SvelteKit của frontend hỏng sẵn (`node:async_hooks`), nên chạy thử bằng bản build.
 - Postgres em bật để chạy test, xong đã tắt lại; DB test còn tài khoản/tập thử (bị xóa sạch mỗi lần chạy test).
+
+## Giai đoạn 5 · FilmForge: tập phim + cổng MCP (2026-12-11)
+
+### Commit (máy nhà, chưa push, không hot-swap)
+
+| Repo | Commit | Nội dung |
+|---|---|---|
+| FilmForge | `812f90f` | Task 5.1 · `episode.rs`: tập phim, Kho cảnh Akunarch chỉ đọc, nộp clip qua hộp thư, tự ghép giới thiệu tập sau, cảnh báo ±30 % |
+| FilmForge | `7f43454` | Task 5.2 · `episode_export.rs`: xuất 1080p24 CRF 16, hạ nhạc khi có thoại, −14 LUFS, `.vtt` VI/EN, 9:16, hàng đợi nền chạy tiếp được |
+| Selorson backend-v3 (`feature/vn-player`) | `dbec5c4` | Task 5.3 · `POST /admin/videos/local-file` (chép tệp phim theo luồng, luôn Nháp), 🚀 Alpha bỏ qua `videos-beta/` |
+| FilmForge | `a84e572` | Task 5.3 · `episode_publish.rs` (link YouTube Nháp, tệp Beta), hộp thoại 🎬 Tập phim, `mcp/filmforge-mcp` |
+| FilmForge | `ce49910` | Sửa 4 lỗi từ `/code-review` |
+| Akunarch | (commit này) | Ledger + nghiệm thu GĐ5 |
+
+### Kiểm thử
+
+- Trước khi làm: FilmForge `cargo test` toàn bộ xanh (mốc).
+- FilmForge `cargo test`: lib **22 đạt**, 2 bỏ qua (máy thật); mọi bộ tích hợp cũ vẫn xanh. Mới: `reads_library_readonly`, `inbox_meta_matches_akunarch_schema`, `auto_preview_from_next_episode`, `total_duration_warns_outside_30_percent`, `create_save_load_roundtrip_and_shared_parts`, `export_args_1080p24_crf16`, `ducking_filter_present_when_dialogue`, `vtt_formats_timestamps`, `resume_skips_done_parts`, `resolve_maps_library_and_project_and_reports_all_missing`, `youtube_links_valid` (9 dạng link), `youtube_links_invalid` (10 dạng, có `youtube.com.gia.vn`, Vimeo, đường dẫn tệp), `draft_body_is_always_draft`, `response_must_stay_draft`, + 3 test sau review. Mỗi test viết trước, chạy đỏ rồi mới cài đặt.
+- Máy thật (bỏ qua mặc định): đọc `akunarch.db` đang dùng ở chế độ chỉ đọc (kho hiện 0 mục đã duyệt, lệnh ghi bị từ chối); ffmpeg thật với 2 clip lavfi + 1 câu thoại + nhạc nền → 1920×1080, 24 khung/giây, 5,5 s, có tiếng, 1,6 s CPU, 9:16 ra 1080×1920, chạy lại bỏ qua 4/4 bước; độ ồn −14,8 LUFS (clip quá ngắn).
+- `npm run check` FilmForge: 0 lỗi, 0 cảnh báo.
+- `filmforge-mcp` `npm test`: **13 đạt** (giả `invoke`: mọi lệnh ghi xưng `mcp:`, chặn actor `app`/rỗng, `parts` phải là mảng, `episode_patch` gỡ trường lạ, lỗi link YouTube trả nguyên văn, cổng 9242, không tự tắt app đang mở, gọi được khi không có `withGlobalTauri`); server stdio liệt kê đủ 10 tool.
+- Selorson backend `cargo test` (Postgres bật tạm, DB `_test`): lib **90 đạt**, `api_tests` 31, `vn_api_tests` 6, `video_beta_tests` **2 đạt** (tệp 3 MB chép nhiều khúc khớp sha256, luôn Nháp dù gửi `is_active: true`, gửi lại kèm `video_id` sửa đúng mục, URL phát được kèm `Range` → 206; chặn người không phải admin, đuôi `.txt`, tệp ngoài vùng Studio → 403, tệp không có). Test API viết trước nhưng chạy sau khi có handler vì lúc đó Postgres đang tắt; lần chạy đầu đỏ thật (URL rơi về `general/`) và được sửa.
+
+### Chạy app thật (bản debug + vite, cổng CDP 9242, điều khiển qua hàm của `filmforge-mcp`)
+
+| Thử | Kết quả |
+|---|---|
+| Tạo `tap-900`, `tap-901` | Đủ 6 part, cảnh báo "Tập dài 0:00, lệch quá 30%…" |
+| `library_list` | Đọc kho thật chỉ đọc, 0 mục đã duyệt |
+| Đặt clip `ff_project` (bản xuất `V01_low.mp4` của 3 dự án có sẵn) | Tổng 4 s; tập 901 tổng 10 s |
+| Tự ghép giới thiệu tập 900 từ 901 | 4 đoạn 2,5 s rải đều trên 2 clip |
+| `episode_patch` gửi kèm `selorson_video_id: 7` | Phụ đề + 9:16 lưu, `selorson_video_id` vẫn `null` |
+| Đặt clip in 3 > out 1 | Từ chối "cần 0 ≤ in < out" |
+| Xuất | 4 bước (2 part + bản chính + 9:16): h264 1920×1080 24/1 ~11 Mb/s + AAC ~319 kb/s, 14,0 s; 9:16 1080×1920; `.en.vtt` đúng |
+| Xuất lại | Bỏ qua 4/4, 0 bước dựng |
+| Link Vimeo | "Link YouTube không hợp lệ: «https://vimeo.com/123»" |
+| Link `youtu.be/…` | Link lưu dạng chuẩn; gửi Selorson báo "Selorson Admin (Beta) đã mở chưa?" (Beta không chạy, **không đẩy thật**) |
+| Giao diện | `screenshots/filmforge-tap-phim-01.png` (danh sách tập, dòng thời gian), `-02.png` (giới thiệu tập sau, phụ đề, xuất "Xong", link YouTube) |
+
+Xong thì đóng bản debug, tắt vite, xóa `episodes/tap-900`, `tap-901` (luật #5 FilmForge). Không render H3/ComfyUI, không chạy GPU.
+
+### Review Focus của kế hoạch
+
+GĐ5 không chạm 5 mục Review Focus (đều thuộc VN). Điểm tương ứng phía phim: mục kho mất tệp / chưa duyệt / sai loại thì xuất bị chặn và báo **đủ mọi chỗ hỏng một lần** (test `resolve_maps_library_and_project_and_reports_all_missing`).
+
+### Code review (`/code-review`, mức medium) — 4 lỗi, đã sửa cả 4
+
+1. `auto_preview` panic `f64::clamp` khi clip dài 2–2,5 s làm tròn `out − (out − in)` xuống dưới `in` (vd 1,8–4,29) — test đỏ → xanh.
+2. Dừng một tập đang **chờ** xuất để trạng thái kẹt `queued`, nút Xuất mờ mãi — test đỏ → xanh.
+3. `queued` ghi sau khi job vào hàng có thể đè kết quả worker vừa ghi (job hỏng ngay) — giờ ghi trước.
+4. Gửi lại YouTube: mọi lỗi `PUT` đều tạo mục `/videos` mới (lỗi mạng sau khi máy chủ đã ghi → 2 mục trùng) — giờ chỉ khi Selorson báo `Not found` — test đỏ → xanh.
+
+### Điều cần biết / để sau
+
+- **Chưa gửi Selorson thật** (cả link YouTube lẫn tệp Beta): lần đầu anh bấm (Selorson Admin đang mở, Akunarch đã có token Selorson còn hạn) là lần thật đầu tiên; cổng nhận tệp đã chạy thật trong test API.
+- **SeedVR2 / FILM cho tập phim chưa nối** (ledger): xuất bị từ chối nếu bật, ô chọn mờ.
+- **Chưa đăng ký `filmforge-mcp`** cho Claude Code / Antigravity (sửa cấu hình MCP của anh, em hỏi trước): lệnh trong `E:\FilmForge\mcp\filmforge-mcp\README.md`.
+- Nộp clip vào kho (`library_submit_clip`) mới có lệnh IPC, chưa có nút; lớp chữ cổ ngữ sửa qua MCP `episode_patch`, chưa có bảng trên giao diện; chỉnh thứ tự bằng ↑/↓, chưa kéo thả.
+- Hạ nhạc khi có thoại mới kiểm bằng chuỗi lệnh + chạy ffmpeg, chưa nghe bằng tai với nhạc/giọng thật.
+- Postgres em bật để chạy test Selorson, xong đã tắt lại như cũ. Thêm cấu hình `filmforge-ui-dev` (vite 5173) vào `E:\Selorson-Ecosystem\.claude\launch.json`.
