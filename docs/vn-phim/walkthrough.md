@@ -290,7 +290,7 @@ GĐ5 không chạm 5 mục Review Focus (đều thuộc VN). Điểm tương ứ
 
 - **Chưa gửi Selorson thật** (cả link YouTube lẫn tệp Beta): lần đầu anh bấm (Selorson Admin đang mở, Akunarch đã có token Selorson còn hạn) là lần thật đầu tiên; cổng nhận tệp đã chạy thật trong test API.
 - **SeedVR2 / FILM cho tập phim chưa nối** (ledger): xuất bị từ chối nếu bật, ô chọn mờ.
-- **Chưa đăng ký `filmforge-mcp`** cho Claude Code / Antigravity (sửa cấu hình MCP của anh, em hỏi trước): lệnh trong `E:\FilmForge\mcp\filmforge-mcp\README.md`.
+- `filmforge-mcp` **đã đăng ký** 2026-12-11 (anh cho phép): Claude Code (cấp user, đã kết nối), Antigravity `~/.gemini/config/mcp_config.json`, Codex `~/.codex/config.toml` (ghi sẵn cùng `akunarch`, Codex chưa cài).
 - Nộp clip vào kho (`library_submit_clip`) mới có lệnh IPC, chưa có nút; lớp chữ cổ ngữ sửa qua MCP `episode_patch`, chưa có bảng trên giao diện; chỉnh thứ tự bằng ↑/↓, chưa kéo thả.
 - Hạ nhạc khi có thoại mới kiểm bằng chuỗi lệnh + chạy ffmpeg, chưa nghe bằng tai với nhạc/giọng thật.
 - Postgres em bật để chạy test Selorson, xong đã tắt lại như cũ. Thêm cấu hình `filmforge-ui-dev` (vite 5173) vào `E:\Selorson-Ecosystem\.claude\launch.json`.
