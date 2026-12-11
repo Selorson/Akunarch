@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản mẫu · Trường quay VN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Bảng màu lấy nguyên từ E:\Akunarch\app\ui\src\app.css */
+:root {
+  color-scheme: dark;
+  --obs-void: #080a0f; --obs-base: #0d1018; --obs-panel: #121723; --obs-card: #171e2d; --obs-elevated: #1e273a; --obs-hover: #253048;
+  --brass-primary: #d4a853; --brass-bright: #f2cb7c; --brass-muted: #9b7631;
+  --brass-line: rgba(212,168,83,.22); --brass-line-strong: rgba(242,203,124,.46); --brass-glow: rgba(212,168,83,.14);
+  --text-primary: #eef1f7; --text-secondary: #a9b3c7; --text-muted: #6e7991;
+  --cyan-arcane: #3bc9db; --emerald-ok: #40c057; --amber-warn: #fab005; --crimson-err: #fa5252;
+  --line: #222a3b;
+  --okita: #ff4d5e; --unikey: #ff8a3d; --dona: #ffd23f; --pha: #3fd9b0; --arya: #3aa8ff; --tom: #5b6cff; --fiora: #b36bff;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--obs-void); color: var(--text-primary); font-family: Inter, 'Segoe UI', system-ui, sans-serif; font-size: 13px; line-height: 1.45; overflow: hidden; }
+::-webkit-scrollbar { width: 7px; height: 7px; } ::-webkit-scrollbar-track { background: var(--obs-base); } ::-webkit-scrollbar-thumb { background: #2a3347; border-radius: 9px; }
+button { font: inherit; }
+
+.app { display: grid; grid-template-rows: 46px 1fr; height: 100vh; }
+.top { display: flex; align-items: center; gap: 14px; padding: 0 14px; background: var(--obs-base); border-bottom: 1px solid var(--brass-line); }
+.top .logo { color: var(--brass-bright); font-weight: 700; letter-spacing: .06em; font-size: 12px; }
+.crumb { color: var(--text-muted); font-size: 12.5px; }
+.crumb b { color: var(--text-primary); font-weight: 600; }
+.crumb span { margin: 0 6px; opacity: .5; }
+.top .sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--obs-card); color: var(--text-secondary); cursor: pointer; font-size: 12.5px; white-space: nowrap; }
+.btn:hover { border-color: var(--brass-line-strong); color: var(--text-primary); }
+.btn.primary { background: linear-gradient(180deg, #e0b766, #b88d3c); color: #17120a; border-color: #b88d3c; font-weight: 600; }
+.btn[disabled] { opacity: .4; cursor: not-allowed; filter: grayscale(.6); }
+.btn svg { width: 14px; height: 14px; }
+.sample { font-size: 11px; color: var(--amber-warn); border: 1px solid rgba(250,176,5,.35); border-radius: 99px; padding: 2px 9px; }
+
+.main { display: grid; grid-template-columns: 236px 1fr 340px; min-height: 0; }
+.col { min-height: 0; overflow: auto; }
+.left { background: var(--obs-panel); border-right: 1px solid var(--line); padding: 12px 10px; }
+.center { display: grid; grid-template-rows: 268px 1fr; min-height: 0; }
+.right { background: var(--obs-panel); border-left: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+h4 { margin: 0 0 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--text-muted); text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+h4 .count { margin-left: auto; letter-spacing: 0; font-weight: 500; color: var(--text-muted); }
+
+/* Cây Bộ → Tuyến → Tập */
+.tree { list-style: none; margin: 0 0 16px; padding: 0; }
+.tree li > .item { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 6px; color: var(--text-secondary); cursor: pointer; }
+.tree li > .item:hover { background: var(--obs-hover); }
+.tree li > .item.on { background: var(--brass-glow); color: var(--brass-bright); box-shadow: inset 2px 0 0 var(--brass-primary); }
+.tree ul { list-style: none; margin: 0; padding-left: 14px; border-left: 1px solid var(--line); margin-left: 12px; }
+.tree .ico { width: 14px; height: 14px; flex: none; opacity: .8; }
+.tree .meta { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+.tree .muted > .item { opacity: .45; cursor: default; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.st-nhap { background: #7b859b; } .st-duyet { background: var(--emerald-ok); } .st-khoa { background: var(--brass-primary); }
+
+.canon { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--obs-base); }
+.canon .row { display: grid; grid-template-columns: 34px 1fr 26px; gap: 8px; align-items: start; padding: 8px 9px; border-top: 1px solid var(--line); font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+.canon .row:first-child { border-top: none; }
+.canon .row:hover { background: var(--obs-hover); }
+.canon .id { font-family: var(--font-mono); font-size: 11px; color: var(--brass-bright); padding-top: 1px; }
+.canon .tl { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); text-align: right; }
+.canon .row.bad .id { color: var(--crimson-err); }
+.canon-foot { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+
+/* Sơ đồ nhánh */
+.graph { position: relative; background: radial-gradient(ellipse at 50% 0%, #121a2a 0%, var(--obs-base) 70%); border-bottom: 1px solid var(--line); overflow: hidden; }
+.graph .bar { position: absolute; top: 10px; left: 14px; right: 14px; display: flex; align-items: center; gap: 12px; z-index: 1; }
+.graph .legend { display: flex; gap: 12px; margin-left: auto; font-size: 11px; color: var(--text-muted); }
+.graph .legend span { display: inline-flex; align-items: center; gap: 5px; }
+.graph > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gnode { cursor: pointer; }
+.gnode rect.box { fill: var(--obs-card); stroke: #313b52; stroke-width: 1.2; }
+.gnode.sel rect.box { stroke: var(--brass-bright); stroke-width: 2; filter: drop-shadow(0 0 6px rgba(242,203,124,.35)); }
+.gnode.err rect.box { stroke: var(--crimson-err); }
+.gnode text { font-family: Inter, sans-serif; font-size: 11px; fill: var(--text-secondary); }
+.gnode text.id { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--text-muted); }
+
+/* Thẻ câu thoại */
+.cards { overflow: auto; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 8px; }
+.cards-head { display: flex; align-items: center; gap: 10px; position: sticky; top: -12px; padding: 10px 0 6px; margin-top: -10px; background: var(--obs-void); z-index: 1; }
+.filters { display: flex; gap: 5px; margin-left: auto; }
+.chip { font-size: 11.5px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--text-secondary); background: var(--obs-card); }
+.chip.on { border-color: var(--brass-line-strong); color: var(--brass-bright); }
+.card { display: grid; grid-template-columns: 92px 1fr 190px; gap: 12px; padding: 10px 12px; background: var(--obs-card); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; position: relative; }
+.card:hover { border-color: #33405a; }
+.card.sel { border-color: var(--brass-line-strong); box-shadow: 0 0 0 1px var(--brass-line-strong), 0 6px 24px rgba(0,0,0,.35); }
+.card.khoa { background: linear-gradient(180deg, rgba(212,168,83,.06), transparent 60%), var(--obs-card); }
+.card .left-meta { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: var(--text-muted); }
+.card .nid { font-family: var(--font-mono); color: var(--text-secondary); font-size: 11.5px; }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 8px; border-radius: 99px; width: fit-content; font-weight: 500; }
+.badge.nhap { background: rgba(123,133,155,.15); color: #b9c1d2; }
+.badge.duyet { background: rgba(64,192,87,.14); color: #6fdc83; }
+.badge.khoa { background: rgba(212,168,83,.16); color: var(--brass-bright); }
+.ms { font-family: var(--font-mono); font-size: 10.5px; color: var(--brass-bright); border: 1px solid var(--brass-line-strong); border-radius: 4px; padding: 1px 6px; width: fit-content; }
+.ms.bad { color: var(--crimson-err); border-color: rgba(250,82,82,.5); }
+.card .body { min-width: 0; }
+.speaker { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 12.5px; color: var(--c, var(--text-secondary)); }
+.speaker .expr { font-weight: 400; font-size: 11.5px; color: var(--text-muted); }
+.card .vi { margin: 4px 0 3px; color: var(--text-primary); font-size: 13.5px; }
+.card .en { color: var(--text-muted); font-size: 12px; font-style: italic; }
+.card .en.none { font-style: normal; opacity: .7; }
+.choices { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.choice { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); padding: 4px 8px; border-left: 2px solid var(--brass-muted); background: rgba(212,168,83,.05); border-radius: 0 6px 6px 0; }
+.choice .to { margin-left: auto; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
+.eff { font-family: var(--font-mono); font-size: 10.5px; padding: 0 6px; border-radius: 4px; background: rgba(63,217,176,.12); color: var(--pha); }
+.eff.neg { background: rgba(250,82,82,.12); color: #ff8b8b; }
+.req { font-size: 10.5px; color: var(--amber-warn); }
+.card .side { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--text-muted); border-left: 1px dashed var(--line); padding-left: 12px; }
+.kind { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.kind svg { width: 14px; height: 14px; color: var(--cyan-arcane); }
+.actors { display: flex; flex-wrap: wrap; gap: 4px; }
+.actor { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); color: var(--c); }
+.actor.holo { background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 35%, transparent); }
+.voice { display: inline-flex; align-items: center; gap: 5px; }
+.voice.ok { color: #6fdc83; } .voice.stale { color: var(--amber-warn); } .voice.none { color: var(--text-muted); }
+.end { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; width: fit-content; }
+.end.true { background: rgba(242,203,124,.15); color: var(--brass-bright); }
+.end.bad { background: rgba(250,82,82,.14); color: #ff8b8b; }
+.lockmark { position: absolute; top: 9px; right: 10px; color: var(--brass-primary); }
+
+/* Bên phải */
+.panel { background: var(--obs-base); border: 1px solid var(--line); border-radius: 10px; padding: 11px; }
+.stage { position: relative; height: 150px; border-radius: 8px; overflow: hidden; background: center / cover url('../../../concepts/great_houses_locked_3d/concept_house_e3_kyoto_shrine_real_hero.jpg'); }
+.stage::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.1), rgba(4,6,10,.55)); }
+.slots { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); z-index: 1; padding: 14px 10px 8px; gap: 8px; }
+.slotbox { border: 1px dashed rgba(255,255,255,.22); border-radius: 30px 30px 6px 6px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 6px; font-size: 10.5px; color: var(--text-secondary); text-align: center; }
+.slotbox.filled { border: 1.5px solid var(--c); background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--c) 30%, transparent), transparent 75%); color: var(--c); box-shadow: inset 0 0 18px color-mix(in srgb, var(--c) 25%, transparent); }
+.slotbox.nomodel { border-color: rgba(250,176,5,.5); color: var(--amber-warn); background: rgba(10,12,18,.55); }
+.slotbox b { font-size: 11.5px; }
+.stage-tools { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.field { display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: center; margin-top: 7px; font-size: 12px; color: var(--text-muted); }
+.field .v { background: var(--obs-card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--text-primary); min-height: 28px; display: flex; align-items: center; gap: 6px; }
+.field .v.ta { min-height: 52px; align-items: flex-start; line-height: 1.45; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg span { padding: 4px 9px; font-size: 11.5px; color: var(--text-secondary); border-left: 1px solid var(--line); }
+.seg span:first-child { border-left: none; }
+.seg span.on { background: var(--brass-glow); color: var(--brass-bright); }
+.switch { width: 30px; height: 17px; border-radius: 99px; background: #2a3347; position: relative; flex: none; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #8a93a8; transition: .2s; }
+.switch.on { background: color-mix(in srgb, var(--c, var(--brass-primary)) 55%, #1a1f2b); }
+.switch.on::after { left: 15px; background: #fff; }
+.review { display: flex; gap: 6px; margin-top: 10px; }
+.review .btn { flex: 1; justify-content: center; }
+
+.lint .issue { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: start; padding: 7px 6px; border-top: 1px solid var(--line); font-size: 12px; cursor: pointer; border-radius: 4px; }
+.lint .issue:first-of-type { border-top: none; }
+.lint .issue:hover { background: var(--obs-hover); }
+.lint .issue code { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); display: block; }
+.lint .issue .go { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
+.lint .e { color: var(--crimson-err); } .lint .w { color: var(--amber-warn); }
+.lint .sum { display: flex; gap: 10px; font-size: 11.5px; margin-bottom: 4px; }
+.pack-note { font-size: 11.5px; color: var(--text-muted); margin-top: 8px; display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-book" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M6 3v18M6 9h6a4 4 0 0 1 4 4v8"/></symbol>
+    <symbol id="i-ep" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 6h13v12H3zM16 10l5-3v10l-5-3"/></symbol>
+    <symbol id="i-stage" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="i-manga" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 4h18v16H3zM3 12h9M12 4v16M12 9l9 5"/></symbol>
+    <symbol id="i-voice" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 5v14l11-7z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 19V5m0 0-6 6m6-6 6 6"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <header class="top">
+    <span class="logo">AKUNARCH</span>
+    <span class="crumb">Trường quay VN<span>›</span>Akunalia<span>›</span>Tuyến chính<span>›</span><b>Tập mẫu</b></span>
+    <span class="sample">dữ liệu mẫu · câu chữ chỉ để xem bố cục</span>
+    <span class="sp"></span>
+    <button class="btn"><svg><use href="#i-play"/></svg>Xem thử chơi</button>
+    <button class="btn"><svg><use href="#i-check"/></svg>Kiểm tuyến</button>
+    <button class="btn primary" disabled title="Còn 1 lỗi kiểm tuyến"><svg><use href="#i-box"/></svg>Đóng gói</button>
+    <button class="btn" disabled><svg><use href="#i-up"/></svg>Đẩy Nháp Selorson</button>
+  </header>
+
+  <div class="main">
+    <!-- ===== Cột trái: cây + mốc canon ===== -->
+    <aside class="col left">
+      <h4>Bộ · Tuyến · Tập</h4>
+      <ul class="tree">
+        <li><div class="item"><svg class="ico"><use href="#i-book"/></svg>Akunalia<span class="meta">7 người</span></div>
+          <ul>
+            <li><div class="item"><svg class="ico"><use href="#i-route"/></svg>Tuyến chính<span class="meta">chinh</span></div>
+              <ul>
+                <li><div class="item"><span class="dot st-khoa"></span>Chương 1<span class="meta">🔒</span></div></li>
+                <li><div class="item"><span class="dot st-khoa"></span>Chương 2<span class="meta">🔒</span></div></li>
+                <li><div class="item"><span class="dot st-duyet"></span>Chương 3<span class="meta">duyệt</span></div></li>
+                <li><div class="item"><span class="dot st-nhap"></span>Chương 4<span class="meta">nháp</span></div></li>
+                <li><div class="item on"><span class="dot st-nhap"></span>Tập mẫu<span class="meta">9 câu</span></div></li>
+                <li class="muted"><div class="item"><svg class="ico"><use href="#i-ep"/></svg>+ Tập mới từ chương</div></li>
+              </ul>
+            </li>
+            <li class="muted"><div class="item"><svg class="ico"><use href="#i-route"/></svg>6 tuyến nhân vật<span class="meta">để sau</span></div></li>
+          </ul>
+        </li>
+      </ul>
+
+      <h4>Mốc canon · chương này<span class="count">3 mốc</span></h4>
+      <div class="canon" id="canon"></div>
+      <div class="canon-foot">Mốc khai báo theo chương, mọi tuyến dùng chung. Kết thật phải đi qua đủ mốc, đúng thứ tự.</div>
+    </aside>
+
+    <!-- ===== Giữa: sơ đồ nhánh + thẻ câu ===== -->
+    <section class="center">
+      <div class="graph">
+        <div class="bar">
+          <h4 style="margin:0">Sơ đồ nhánh</h4>
+          <div class="legend">
+            <span><span class="dot st-nhap"></span>Nháp</span>
+            <span><span class="dot st-duyet"></span>Đã duyệt</span>
+            <span><span class="dot st-khoa"></span>Đã khóa</span>
+            <span><svg width="10" height="10" viewBox="-6 -6 12 12"><rect x="-4" y="-4" width="8" height="8" transform="rotate(45)" fill="#d4a853"/></svg>Mốc canon</span>
+          </div>
+        </div>
+        <svg id="graph" viewBox="0 0 1000 268" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="cards" id="cards">
+        <div class="cards-head">
+          <h4 style="margin:0">Câu thoại</h4>
+          <div class="filters"><span class="chip on">Tất cả 9</span><span class="chip">Nháp 5</span><span class="chip">Đã duyệt 2</span><span class="chip">Đã khóa 2</span><span class="chip">Có lỗi 1</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Phải: sân khấu + biên tập + kiểm tuyến ===== -->
+    <aside class="col right" id="right"></aside>
+  </div>
+</div>
+
+<script>
+const CAST = {
+  okita: ['Okita', 'var(--okita)', false], unikey: ['Unikey', 'var(--unikey)', false], dona: ['Dona', 'var(--dona)', false],
+  pha: ['Pha', 'var(--pha)', true], arya: ['Arya', 'var(--arya)', false], tom: ['Tom', 'var(--tom)', false], fiora: ['Fiora', 'var(--fiora)', false],
+};
+const CANON = [
+  { id: 'M1', text: 'Cả nhóm có mặt ở sân đền lúc rạng đông', tl: 'D1' },
+  { id: 'M2', text: 'Pha kể điều đã thấy qua Viên Đá', tl: 'D1' },
+  { id: 'M3', text: 'Cả nhóm quyết định lên đường', tl: 'D1' },
+];
+const KIND = { clip: ['i-clip', 'Clip'], stage3d: ['i-stage', 'Sân khấu 3D'], manga: ['i-manga', 'Manga'] };
+// node: id, status, speaker, expr, vi, en, ms, kind, actors[[id, slot, holo]], voice(ok|stale|none), next, choices, end, x, y, err
+const NODES = [
+  { id: 'n01', st: 'khoa', sp: null, vi: 'Gió từ phía núi thổi qua sân đền, mang theo mùi khói nhang còn sót lại hồi đêm.', en: 'Wind from the mountains swept across the shrine yard…', ms: 'M1', kind: 'clip', actors: [], voice: 'ok', next: 'n02', x: 70, y: 150 },
+  { id: 'n02', st: 'khoa', sp: 'fiora', ex: 'lo lắng', vi: 'Cậu đứng đây lâu chưa? Tay lạnh hết rồi kìa.', en: 'How long have you been standing here? Your hands are freezing.', kind: 'stage3d', actors: [['fiora', 'left', false], ['pha', 'right', false]], voice: 'ok', next: 'n03', x: 180, y: 150 },
+  { id: 'n03', st: 'duyet', sp: 'pha', ex: 'trầm', vi: 'Từ lúc trời còn tối. Mình đếm được ba lần tiếng chuông, rồi thôi không đếm nữa.', en: '', kind: 'stage3d', actors: [['fiora', 'left', false], ['pha', 'right', false]], voice: 'stale', next: 'n04', x: 290, y: 150 },
+  { id: 'n04', st: 'nhap', sp: 'tom', ex: 'cười gượng', vi: 'Đừng có nói kiểu đó. Nghe như cậu vừa thấy chuyện gì ghê lắm.', en: '', kind: 'stage3d', actors: [['tom', 'left', false], ['pha', 'center', false]], voice: 'ok', next: 'n05', x: 400, y: 150 },
+  { id: 'n05', st: 'nhap', sp: 'pha', ex: 'nhìn xa', vi: 'Ánh sáng mình thấy hồi nãy… nó không phải của thời này.', en: '', ms: 'M2', kind: 'stage3d', actors: [["fiora", "left", false], ["pha", "center", true]], voice: "none", x: 510, y: 150,
+    choices: [
+      { label: '“Mình tin cậu. Đi thôi.”', to: 'n06', eff: [['pha', +1]] },
+      { label: '“Khoan, kể cho mình nghe cậu thấy gì đã.”', to: 'n07', eff: [['pha', +2]] },
+      { label: '“Lần trước cậu cũng nói vậy.”', to: 'n08', eff: [['pha', -2]], req: 'Pha ≥ 40' },
+    ] },
+  { id: 'n06', st: 'nhap', sp: 'pha', ex: 'mỉm cười', vi: 'Ừ. Lần này mình đi trước.', en: '', kind: 'stage3d', actors: [['pha', 'center', false]], voice: 'none', next: 'n09', x: 640, y: 70 },
+  { id: 'n07', st: 'duyet', sp: null, vi: 'Viên Đá trong tay Pha sáng lên một nhịp, rồi tắt.', en: '', kind: 'manga', actors: [], voice: 'ok', next: 'n09', x: 640, y: 150, err: 'asset_missing' },
+  { id: 'n08', st: 'nhap', sp: 'pha', ex: 'lạnh', vi: 'Vậy thì cậu cứ ở lại đây mà đếm chuông.', en: '', kind: 'stage3d', actors: [['pha', 'center', false]], voice: 'none', x: 640, y: 230, end: 'bad', endTitle: 'Tiếng chuông thứ tư' },
+  { id: 'n09', st: 'nhap', sp: null, vi: 'Cả nhóm rời sân đền khi mặt trời vừa lên khỏi rặng núi.', en: '', ms: 'M3', kind: 'clip', actors: [], voice: 'none', x: 790, y: 110, end: 'true', endTitle: 'Kết thật tập' },
+];
+const LINT = [
+  { sev: 'e', code: 'asset_missing', node: 'n07', msg: 'Khung Manga trỏ tới mục kho không còn tồn tại' },
+  { sev: 'w', code: 'voice_stale', node: 'n03', msg: 'Câu đã sửa chữ sau khi lồng giọng, giọng cũ sẽ bị bỏ khỏi gói' },
+  { sev: 'w', code: 'voice_missing', node: 'n05', msg: 'Chưa lồng giọng (5 câu)' },
+  { sev: 'w', code: 'asset_not_approved', node: 'n09', msg: 'Clip kết tập còn ở trạng thái Nháp trong Kho cảnh' },
+];
+const ST = { nhap: 'Nháp', duyet: 'Đã duyệt', khoa: 'Đã khóa 🔒' };
+const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
+let sel = 'n05';
+
+document.getElementById('canon').innerHTML = CANON.map(m =>
+  `<div class="row" data-ms="${m.id}"><span class="id">${m.id}</span><span>${m.text}</span><span class="tl">${m.tl}</span></div>`).join('');
+
+function graph() {
+  const W = 92, H = 40, edges = [];
+  for (const n of NODES) {
+    if (n.next) edges.push([n, byId[n.next], null]);
+    (n.choices || []).forEach((c, i) => edges.push([n, byId[c.to], i]));
+  }
+  const path = (a, b) => {
+    const x1 = a.x + W / 2, y1 = a.y, x2 = b.x - W / 2, y2 = b.y, mx = (x1 + x2) / 2;
+    return `M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+  };
+  let s = `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#4a5672"/></marker>
+    <marker id="arrC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#d4a853"/></marker></defs>`;
+  s += edges.map(([a, b, ci]) => `<path d="${path(a, b)}" fill="none" stroke="${ci === null ? '#3a4560' : '#9b7631'}" stroke-width="1.6" ${ci === null ? '' : 'stroke-dasharray="4 3"'} marker-end="url(#${ci === null ? 'arr' : 'arrC'})"/>`).join('');
+  s += NODES.map(n => {
+    const col = n.sp ? getComputedStyle(document.documentElement).getPropertyValue('--' + n.sp) : '#6e7991';
+    const stc = { nhap: '#7b859b', duyet: '#40c057', khoa: '#d4a853' }[n.st];
+    const endStroke = n.end === 'bad' ? '#fa5252' : n.end === 'true' ? '#f2cb7c' : null;
+    return `<g class="gnode ${n.id === sel ? 'sel' : ''} ${n.err ? 'err' : ''}" data-id="${n.id}" transform="translate(${n.x - W / 2} ${n.y - H / 2})">
+      <rect class="box" width="${W}" height="${H}" rx="8" ${endStroke ? `style="stroke:${endStroke}"` : ''}/>
+      <rect width="4" height="${H - 12}" x="0" y="6" rx="2" fill="${col}"/>
+      <circle cx="${W - 9}" cy="9" r="3.5" fill="${stc}"/>
+      <text class="id" x="11" y="15">${n.id}${n.st === 'khoa' ? ' 🔒' : ''}</text>
+      <text x="11" y="31" style="fill:${n.sp ? col : '#8f99ae'}">${n.end ? (n.end === 'true' ? '★ kết thật' : '✕ kết xấu') : n.sp ? CAST[n.sp][0] : 'dẫn cảnh'}</text>
+      ${n.ms ? `<g transform="translate(${W / 2} -1)"><rect x="-6" y="-6" width="12" height="12" transform="rotate(45)" fill="#d4a853"/><text x="10" y="-6" style="fill:#f2cb7c;font-size:10px;font-family:JetBrains Mono">${n.ms}</text></g>` : ''}
+      ${n.err ? `<text x="${W - 4}" y="${H + 13}" text-anchor="end" style="fill:#fa5252;font-size:10px">● lỗi</text>` : ''}
+    </g>`;
+  }).join('');
+  const g = document.getElementById('graph');
+  g.innerHTML = s;
+  g.querySelectorAll('.gnode').forEach(el => el.onclick = () => select(el.dataset.id, true));
+}
+
+function actorChips(actors) {
+  return actors.map(([id, , holo]) => `<span class="actor ${holo ? 'holo' : ''}" style="--c:${CAST[id][1]}">${CAST[id][0]}${holo ? ' · holo' : ''}</span>`).join('') || '<span>không ai trên sân khấu</span>';
+}
+const VOICE = { ok: ['ok', 'Có giọng'], stale: ['stale', 'Giọng lỗi thời'], none: ['none', 'Chưa lồng giọng'] };
+
+function cards() {
+  const wrap = document.getElementById('cards');
+  wrap.querySelectorAll('.card').forEach(c => c.remove());
+  wrap.insertAdjacentHTML('beforeend', NODES.map(n => {
+    const sp = n.sp ? `<div class="speaker" style="--c:${CAST[n.sp][1]}">${CAST[n.sp][0]}<span class="expr">· ${n.ex}</span></div>` : `<div class="speaker" style="--c:var(--text-muted)">Dẫn cảnh</div>`;
+    const ch = n.choices ? `<div class="choices">${n.choices.map(c => `<div class="choice">${c.label} ${c.eff.map(([who, d]) => `<span class="eff ${d < 0 ? 'neg' : ''}">${CAST[who][0]} ${d > 0 ? '+' : ''}${d}</span>`).join('')} ${c.req ? `<span class="req">cần ${c.req}</span>` : ''}<span class="to">→ ${c.to}</span></div>`).join('')}</div>` : '';
+    const [k1, k2] = KIND[n.kind];
+    const [vc, vt] = VOICE[n.voice];
+    return `<div class="card ${n.st} ${n.id === sel ? 'sel' : ''}" data-id="${n.id}">
+      ${n.st === 'khoa' ? '<svg class="lockmark" width="14" height="14"><use href="#i-lock"/></svg>' : ''}
+      <div class="left-meta"><span class="nid">${n.id}</span><span class="badge ${n.st}">${ST[n.st]}</span>${n.ms ? `<span class="ms">◆ ${n.ms}</span>` : ''}${n.end ? `<span class="end ${n.end}">${n.end === 'true' ? '★ ' : '✕ '}${n.endTitle}</span>` : ''}</div>
+      <div class="body">${sp}<div class="vi">${n.vi}</div><div class="en ${n.en ? '' : 'none'}">${n.en || 'EN: chưa dịch (dịch sau khi anh chốt bản Việt)'}</div>${ch}</div>
+      <div class="side"><span class="kind"><svg><use href="#${k1}"/></svg>${k2}${n.err ? ' <span style="color:var(--crimson-err)">· mục kho mất</span>' : ''}</span><div class="actors">${actorChips(n.actors)}</div><span class="voice ${vc}"><svg width="13" height="13"><use href="#i-voice"/></svg>${vt}</span>${n.next ? `<span style="font-family:var(--font-mono);font-size:10.5px">tiếp → ${n.next}</span>` : ''}</div>
+    </div>`;
+  }).join(''));
+  wrap.querySelectorAll('.card').forEach(el => el.onclick = () => select(el.dataset.id, false));
+}
+
+function right() {
+  const n = byId[sel];
+  const slots = ['left', 'center', 'right'].map(slot => {
+    const a = n.actors.find(x => x[1] === slot);
+    if (!a) return `<div class="slotbox">${slot === 'left' ? 'trái' : slot === 'center' ? 'giữa' : 'phải'}<br>trống</div>`;
+    const [id, , holo] = a, [name, col, hasModel] = CAST[id];
+    if (!hasModel) return `<div class="slotbox nomodel" style="--c:${col}"><b>${name}</b>chưa có mô hình</div>`;
+    return `<div class="slotbox filled" style="--c:${col}"><b>${name}</b>${holo ? 'hologram bật' : 'mô hình .glb'}</div>`;
+  }).join('');
+  const kinds = Object.entries(KIND).map(([k, [, t]]) => `<span class="${k === n.kind ? 'on' : ''}">${t}</span>`).join('');
+  const holoRows = n.actors.map(([id, , holo]) => `<div class="field"><span>${CAST[id][0]}</span><span class="v" style="justify-content:space-between">hologram<span class="switch ${holo ? 'on' : ''}" style="--c:${CAST[id][1]}"></span></span></div>`).join('');
+  const locked = n.st === 'khoa';
+  const errs = LINT.filter(i => i.sev === 'e').length, warns = LINT.length - errs;
+  document.getElementById('right').innerHTML = `
+    <div class="panel">
+      <h4>Sân khấu · ${n.id}<span class="count">${KIND[n.kind][1]}</span></h4>
+      <div class="stage"><div class="slots">${slots}</div></div>
+      <div class="stage-tools"><span class="btn">Đổi nền</span><span class="btn">Tư thế</span><span class="btn">Chuyển cảnh: mờ dần</span></div>
+    </div>
+    <div class="panel">
+      <h4>Biên tập câu<span class="count">${locked ? '🔒 khóa, AI không sửa được' : n.st === 'duyet' ? 'AI sửa thì về Nháp' : 'Nháp'}</span></h4>
+      <div class="field"><span>Người nói</span><span class="v">${n.sp ? `<span class="dot" style="background:${CAST[n.sp][1]}"></span>${CAST[n.sp][0]} · ${n.ex}` : 'Dẫn cảnh'}</span></div>
+      <div class="field"><span>Kiểu cảnh</span><span class="seg">${kinds}</span></div>
+      <div class="field"><span>Câu (VI)</span><span class="v ta">${n.vi}</span></div>
+      <div class="field"><span>Mốc canon</span><span class="v">${n.ms ? `<span class="ms">◆ ${n.ms}</span> ${CANON.find(m => m.id === n.ms).text}` : '<span style="color:var(--text-muted)">không gắn</span>'}</span></div>
+      ${holoRows}
+      <div class="review">
+        ${locked ? '<span class="btn">Mở khóa</span>' : '<span class="btn">Duyệt</span><span class="btn">Khóa 🔒</span>'}
+        <span class="btn"><svg><use href="#i-voice"/></svg>Lồng câu này</span>
+      </div>
+    </div>
+    <div class="panel lint">
+      <h4>Kiểm tuyến</h4>
+      <div class="sum"><span class="e">● ${errs} lỗi</span><span class="w">● ${warns} cảnh báo</span></div>
+      ${LINT.map(i => `<div class="issue" data-id="${i.node}"><span class="${i.sev}">●</span><span>${i.msg}<code>${i.code}</code></span><span class="go">${i.node} ›</span></div>`).join('')}
+      <div class="pack-note"><svg width="13" height="13" style="color:var(--crimson-err)"><use href="#i-box"/></svg>Đóng gói bị chặn tới khi hết lỗi</div>
+    </div>`;
+  document.querySelectorAll('.lint .issue').forEach(el => el.onclick = () => select(el.dataset.id, true));
+}
+
+function select(id, scroll) {
+  sel = id;
+  graph(); cards(); right();
+  if (scroll) document.querySelector(`.card[data-id="${id}"]`).scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+document.querySelectorAll('.canon .row').forEach(el => el.onclick = () => select(NODES.find(n => n.ms === el.dataset.ms).id, true));
+const h = location.hash.slice(1);
+select(byId[h] ? h : 'n05', false);
+</script>
+</body>
+</html>
