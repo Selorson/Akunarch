@@ -166,6 +166,37 @@ def _resolve_hf_snapshot(repo_folder_name: str) -> str | None:
     return str(snaps[0]) if snaps else None
 
 
+# Tham số của `OmniVoice.generate()` (và `OmniVoiceGenerationConfig`) mà hồ sơ giọng được gửi qua `extra`.
+OMNIVOICE_EXTRA_KEYS = {
+    "language", "instruct", "duration", "normalize_text", "num_step", "guidance_scale", "t_shift",
+    "layer_penalty_factor", "position_temperature", "class_temperature", "denoise", "preprocess_prompt",
+    "postprocess_output", "audio_chunk_duration", "audio_chunk_threshold", "pad_duration", "fade_duration",
+}
+
+
+def _omnivoice_kwargs(item: dict) -> dict:
+    """Đối số `model.generate()` cho 1 câu: có giọng mẫu thì nhái giọng, không thì Voice Design theo `voice`.
+    Phòng giọng VN gửi thêm `lang="vi"`, `speed`, `extra` (`seed` xử lý riêng bằng `torch.manual_seed`)."""
+    text = str(item.get("text", "")).strip()
+    ref_audio = str(item.get("ref_audio", "")).strip()
+    ref_text = str(item.get("ref_text", "")).strip()
+    if ref_audio and Path(ref_audio).is_file():
+        kwargs = {"text": text, "ref_audio": ref_audio, "num_step": 24}
+        if ref_text:
+            kwargs["ref_text"] = ref_text
+    else:
+        kwargs = {"text": text, "instruct": _sanitize_omnivoice_instruct(str(item.get("voice", "")).strip()), "num_step": 24}
+    if str(item.get("lang", "")).lower().startswith("vi"):
+        kwargs["language"] = "vi"
+    speed = item.get("speed")
+    if speed is not None and float(speed) != 1.0:
+        kwargs["speed"] = float(speed)
+    for key, value in (item.get("extra") or {}).items():
+        if key in OMNIVOICE_EXTRA_KEYS:
+            kwargs[key] = value
+    return kwargs
+
+
 def _run_omnivoice_worker(items: list[dict]) -> list[dict]:
     _configure_offline_env()
     if str(OMNIVOICE_REPO) not in sys.path:
@@ -193,20 +224,12 @@ def _run_omnivoice_worker(items: list[dict]) -> list[dict]:
         if not text:
             continue
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        raw_voice = str(item.get("voice", "")).strip()
-        ref_audio = str(item.get("ref_audio", "")).strip()
-        ref_text = str(item.get("ref_text", "")).strip()
-
-        instruct = _sanitize_omnivoice_instruct(raw_voice)
+        kwargs = _omnivoice_kwargs(item)
 
         t_line = time.perf_counter()
-        if ref_audio and Path(ref_audio).is_file():
-            kwargs = {"text": text, "ref_audio": ref_audio, "num_step": 24}
-            if ref_text:
-                kwargs["ref_text"] = ref_text
-            wav_list = model.generate(**kwargs)
-        else:
-            wav_list = model.generate(text=text, instruct=instruct, num_step=24)
+        if item.get("seed") is not None:
+            torch.manual_seed(int(item["seed"]))
+        wav_list = model.generate(**kwargs)
 
         wav = np.asarray(wav_list[0], dtype=np.float32).reshape(-1)
         sf.write(str(out_path), wav, 24000, subtype="PCM_16")
@@ -214,9 +237,9 @@ def _run_omnivoice_worker(items: list[dict]) -> list[dict]:
         results.append(
             {
                 "id": item.get("id", out_path.stem),
-                "lang": "en",
+                "lang": str(item.get("lang", "en")),
                 "engine": "OmniVoice-fp16",
-                "voice": instruct,
+                "voice": kwargs.get("instruct", "clone"),
                 "out_path": str(out_path),
                 "sample_rate": 24000,
                 "duration_sec": dur,
@@ -295,6 +318,12 @@ def main() -> int:
     parser.add_argument("--batch-json", default="", help="Path to JSON list of {id, lang, text, voice, out_path}")
     parser.add_argument("--report-json", default="", help="Optional output path for synthesis report JSON")
     parser.add_argument("--internal-worker", default="", choices=["", "vieneu", "omnivoice"])
+    parser.add_argument(
+        "--engine",
+        default="auto",
+        choices=["auto", "omnivoice"],
+        help="auto: VI→VieNeu-TTS, EN→OmniVoice; omnivoice: mọi câu (kể cả VI) qua OmniVoice (Phòng giọng VN)",
+    )
     args = parser.parse_args()
 
     if args.internal_worker:
@@ -323,8 +352,11 @@ def main() -> int:
             }
         ]
 
-    vi_items = [it for it in items if str(it.get("lang", "vi")).lower().startswith("vi")]
-    en_items = [it for it in items if not str(it.get("lang", "vi")).lower().startswith("vi")]
+    if args.engine == "omnivoice":
+        vi_items, en_items = [], list(items)
+    else:
+        vi_items = [it for it in items if str(it.get("lang", "vi")).lower().startswith("vi")]
+        en_items = [it for it in items if not str(it.get("lang", "vi")).lower().startswith("vi")]
 
     all_results: list[dict] = []
     worker_errors: list[str] = []

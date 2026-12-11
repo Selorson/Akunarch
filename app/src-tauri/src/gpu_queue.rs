@@ -4417,6 +4417,51 @@ async fn execute_worker_step(
                 Ok(out_wav)
             }
         }
+        // Phòng giọng VN (GĐ3): 1 câu (hoặc 1 câu nghe thử) qua OmniVoice bằng hồ sơ giọng; luật khóa kiểm lại lúc chạy.
+        crate::voice_room::VOICE_MODE => {
+            let db_spec = db_path.to_path_buf();
+            let payload_spec = payload.clone();
+            let spec = tokio::task::spawn_blocking(move || {
+                let conn = open_akunarch_db_at(&db_spec)?;
+                crate::voice_room::voice_job_spec(&conn, &crate::db::akunarch_projects_root(), &payload_spec)
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+            let out_dir = spec.out_wav.parent().ok_or("Đường ra .wav hỏng.")?.to_path_buf();
+            std::fs::create_dir_all(&out_dir).map_err(|e| format!("Không tạo được {}: {e}", out_dir.display()))?;
+            let batch = spec.out_wav.with_extension("job.json");
+            std::fs::write(&batch, json!([crate::voice_room::batch_item(&spec)]).to_string())
+                .map_err(|e| format!("Không ghi được {}: {e}", batch.display()))?;
+            let args = vec![
+                resolve_script_path("synthesize_local_tts.py"),
+                "--engine".to_string(),
+                "omnivoice".to_string(),
+                "--batch-json".to_string(),
+                batch.to_string_lossy().to_string(),
+            ];
+            let res = run_hidden_command(&resolve_tts_python(), &args, 600, "OmniVoice lồng tiếng VN", cancel).await;
+            let _ = std::fs::remove_file(&batch);
+            res?;
+            if cancel.is_cancelled() {
+                return Err(CANCELLED_SENTINEL.to_string());
+            }
+            if spec.link.is_none() {
+                return Ok(spec.out_wav.to_string_lossy().to_string());
+            }
+            let db_apply = db_path.to_path_buf();
+            tokio::task::spawn_blocking(move || {
+                let conn = open_akunarch_db_at(&db_apply)?;
+                crate::voice_room::apply_voice_job_result(
+                    &conn,
+                    &crate::scene_library::library_root(),
+                    &crate::db::akunarch_projects_root(),
+                    &spec,
+                )
+                .map(|item| item.file_path)
+            })
+            .await
+            .map_err(|e| e.to_string())?
+        }
         "effectcraft_overlay" => {
             let bin = resolve_bin_tool("effectcraft-cli.exe");
             let project_slug = payload

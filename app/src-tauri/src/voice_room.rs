@@ -2,8 +2,10 @@
 //! Luật khóa giống Kho cảnh: AI không đổi trạng thái, không sửa hồ sơ `khoa`; sửa hồ sơ `duyet` thì về `nhap`.
 
 use crate::projects::sanitize_project_slug;
-use crate::scene_library::{ensure_editable, log_edit, next_status_after_edit, scene_get, Actor, ReviewStatus, SceneKind};
-use crate::vn_v2::{series_dir, write_json_atomic};
+use crate::scene_library::{
+    ensure_editable, log_edit, next_status_after_edit, parse_actor, scene_get, scene_import, Actor, ReviewStatus, SceneImportInput, SceneItem, SceneKind,
+};
+use crate::vn_v2::{episode_get, node_set_voice, series_dir, series_get, text_hash, write_json_atomic, VnEpisodeV2, VnSeries};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -124,6 +126,205 @@ pub fn profile_save(conn: &Connection, projects_root: &Path, series: &str, mut p
     write_json_atomic(&voices_file(projects_root, &series)?, &VoicesFile { profiles: all })?;
     log_edit(conn, actor, &format!("voice:{series}/{}", profile.id), "profile_save", profile.status.as_str())?;
     Ok(profile)
+}
+
+// ---------------- Lồng tiếng qua GpuJobQueue (worker `tts`, mode `tts_omnivoice`) ----------------
+
+pub const VOICE_MODE: &str = "tts_omnivoice";
+pub const VOICE_SOURCE_APP: &str = "akunarch-voice";
+
+/// Hồ sơ dùng cho người nói: `cast.voice_profile_id` nếu anh đã gán, không thì hồ sơ đã khóa của nhân vật đó.
+/// Chỉ trả hồ sơ `khoa`: AI và nút lồng chỉ được dùng giọng anh đã chốt.
+fn speaker_profile<'a>(series: &VnSeries, profiles: &'a [VoiceProfile], cast_id: &str) -> Result<&'a VoiceProfile, String> {
+    let pinned = series
+        .cast
+        .iter()
+        .find(|c| c.id == cast_id)
+        .and_then(|c| c.voice_profile_id.as_deref())
+        .filter(|s| !s.is_empty());
+    let found = match pinned {
+        Some(pid) => profiles.iter().find(|p| p.id == pid),
+        None => profiles
+            .iter()
+            .find(|p| p.cast_id == cast_id && p.status == ReviewStatus::Khoa)
+            .or_else(|| profiles.iter().find(|p| p.cast_id == cast_id)),
+    };
+    let p = found.ok_or_else(|| format!("nhân vật '{cast_id}' chưa có hồ sơ giọng."))?;
+    if p.status != ReviewStatus::Khoa {
+        return Err(format!("hồ sơ giọng '{}' của '{cast_id}' chưa chốt; anh khóa nó trong Phòng giọng rồi mới lồng.", p.id));
+    }
+    Ok(p)
+}
+
+fn check_line<'a>(series: &VnSeries, profiles: &'a [VoiceProfile], ep: &VnEpisodeV2, node_id: &str) -> Result<&'a VoiceProfile, String> {
+    let n = ep
+        .nodes
+        .iter()
+        .find(|n| n.id == node_id)
+        .ok_or_else(|| format!("Không có câu '{node_id}' trong tập '{}'.", ep.slug))?;
+    if n.status == ReviewStatus::Khoa {
+        return Err(format!("Câu {node_id} đang khóa, anh mở khóa rồi mới lồng lại được."));
+    }
+    if n.text_vi.trim().is_empty() {
+        return Err(format!("Câu {node_id} chưa có chữ để lồng."));
+    }
+    if n.speaker_id.trim().is_empty() {
+        return Err(format!("Câu {node_id} chưa có người nói nên không biết dùng giọng ai."));
+    }
+    speaker_profile(series, profiles, &n.speaker_id).map_err(|e| format!("Câu {node_id}: {e}"))
+}
+
+/// Kiểm hết các câu trước (lỗi một câu thì không xếp câu nào), rồi xếp mỗi câu một job.
+/// Payload chỉ mang mã: đường giọng mẫu, chữ và thông số worker tự tra lại lúc chạy (`voice_job_spec`).
+pub fn voice_enqueue_lines(
+    projects_root: &Path,
+    series: &str,
+    slug: &str,
+    node_ids: &[String],
+    actor: &Actor,
+    enqueue: &mut dyn FnMut(serde_json::Value) -> Result<i64, String>,
+) -> Result<Vec<String>, String> {
+    let mut ids: Vec<&str> = Vec::new();
+    for id in node_ids.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    if ids.is_empty() {
+        return Err("Chưa chọn câu nào để lồng.".into());
+    }
+    let s = series_get(projects_root, series)?;
+    let profiles = profiles_get(projects_root, &s.slug)?;
+    let ep = episode_get(projects_root, &s.slug, slug)?;
+    for id in &ids {
+        check_line(&s, &profiles, &ep, id)?;
+    }
+    ids.into_iter()
+        .map(|id| {
+            enqueue(serde_json::json!({
+                "mode": VOICE_MODE,
+                "series": ep.series_slug,
+                "slug": ep.slug,
+                "node_id": id,
+                "actor": actor.label(),
+            }))
+            .map(|job| job.to_string())
+        })
+        .collect()
+}
+
+/// Nút "Nghe thử" của Phòng giọng: lồng 1 câu mẫu bằng hồ sơ đang chỉnh (chưa cần khóa), không gắn vào câu nào.
+pub fn plan_preview_job(projects_root: &Path, series: &str, profile_id: &str, text: &str) -> Result<serde_json::Value, String> {
+    let series = sanitize_project_slug(series)?;
+    if text.trim().is_empty() {
+        return Err("Chưa có câu mẫu để nghe thử.".into());
+    }
+    if !profiles_get(projects_root, &series)?.iter().any(|p| p.id == profile_id) {
+        return Err(format!("Không có hồ sơ giọng '{profile_id}'; anh lưu hồ sơ trước khi nghe thử."));
+    }
+    Ok(serde_json::json!({ "mode": VOICE_MODE, "series": series, "profile_id": profile_id, "text": text.trim(), "actor": "app" }))
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VoiceLink {
+    pub series: String,
+    pub slug: String,
+    pub node_id: String,
+    pub cast_id: String,
+    pub chapter: u32,
+    pub actor: String,
+}
+
+/// Việc cụ thể cho worker, tra lại từ đĩa lúc job chạy (hồ sơ có thể đã đổi từ lúc xếp hàng).
+#[derive(Debug, Clone)]
+pub struct VoiceJobSpec {
+    pub text: String,
+    pub ref_audio: String,
+    pub ref_text: String,
+    pub params: VoiceParams,
+    pub out_wav: PathBuf,
+    /// `None` = nghe thử.
+    pub link: Option<VoiceLink>,
+}
+
+fn payload_str<'a>(payload: &'a serde_json::Value, key: &str) -> Option<&'a str> {
+    payload.get(key).and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty())
+}
+
+pub fn voice_job_spec(conn: &Connection, projects_root: &Path, payload: &serde_json::Value) -> Result<VoiceJobSpec, String> {
+    let series = sanitize_project_slug(payload_str(payload, "series").ok_or("Job lồng tiếng thiếu 'series'.")?)?;
+    let profiles = profiles_get(projects_root, &series)?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%3f");
+    let dir = series_dir(projects_root, &series)?;
+    let (profile, text, out_wav, link) = match payload_str(payload, "node_id") {
+        Some(node_id) => {
+            let slug = payload_str(payload, "slug").ok_or("Job lồng tiếng thiếu 'slug'.")?;
+            let s = series_get(projects_root, &series)?;
+            let ep = episode_get(projects_root, &series, slug)?;
+            // kiểm lại lúc chạy: job có thể xếp tay qua gpu_enqueue, hoặc anh đã khóa câu / mở khóa hồ sơ trong lúc chờ
+            let profile = check_line(&s, &profiles, &ep, node_id)?.clone();
+            let n = ep.nodes.iter().find(|n| n.id == node_id).expect("check_line vừa thấy câu này");
+            let link = VoiceLink {
+                series: ep.series_slug.clone(),
+                slug: ep.slug.clone(),
+                node_id: node_id.into(),
+                cast_id: n.speaker_id.clone(),
+                chapter: ep.chapter,
+                actor: payload_str(payload, "actor").unwrap_or("app").into(),
+            };
+            (profile, n.text_vi.clone(), dir.join("voices_tmp").join(format!("line-{stamp}.wav")), Some(link))
+        }
+        None => {
+            let pid = payload_str(payload, "profile_id").ok_or("Job lồng tiếng thiếu 'node_id' (hoặc 'profile_id' khi nghe thử).")?;
+            let profile = profiles.iter().find(|p| p.id == pid).cloned().ok_or_else(|| format!("Không có hồ sơ giọng '{pid}'."))?;
+            let text = payload_str(payload, "text").ok_or("Chưa có câu mẫu để nghe thử.")?.to_string();
+            let out = dir.join("voice_tests").join(format!("{}-{stamp}.wav", profile.id));
+            (profile, text, out, None)
+        }
+    };
+    let item = scene_get(conn, &profile.ref_scene_id)?
+        .ok_or_else(|| format!("Giọng mẫu '{}' của hồ sơ '{}' không còn trong Kho cảnh.", profile.ref_scene_id, profile.id))?;
+    if item.kind != SceneKind::Voice || !Path::new(&item.file_path).is_file() {
+        return Err(format!("Không thấy tệp giọng mẫu của hồ sơ '{}': {}", profile.id, item.file_path));
+    }
+    Ok(VoiceJobSpec { text, ref_audio: item.file_path, ref_text: profile.ref_text, params: profile.params, out_wav, link })
+}
+
+/// Một mục `--batch-json` cho `synthesize_local_tts.py --engine omnivoice`.
+pub fn batch_item(spec: &VoiceJobSpec) -> serde_json::Value {
+    serde_json::json!({
+        "id": spec.link.as_ref().map(|l| l.node_id.as_str()).unwrap_or("nghe-thu"),
+        "lang": "vi",
+        "text": spec.text.trim(),
+        "ref_audio": spec.ref_audio,
+        "ref_text": spec.ref_text,
+        "speed": spec.params.speed,
+        "seed": spec.params.seed,
+        "extra": spec.params.extra,
+        "out_path": spec.out_wav.to_string_lossy(),
+    })
+}
+
+/// Job xong: nhập tệp vào Kho cảnh (`voice`, nguồn `akunarch-voice`) rồi gắn vào câu kèm sha256 của đúng chữ đã lồng.
+pub fn apply_voice_job_result(conn: &Connection, library_root: &Path, projects_root: &Path, spec: &VoiceJobSpec) -> Result<SceneItem, String> {
+    let link = spec.link.as_ref().ok_or("Job nghe thử không gắn vào câu nào.")?;
+    if !spec.out_wav.is_file() {
+        return Err(format!("OmniVoice không tạo ra tệp {}.", spec.out_wav.display()));
+    }
+    let actor = parse_actor(Some(&link.actor));
+    let input = SceneImportInput {
+        kind: Some(SceneKind::Voice),
+        title: Some(format!("{} · {} · {}", link.slug, link.node_id, link.cast_id)),
+        chapter: Some(link.chapter).filter(|c| *c > 0),
+        characters: vec![link.cast_id.clone()],
+        tags: vec![format!("vn:{}/{}", link.series, link.slug), format!("cau:{}", link.node_id)],
+        duration_sec: None,
+        source_app: Some(VOICE_SOURCE_APP.into()),
+    };
+    let item = scene_import(conn, library_root, &spec.out_wav, input, &actor)?;
+    let _ = std::fs::remove_file(&spec.out_wav);
+    node_set_voice(conn, projects_root, &link.series, &link.slug, &link.node_id, &item.id, &text_hash(&spec.text), &actor)?;
+    Ok(item)
 }
 
 #[cfg(test)]
@@ -271,5 +472,159 @@ mod tests {
         let mut p = profile("pha", &voice);
         p.id = String::new();
         assert_eq!(profile_save(&conn, &root, "akunalia", p, &Actor::App).unwrap().id, "vp_pha");
+    }
+
+    // ---------------- Task 3.2: lồng tiếng ----------------
+
+    use crate::vn_v2::{default_series, episode_get, episode_save, node_upsert, series_save, text_hash, VnEpisodeV2, VnNodeV2};
+
+    struct Fx {
+        conn: Connection,
+        lib: PathBuf,
+        root: PathBuf,
+    }
+
+    /// Bộ `akunalia`, tập `tap-mau` chương 6: n1 Pha (duyet), n2 Fiora, n3 Pha (khoa); hồ sơ Pha theo `pha_status`.
+    fn fixture(tag: &str, pha_status: ReviewStatus) -> Fx {
+        let conn = mem();
+        let dir = tmp(tag);
+        let (lib, root) = (dir.join("library"), dir.join("projects"));
+        series_save(&conn, &root, default_series("akunalia", "Akunalia"), &Actor::App).unwrap();
+        let line = |id: &str, who: &str, text: &str, st: ReviewStatus| VnNodeV2 {
+            id: id.into(),
+            speaker_id: who.into(),
+            text_vi: text.into(),
+            status: st,
+            ..Default::default()
+        };
+        let ep = VnEpisodeV2 {
+            slug: "tap-mau".into(),
+            chapter: 6,
+            entry_node_id: "n1".into(),
+            nodes: vec![
+                line("n1", "pha", "Anh đi hông?", ReviewStatus::Duyet),
+                line("n2", "fiora", "Đi chớ.", ReviewStatus::Nhap),
+                line("n3", "pha", "Vậy đi.", ReviewStatus::Khoa),
+            ],
+            ..Default::default()
+        };
+        episode_save(&conn, &root, "akunalia", ep, &Actor::App).unwrap();
+        let r = ref_item(&conn, &lib, SceneKind::Voice, &format!("pha-mau-{tag}"));
+        let p = VoiceProfile { status: pha_status, ..profile("pha", &r) };
+        profile_save(&conn, &root, "akunalia", p, &Actor::App).unwrap();
+        Fx { conn, lib, root }
+    }
+
+    fn enqueue_ok(fx: &Fx, ids: &[&str], actor: &Actor) -> Result<(Vec<String>, Vec<serde_json::Value>), String> {
+        let mut sent = Vec::new();
+        let ids: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
+        let jobs = voice_enqueue_lines(&fx.root, "akunalia", "tap-mau", &ids, actor, &mut |payload| {
+            sent.push(payload);
+            Ok(100 + sent.len() as i64)
+        })?;
+        Ok((jobs, sent))
+    }
+
+    #[test]
+    fn enqueue_refuses_unlocked_profile() {
+        let fx = fixture("enq_nhap", ReviewStatus::Duyet);
+        let err = enqueue_ok(&fx, &["n1"], &mcp()).unwrap_err();
+        assert!(err.contains("chưa chốt"), "{err}");
+        // Fiora chưa có hồ sơ giọng nào
+        let fx = fixture("enq_khoa", ReviewStatus::Khoa);
+        let err = enqueue_ok(&fx, &["n1", "n2"], &mcp()).unwrap_err();
+        assert!(err.contains("n2") && err.contains("fiora"), "{err}");
+        // câu khóa bị từ chối; gặp lỗi thì không xếp câu nào
+        let err = enqueue_ok(&fx, &["n1", "n3"], &Actor::App).unwrap_err();
+        assert!(err.contains("n3") && err.contains("khóa"), "{err}");
+        let err = enqueue_ok(&fx, &["n9"], &Actor::App).unwrap_err();
+        assert!(err.contains("n9"), "{err}");
+        assert!(enqueue_ok(&fx, &[], &Actor::App).is_err());
+
+        let (jobs, sent) = enqueue_ok(&fx, &["n1"], &mcp()).unwrap();
+        assert_eq!(jobs, vec!["101".to_string()]);
+        assert_eq!(sent[0]["mode"], VOICE_MODE);
+        assert_eq!(sent[0]["node_id"], "n1");
+        assert_eq!(sent[0]["actor"], "mcp:claude");
+        // payload không mang đường dẫn: worker tự tra lại lúc chạy
+        assert!(sent[0].get("ref_audio").is_none() && sent[0].get("out_path").is_none());
+    }
+
+    #[test]
+    fn job_done_links_voice_and_hash() {
+        let fx = fixture("done", ReviewStatus::Khoa);
+        let (_, sent) = enqueue_ok(&fx, &["n1"], &mcp()).unwrap();
+        let spec = voice_job_spec(&fx.conn, &fx.root, &sent[0]).unwrap();
+        assert_eq!(spec.text, "Anh đi hông?");
+        assert_eq!(spec.ref_text, "Gió lạnh thổi qua sân tháp.");
+        assert!(Path::new(&spec.ref_audio).is_file());
+        assert!(spec.link.is_some());
+
+        // giả worker OmniVoice: ghi tệp .wav mẫu vào chỗ spec chỉ định
+        std::fs::create_dir_all(spec.out_wav.parent().unwrap()).unwrap();
+        write_wav(&spec.out_wav, 24000);
+        let item = apply_voice_job_result(&fx.conn, &fx.lib, &fx.root, &spec).unwrap();
+        assert_eq!(item.kind, SceneKind::Voice);
+        assert_eq!(item.source_app, VOICE_SOURCE_APP);
+        assert_eq!(item.chapter, Some(6));
+        assert_eq!(item.characters, vec!["pha".to_string()]);
+        assert!(Path::new(&item.file_path).starts_with(&fx.lib));
+        assert!(!spec.out_wav.exists(), "tệp tạm phải dọn sau khi nhập kho");
+
+        let ep = episode_get(&fx.root, "akunalia", "tap-mau").unwrap();
+        let n1 = ep.nodes.iter().find(|n| n.id == "n1").unwrap();
+        assert_eq!(n1.voice_scene_id.as_deref(), Some(item.id.as_str()));
+        assert_eq!(n1.voice_text_hash.as_deref(), Some(text_hash("Anh đi hông?").as_str()));
+        // giọng mới cần anh nghe lại: câu đã duyệt về nháp
+        assert_eq!(n1.status, ReviewStatus::Nhap);
+    }
+
+    #[test]
+    fn job_revalidates_when_it_runs() {
+        let fx = fixture("reval", ReviewStatus::Khoa);
+        let (_, sent) = enqueue_ok(&fx, &["n1"], &mcp()).unwrap();
+        // anh mở khóa hồ sơ trong lúc job còn chờ → job từ chối, không lồng bằng giọng chưa chốt
+        let mut p = profiles_get(&fx.root, "akunalia").unwrap().remove(0);
+        p.status = ReviewStatus::Duyet;
+        profile_save(&fx.conn, &fx.root, "akunalia", p, &Actor::App).unwrap();
+        assert!(voice_job_spec(&fx.conn, &fx.root, &sent[0]).unwrap_err().contains("chưa chốt"));
+        // job xếp tay (gpu_enqueue) cho câu khóa cũng bị chặn
+        let forged = serde_json::json!({ "mode": VOICE_MODE, "series": "akunalia", "slug": "tap-mau", "node_id": "n3", "actor": "app" });
+        assert!(voice_job_spec(&fx.conn, &fx.root, &forged).unwrap_err().contains("khóa"));
+    }
+
+    #[test]
+    fn preview_job_is_not_linked() {
+        let fx = fixture("preview", ReviewStatus::Nhap);
+        let payload = plan_preview_job(&fx.root, "akunalia", "vp_pha", "Một hai ba.").unwrap();
+        let spec = voice_job_spec(&fx.conn, &fx.root, &payload).unwrap();
+        assert!(spec.link.is_none());
+        assert_eq!(spec.text, "Một hai ba.");
+        assert!(spec.out_wav.starts_with(fx.root.join("akunalia").join("vn").join("voice_tests")));
+        assert!(plan_preview_job(&fx.root, "akunalia", "vp_khongco", "x").is_err());
+        assert!(plan_preview_job(&fx.root, "akunalia", "vp_pha", "  ").is_err());
+    }
+
+    #[test]
+    fn edit_after_voice_is_stale() {
+        let fx = fixture("stale", ReviewStatus::Khoa);
+        let (_, sent) = enqueue_ok(&fx, &["n1"], &Actor::App).unwrap();
+        let spec = voice_job_spec(&fx.conn, &fx.root, &sent[0]).unwrap();
+        std::fs::create_dir_all(spec.out_wav.parent().unwrap()).unwrap();
+        write_wav(&spec.out_wav, 12000);
+        apply_voice_job_result(&fx.conn, &fx.lib, &fx.root, &spec).unwrap();
+        let stale = |fx: &Fx| {
+            crate::vn_lint::lint_saved(&fx.conn, &fx.root, "akunalia", "tap-mau")
+                .unwrap()
+                .into_iter()
+                .filter(|i| i.code == "voice_stale" && i.node_id.as_deref() == Some("n1"))
+                .count()
+        };
+        assert_eq!(stale(&fx), 0);
+
+        let mut n1 = episode_get(&fx.root, "akunalia", "tap-mau").unwrap().nodes.remove(0);
+        n1.text_vi = "Anh có đi hông?".into();
+        node_upsert(&fx.conn, &fx.root, "akunalia", "tap-mau", n1, &mcp()).unwrap();
+        assert_eq!(stale(&fx), 1);
     }
 }

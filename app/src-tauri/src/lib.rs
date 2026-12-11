@@ -978,6 +978,40 @@ async fn voice_profile_save(series: String, profile: voice_room::VoiceProfile, a
     .await
 }
 
+/// Chỉ xếp hàng GPU (worker `tts`, mode `tts_omnivoice`), không tự chạy gì khác; hàng đợi nhường card khi ComfyUI riêng bật.
+#[tauri::command]
+async fn voice_enqueue_lines(
+    state: tauri::State<'_, AppState>,
+    series: String,
+    slug: String,
+    node_ids: Vec<String>,
+    actor: Option<String>,
+) -> Result<Vec<String>, String> {
+    let queue = state.gpu_queue.clone();
+    vn2_blocking("xếp hàng lồng tiếng", move |_, root| {
+        let actor = scene_library::parse_actor(actor.as_deref());
+        voice_room::voice_enqueue_lines(root, &series, &slug, &node_ids, &actor, &mut |payload| {
+            queue
+                .enqueue(EnqueueGpuJobInput { project_id: None, worker_kind: "tts".into(), payload })
+                .map(|row| row.id)
+        })
+    })
+    .await
+}
+
+/// Nút "Nghe thử" trong Phòng giọng (chỉ app, không có cổng MCP): trả mã job, tệp ra ở `vn/voice_tests/`.
+#[tauri::command]
+async fn voice_preview(state: tauri::State<'_, AppState>, series: String, profile_id: String, text: String) -> Result<String, String> {
+    let queue = state.gpu_queue.clone();
+    vn2_blocking("xếp hàng nghe thử giọng", move |_, root| {
+        let payload = voice_room::plan_preview_job(root, &series, &profile_id, &text)?;
+        queue
+            .enqueue(EnqueueGpuJobInput { project_id: None, worker_kind: "tts".into(), payload })
+            .map(|row| row.id.to_string())
+    })
+    .await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     win_icon::init_process_and_shell();
@@ -1118,6 +1152,8 @@ pub fn run() {
             vn2_pack,
             voice_profiles_get,
             voice_profile_save,
+            voice_enqueue_lines,
+            voice_preview,
         ])
         .build(tauri::generate_context!())
         .expect("Lỗi khởi chạy Akunarch Studio")

@@ -611,6 +611,35 @@ pub fn node_upsert(conn: &Connection, projects_root: &Path, series: &str, slug: 
     save_locked(conn, projects_root, series, ep, actor, "node_upsert", &format!("#{node_id}"))
 }
 
+/// Gắn giọng vừa lồng vào câu. Giọng mới cần anh nghe lại nên câu `duyet` về `nhap` (dù ai xếp job); câu `khoa` từ chối.
+pub fn node_set_voice(
+    conn: &Connection,
+    projects_root: &Path,
+    series: &str,
+    slug: &str,
+    node_id: &str,
+    voice_scene_id: &str,
+    voice_text_hash: &str,
+    actor: &Actor,
+) -> Result<VnEpisodeV2, String> {
+    let _g = VN2_WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut ep = episode_get(projects_root, series, slug)?;
+    let n = ep
+        .nodes
+        .iter_mut()
+        .find(|n| n.id == node_id)
+        .ok_or_else(|| format!("Không có câu '{node_id}' trong tập."))?;
+    if n.status == ReviewStatus::Khoa {
+        return Err(crate::scene_library::LOCKED_MSG.into());
+    }
+    n.voice_scene_id = Some(voice_scene_id.into());
+    n.voice_text_hash = Some(voice_text_hash.into());
+    if n.status == ReviewStatus::Duyet {
+        n.status = ReviewStatus::Nhap;
+    }
+    save_locked(conn, projects_root, series, ep, actor, "node_set_voice", &format!("#{node_id}"))
+}
+
 pub fn node_delete(conn: &Connection, projects_root: &Path, series: &str, slug: &str, node_id: &str, actor: &Actor) -> Result<VnEpisodeV2, String> {
     let _g = VN2_WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut ep = episode_get(projects_root, series, slug)?;
