@@ -277,7 +277,7 @@ Thư mục: `E:\FilmForge\app`. Đầu giai đoạn đọc `store.rs` (`Project`
 
 ## Cuối đợt
 
-- [ ] Cập nhật `HOAN_THIEN_PHAN_MEM.md` (Đợt 5, 6 đánh dấu + nhật ký), nâng phiên bản + tag máy nhà (Akunarch, FilmForge, Selorson Admin), không push, báo anh.
+- [x] Cập nhật `HOAN_THIEN_PHAN_MEM.md` (Đợt 5, 6 đánh dấu + nhật ký), nâng phiên bản + tag máy nhà (Akunarch `v2.3.7`, FilmForge `v0.1.9`, Selorson Admin `desktop-admin-v0.1.20` + backend `backend-v0.1.19`), không push, báo anh. — 2026-12-11
 
 ## Ghi chú cho người làm
 

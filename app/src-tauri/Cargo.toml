@@ -1,6 +1,6 @@
 [package]
 name = "akunarch"
-version = "2.3.6"
+version = "2.3.7"
 description = "Akunarch — Đại Xưởng Kiến Tạo Vũ Trụ 3D, Sa Bàn Cơ Khí, Thế Giới Mở, Visual Novel & Điện Ảnh"
 repository = "https://github.com/Selorson/Akunarch.git"
 edition = "2021"

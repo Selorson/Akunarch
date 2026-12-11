@@ -1,3 +1,13 @@
+## Akunarch v2.3.7 — Kho cảnh, Trường quay Visual Novel & Phòng giọng (2026-12-11)
+
+- **📚 Kho cảnh (tab 08, F9):** một kho chung cho ảnh, clip, giọng, nhạc và mô hình 3D dùng cho cả VN lẫn phim bộ; lọc theo loại, chương, nhân vật, trạng thái; 3 trạng thái Nháp / Đã duyệt / Đã khóa 🔒. AI không sửa được mục đã khóa, sửa mục đã duyệt thì mục tự về Nháp, không bao giờ tự đổi trạng thái. Xóa mục là dời vào thùng rác theo ngày, không mất hẳn. Nút "Nhập hộp thư" nhận clip FilmForge gửi về.
+- **🎮 Trường quay VN v2:** cây Bộ → Tuyến → Tập, sơ đồ nhánh, thẻ câu thoại có trạng thái, bảng mốc canon; kiểm tuyến bắt mốc thiếu, nhánh vòng, tệp mất, giọng lỗi thời; sân khấu 3D có hologram theo màu nhân vật, nhân vật chưa có mô hình hiện ô "chưa có mô hình" thay vì hình giả; xem thử chơi ngay trong app. Tập VN định dạng cũ tự nâng lên v2 (sao lưu bản cũ cạnh bên).
+- **🎙 Phòng giọng OmniVoice:** hồ sơ giọng 7 nhân vật (giọng mẫu, tốc độ, seed), chốt hồ sơ rồi mới lồng; nút Lồng câu này / Lồng cả tập / Làm lại giọng / Duyệt giọng; chạy qua hàng GPU, nhường card khi ComfyUI riêng bật.
+- **↑ Đẩy Nháp Selorson:** đóng gói tập VN (ảnh webp, mô hình meshopt, clip phát theo cảnh) và đẩy sang Selorson Beta, luôn ở trạng thái Nháp.
+- **Claude điều khiển được hết qua MCP:** `scene_*`, `vn_*` (9 tool), `voice_profiles_get`, `voice_enqueue_lines`, `vn_push_draft`; luật khóa áp cho AI y như trong app.
+
+---
+
 ## Akunarch v2.3.6 — Flycam 3D: camera tự bay quay điện ảnh (2026-12-10)
 
 - **🎬 Flycam trong app:** tả cảnh bay bằng lời (vd "lướt mặt hồ rồi ngước lên đỉnh tháp, 8 giây"), AI dựng 3 phương án theo 10 công thức quay của các đạo diễn lừng danh (hé lộ đại cảnh, vòng ôm, dolly zoom, cú máy dài chui hầm Khu 9…); xem qua khung cine 2,39:1 + lưới 1/3, vạch đỏ chỉ chỗ phạm luật quay kèm lời giải thích.
