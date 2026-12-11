@@ -9,7 +9,7 @@
 	import { api, isTauriRuntime, mediaUrl } from '$lib/ipc';
 	import { advance, availableChoices, choose, createState, isEnding, type VnPlayState } from '$lib/vn/engine';
 	import { blankEpisode, blankNode, issuesByNode, layoutGraph, NODE_H, NODE_W, statusCounts, voiceState } from '$lib/vn/studio';
-	import { lineVoiceBlock, voiceableLines } from '$lib/vn/voice';
+	import { keepDraftAfterVoice, lineVoiceBlock, voiceableLines } from '$lib/vn/voice';
 	import { statusBadge } from '$lib/sceneLibrary';
 	import VnStage3D from './VnStage3D.svelte';
 	import VnVoiceRoom from './VnVoiceRoom.svelte';
@@ -251,7 +251,7 @@
 		const keep = dirty ? $state.snapshot(draft) : null;
 		await loadItems();
 		await afterEpisode(await run('Tải lại tập', () => api.vn2EpisodeGet(series!.slug, ep!.slug)));
-		if (keep && keep.id === selId) draft = keep;
+		if (keep && keep.id === selId) draft = keepDraftAfterVoice(keep, ep?.nodes.find((n) => n.id === keep.id));
 	}
 
 	function addMilestone() {

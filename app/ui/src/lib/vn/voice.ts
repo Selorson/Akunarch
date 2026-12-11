@@ -52,3 +52,12 @@ export function voiceableLines(
 export function blankProfile(castId: string): VoiceProfile {
 	return { id: `vp_${castId}`, cast_id: castId, ref_scene_id: '', ref_text: '', params: { speed: 1, seed: 0, extra: {} }, status: 'nhap' };
 }
+
+type VoiceFields = Pick<VnNodeV2, 'voice_scene_id' | 'voice_text_hash' | 'status'>;
+
+/** Job lồng tiếng xong khi anh đang sửa dở đúng câu đó: giữ chữ đang sửa, nhưng lấy giọng + trạng thái mới trên đĩa,
+ *  để bấm "Lưu câu" không ghi đè mất giọng vừa gắn. */
+export function keepDraftAfterVoice<T extends VoiceFields>(draft: T, disk: VoiceFields | undefined): T {
+	if (!disk) return draft;
+	return { ...draft, voice_scene_id: disk.voice_scene_id, voice_text_hash: disk.voice_text_hash, status: disk.status };
+}

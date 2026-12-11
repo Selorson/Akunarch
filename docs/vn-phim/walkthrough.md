@@ -115,3 +115,58 @@ Lỗi 2–4 là giao diện Svelte, chưa có bộ test thành phần: kiểm b�
 - Nạp `pha_v2_1m.glb` gốc (55 MB) vào sân khấu mất vài giây; bản điện thoại dùng bản meshopt 6,11 MB trong gói.
 - Luật khóa vẫn tin tham số `actor` của IPC như GĐ1 (gọi thẳng CDP tự xưng `app` được).
 - Bản cài `%LOCALAPPDATA%\Akunarch\akunarch.exe` chưa có Trường quay v2 (không hot-swap).
+
+## Giai đoạn 3 · Phòng giọng OmniVoice (2026-12-11)
+
+### Commit (máy nhà, chưa push, không hot-swap)
+
+| Commit | Nội dung |
+|---|---|
+| `ec80f66` | Task 3.1 · hồ sơ giọng (`voice_room.rs`, `projects/<bộ>/vn/voices.json`), lệnh `voice_profiles_get` / `voice_profile_save`, luật khóa như Kho cảnh |
+| `08dff23` | Task 3.2 (lõi) · mode `tts_omnivoice` trong hàng GPU, `voice_enqueue_lines` + `voice_preview`, job xong nhập kho (`voice`, nguồn `akunarch-voice`) và gắn `voice_scene_id` + `voice_text_hash`; script TTS thêm `--engine omnivoice` |
+| `0ef5500` | Task 3.2 (giao diện + MCP) · Phòng giọng, nút Lồng câu này / Làm lại giọng / Lồng cả tập / Duyệt giọng, tool `voice_profiles_get` + `voice_enqueue_lines` |
+| (commit này) | Sửa 1 lỗi từ `/code-review` + nghiệm thu |
+
+### Kiểm thử
+
+- `cargo test --lib`: **157 đạt**, 0 hỏng (9 test mới trong `voice_room`: luật khóa hồ sơ, cần giọng mẫu loại `voice`, tốc độ sai, từ chối hồ sơ chưa khóa / câu khóa / nhân vật chưa có hồ sơ, job xong gắn giọng + băm chữ, kiểm lại luật lúc job chạy, nghe thử không gắn câu, Làm lại đổi seed, sửa chữ sau khi lồng → `voice_stale`).
+- UI `npm test`: **84 đạt** (5 test mới `vn-voice`); `npm run check`: 0 lỗi, 0 cảnh báo.
+- MCP `npm test`: **62 đạt**, 1 bỏ qua (test sống cần app), 0 hỏng (3 test mới + danh sách 40 tool).
+- Python `tests/test_synthesize_omnivoice.py`: **4 đạt** (đối số OmniVoice từ hồ sơ, EN giữ cách cũ, `--engine omnivoice` đưa câu VI qua OmniVoice, mặc định VI vẫn đi VieNeu).
+- Một lần chạy toàn bộ có test Colab `colab_audit_probe_shutting_down…` hỏng do giả máy chủ HTTP chậm khi chạy song song đông; chạy riêng 2/2 đạt, chạy lại toàn bộ đạt. Không liên quan GĐ3.
+
+### Chạy app thật (bản debug cách ly)
+
+`AKUNARCH_DATA_DIR` (DB chép) + `AKUNARCH_PROJECTS_DIR` trỏ vào `%TEMP%\akunarch-giong-debug` (chép từ dữ liệu mẫu GĐ2; Kho cảnh ở `library/` cạnh đó), WebView2 riêng, CDP 9241. Không đụng DB sống, `E:\Akunarch\projects` hay `E:\Akunarch\library`. **Không chạy OmniVoice thật**: hàng GPU giữ 0 job `tts_omnivoice` suốt buổi thử; nút Nghe thử / Lồng câu này / Lồng cả tập không bấm.
+
+| Thử | Kết quả |
+|---|---|
+| Nạp giọng mẫu thử (tệp `.wav` câm 1 giây) vào Kho cảnh | Mục `voice` mới, chọn được trong Phòng giọng, phát được |
+| AI (`mcp:claude-code`) tạo hồ sơ Pha gửi kèm `khoa` | Lưu thành `nhap` |
+| AI xếp lồng câu n2 khi hồ sơ chưa khóa | Từ chối: `Câu n2: hồ sơ giọng 'vp_pha' của 'pha' chưa chốt; anh khóa nó trong Phòng giọng rồi mới lồng.` |
+| Anh khóa hồ sơ; AI sửa tốc độ | Từ chối: `Mục đang khóa, anh mở khóa trong app mới sửa được.` |
+| AI xếp n2 + n4 (Fiora chưa có hồ sơ) | Từ chối cả lượt: `Câu n4: nhân vật 'fiora' chưa có hồ sơ giọng.` (không xếp n2) |
+| AI xếp câu n1 (đang khóa) | Từ chối: `Câu n1 đang khóa, anh mở khóa rồi mới lồng lại được.` |
+| Lưu hồ sơ trỏ giọng mẫu không có | Từ chối: `Không có mục kho 'sc_khongco' làm giọng mẫu.` |
+| Trường quay: câu n2 (Pha) | Khối "Giọng · Chưa lồng giọng", nút "Lồng câu này" bật (`screenshots/giong-01-truong-quay-n2.png`) |
+| Câu n4 (Fiora) / n5 (dẫn cảnh) | Nút mờ, lý do: "fiora chưa có hồ sơ giọng." / "Câu dẫn cảnh chưa có người nói." (`giong-02-fiora-chua-ho-so.png`) |
+| Phòng giọng: 7 nhân vật theo màu, hồ sơ Pha "Đã khóa 🔒" | `giong-03-phong-giong.png`, `giong-04-ho-so-pha-khoa.png` |
+| Bấm Mở khóa → về Trường quay → bấm Chốt lại | Nút lồng n3 mờ với lý do "Hồ sơ vp_pha chưa chốt"; chốt lại hiện "Đã chốt giọng Hokabe Pha." |
+
+### Review Focus của kế hoạch
+
+1. Sửa chữ câu thoại sau khi đã lồng giọng → `voice_stale` (test `edit_after_voice_is_stale` dùng đúng kiểm tuyến của GĐ2); đóng gói bỏ giọng đó đã có từ GĐ2 (`pack_drops_stale_voice`). Chữ sửa trong lúc job đang chạy: băm theo chữ đã lồng nên báo lỗi thời ngay.
+
+### Code review (`/code-review`, mức medium) — 1 lỗi, đã sửa
+
+1. Job lồng tiếng xong đúng lúc anh đang sửa dở câu đó: Trường quay giữ lại bản sửa dở kèm trường giọng cũ (rỗng), bấm "Lưu câu" sẽ gỡ mất giọng vừa gắn. Giờ giữ chữ đang sửa nhưng lấy giọng + trạng thái mới trên đĩa (test `keepDraftAfterVoice` đỏ → xanh).
+
+### Điều cần biết / để sau
+
+- **Chưa chạy OmniVoice thật lần nào** với `--engine omnivoice` (tiếng Việt, nhái giọng, `speed`, `seed`): chưa đo giờ / VRAM. Lần đầu anh bấm "Nghe thử" là lần thử thật đầu tiên; hỏng thì lỗi hiện ở thẻ job và thông báo.
+- Hàng GPU tự chạy job ngay khi xếp (lần lượt, nhường khi ComfyUI riêng `:8189` bật): bấm "Lồng cả tập" là bắt đầu chạy, không có bước bấm thêm.
+- "Làm lại giọng" cộng một số ngẫu nhiên vào seed; seed đã chốt trong hồ sơ không đổi. Bản đọc lại giống hệt bản cũ thì kho trả lại đúng mục cũ (trùng sha256).
+- Giọng mới gắn vào câu `duyet` làm câu về `nhap`; nút "Duyệt giọng" duyệt mục giọng trong Kho cảnh (FilmForge chỉ đọc mục `duyet`/`khoa`).
+- Đóng Trường quay (đổi tab) khi job còn chờ thì lúc job xong tập không tự tải lại; mở lại tập là thấy giọng.
+- Luật khóa vẫn tin tham số `actor` của IPC như GĐ1–2; riêng job lồng tiếng thì luật kiểm lại lúc chạy nên xếp tay qua `gpu_enqueue` cũng không lách được.
+- Bản cài `%LOCALAPPDATA%\Akunarch\akunarch.exe` chưa có Phòng giọng (không hot-swap). Thư mục thử `%TEMP%\akunarch-giong-debug` để lại, xóa lúc nào cũng được.

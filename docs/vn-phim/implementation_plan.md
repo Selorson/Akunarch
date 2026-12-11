@@ -210,14 +210,14 @@ Dịch EN: AI điền `text_en` qua `vn_node_upsert` theo `E:\Selorson\_translat
 **Files:** Create `app/src-tauri/src/voice_room.rs`; lưu `projects/<series>/vn/voices.json`.
 **Interfaces — Produces:** `VoiceProfile { id, cast_id, ref_scene_id (mục kho kind voice), ref_text, params: { speed: f32, seed: i64, extra: Map }, status: ReviewStatus }`; lệnh `voice_profiles_get(series)`, `voice_profile_save(series, profile, actor?)` (luật khóa như kho).
 - Đọc đúng tham số mà `tts_omnivoice` trong `gpu_queue.rs` nhận trước khi đặt tên trường `params`; trường lạ để trong `extra`.
-- [ ] Test `profile_lock_rules`, `profile_requires_ref_voice_item` → PASS → commit.
+- [x] Test `profile_lock_rules`, `profile_requires_ref_voice_item` → PASS → commit.
 
 ### Task 3.2: Lồng tiếng câu / cả tập
 
 **Interfaces — Produces:** lệnh `voice_enqueue_lines(series, slug, nodeIds: Vec<String>, actor?) -> Vec<String /*job id*/>`: xếp hàng `tts_omnivoice` qua `GpuJobQueue`; **từ chối nếu hồ sơ giọng của người nói chưa `khoa`** (AI chỉ được lồng bằng giọng anh đã chốt) hoặc node `khoa`. Job xong: nhập tệp vào kho (`kind voice`, `source_app = "akunarch-voice"`), gán `voice_scene_id`, `voice_text_hash = sha256(text_vi)`.
-- [ ] Test (giả job xong bằng tệp `.wav` mẫu): `enqueue_refuses_unlocked_profile`, `job_done_links_voice_and_hash`, `edit_after_voice_is_stale` (dùng lại lint `voice_stale`) → PASS.
-- [ ] UI: trang Phòng giọng (danh sách 7 nhân vật theo màu, nạp giọng mẫu, ô chữ mẫu, thông số, nút Nghe thử = lồng 1 câu mẫu, Chốt), nút "Lồng câu này" / "Lồng cả tập" trong Trường quay, nghe lại + Duyệt/Làm lại từng câu.
-- [ ] MCP: `voice_profiles_get`, `voice_enqueue_lines` → test → commit → `/code-review` GĐ3 → `walkthrough.md`. **Không chạy OmniVoice thật** trừ khi anh cho.
+- [x] Test (giả job xong bằng tệp `.wav` mẫu): `enqueue_refuses_unlocked_profile`, `job_done_links_voice_and_hash`, `edit_after_voice_is_stale` (dùng lại lint `voice_stale`) → PASS.
+- [x] UI: trang Phòng giọng (danh sách 7 nhân vật theo màu, nạp giọng mẫu, ô chữ mẫu, thông số, nút Nghe thử = lồng 1 câu mẫu, Chốt), nút "Lồng câu này" / "Lồng cả tập" trong Trường quay, nghe lại + Duyệt/Làm lại từng câu.
+- [x] MCP: `voice_profiles_get`, `voice_enqueue_lines` → test → commit → `/code-review` GĐ3 → `walkthrough.md`. **Không chạy OmniVoice thật** trừ khi anh cho.
 
 ---
 

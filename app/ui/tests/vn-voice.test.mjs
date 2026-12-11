@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blankProfile, lineVoiceBlock, speakerProfile, voiceableLines } from '../src/lib/vn/voice.ts';
+import { blankProfile, keepDraftAfterVoice, lineVoiceBlock, speakerProfile, voiceableLines } from '../src/lib/vn/voice.ts';
 
 const cast = [
 	{ id: 'pha', voice_profile_id: null },
@@ -67,4 +67,16 @@ test('blankProfile: mã theo nhân vật, thông số mặc định, nháp', () 
 	assert.equal(p.id, 'vp_pha');
 	assert.equal(p.status, 'nhap');
 	assert.deepEqual(p.params, { speed: 1, seed: 0, extra: {} });
+});
+
+test('keepDraftAfterVoice: giữ chữ anh đang sửa dở nhưng lấy giọng + trạng thái mới từ đĩa', () => {
+	const draft = { ...line('n2', 'pha', 'Chữ đang sửa dở.', 'duyet'), expression: 'cuoi', voice_text_hash: null };
+	const disk = { ...line('n2', 'pha', 'Chữ cũ.', 'nhap', 'sc_moi'), expression: 'calm', voice_text_hash: 'abc' };
+	const out = keepDraftAfterVoice(draft, disk);
+	assert.equal(out.text_vi, 'Chữ đang sửa dở.');
+	assert.equal(out.expression, 'cuoi');
+	assert.equal(out.voice_scene_id, 'sc_moi');
+	assert.equal(out.voice_text_hash, 'abc');
+	assert.equal(out.status, 'nhap');
+	assert.equal(keepDraftAfterVoice(draft, undefined), draft);
 });
