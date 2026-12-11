@@ -151,8 +151,8 @@ Thư mục làm việc: `E:\Akunarch\app\src-tauri` (Rust), `E:\Akunarch\app\ui`
 - `pub fn upgrade_v1(doc: VnEpisodeDocument, series_slug: &str, chapter: u32) -> VnEpisodeV2`: `backdrop_path` → `scene.kind = stage3d` + `asset.legacy_path`; `voice_vi_path` → giữ dạng `legacy` trong `voice_scene_id = None` + ghi chú; mọi node `status = nhap`; `route_id = "chinh"`.
 - Lệnh: `vn2_series_get(slug)`, `vn2_series_save(series, actor?)`, `vn2_episode_get(series, slug)` (tự nâng v1 nếu chỉ có v1), `vn2_episode_save(series, episode, actor?)`, `vn2_node_upsert(series, slug, node, actor?)`, `vn2_node_delete(series, slug, nodeId, actor?)`. Luật khóa áp theo từng node (`ensure_editable` + `next_status_after_edit`).
 
-- [ ] **Step 1:** Test hỏng: `roundtrip_v2`, `upgrade_v1_maps_backdrop_and_status`, `first_save_of_v1_backs_up_original` (tạo `<slug>.v1.bak.json`), `mcp_cannot_edit_locked_node`, `default_series_has_7_cast_colors`.
-- [ ] **Step 2:** `cargo test --lib vn_v2` → FAIL. **Step 3:** Cài đặt. **Step 4:** PASS + toàn bộ `cargo test --lib`. **Step 5:** Commit `feat(vn): định dạng v2 + nâng cấp v1`.
+- [x] **Step 1:** Test hỏng: `roundtrip_v2`, `upgrade_v1_maps_backdrop_and_status`, `first_save_of_v1_backs_up_original` (tạo `<slug>.v1.bak.json`), `mcp_cannot_edit_locked_node`, `default_series_has_7_cast_colors`.
+- [x] **Step 2:** `cargo test --lib vn_v2` → FAIL. **Step 3:** Cài đặt. **Step 4:** PASS + toàn bộ `cargo test --lib`. **Step 5:** Commit `feat(vn): định dạng v2 + nâng cấp v1`.
 
 ### Task 2.2: Kiểm tuyến (lint)
 
@@ -163,8 +163,8 @@ Mã lỗi (error): `entry_missing`, `dangling_target`, `no_true_ending`, `milest
 
 Thuật toán mốc canon: duyệt trạng thái `(node_id, i)` với `i` = số mốc đã qua đúng thứ tự, bắt đầu `(entry, 0)`, tập `visited` chặn lặp. Vào node có `milestone_id = m`: nếu `m == mốc[i]` thì `i+1`; nếu `m` là mốc đã qua (`< i`) thì bỏ qua (cho phép nhắc lại); nếu `m` nằm sau `mốc[i]` thì `milestone_order`. Tới node `true_end` mà `i < số mốc` thì `milestone_missing` (ghi mốc thiếu đầu tiên). Bỏ qua điều kiện `require` (xét mọi lựa chọn như đi được, chấp nhận báo dư; ghi rõ trong `message_vi`). `voice_stale` khi `voice_text_hash != sha256(text_vi)`.
 
-- [ ] **Step 1:** Test hỏng (mỗi mã một test) + `cycle_terminates` (lựa chọn vòng về câu trước, mốc vẫn thiếu → đúng 1 `milestone_missing`) + `bad_end_skipping_milestone_ok` + `edit_text_marks_voice_stale`.
-- [ ] **Step 2–4:** FAIL → cài đặt → PASS. **Step 5:** Commit `feat(vn): kiểm tuyến mốc canon`.
+- [x] **Step 1:** Test hỏng (mỗi mã một test) + `cycle_terminates` (lựa chọn vòng về câu trước, mốc vẫn thiếu → đúng 1 `milestone_missing`) + `bad_end_skipping_milestone_ok` + `edit_text_marks_voice_stale`.
+- [x] **Step 2–4:** FAIL → cài đặt → PASS. **Step 5:** Commit `feat(vn): kiểm tuyến mốc canon`.
 
 ### Task 2.3: Đóng gói v2
 
@@ -174,7 +174,7 @@ Thuật toán mốc canon: duyệt trạng thái `(node_id, i)` với `i` = số
 - Câu có `voice_stale` thì bỏ giọng khỏi gói.
 - `model3d` liệt kê trong `streamed` phải là bản đã nén meshopt (dùng công cụ meshopt Akunarch đang có); đo cỡ mô hình Pha sau nén, ghi `Ruling:` trần dung lượng cho điện thoại.
 
-- [ ] Test hỏng: `pack_refuses_on_lint_error`, `pack_excludes_clips_lists_streamed`, `pack_drops_stale_voice` → cài đặt → PASS → commit `feat(vn): đóng gói v2`.
+- [x] Test hỏng: `pack_refuses_on_lint_error`, `pack_excludes_clips_lists_streamed`, `pack_drops_stale_voice` → cài đặt → PASS → commit `feat(vn): đóng gói v2`.
 
 ### Task 2.4: Lõi chơi dùng chung (TS thuần)
 
@@ -182,7 +182,7 @@ Thuật toán mốc canon: duyệt trạng thái `(node_id, i)` với `i` = số
 
 **Interfaces — Produces:** `createState(ep): VnPlayState { nodeId, vars: Record<string, number>, seen: string[], shards: string[], tips: string[], history: string[] }`; `advance(ep, st): VnPlayState`; `choose(ep, st, choiceId): VnPlayState` (áp `effects`, từ chối nếu `require` sai); `availableChoices(ep, st)`; `isEnding(ep, st): VnEnding | null`; `resume(ep, saved): { state, notice?: string }` (node mất → mốc canon gần nhất đã thấy, không có thì `entry`).
 
-- [ ] Test hỏng: đi thẳng tới `true_end`, lựa chọn cộng thân thiết, `require` chặn, `resume` khi node bị xóa → cài đặt → `npm test` PASS → commit `feat(vn): lõi chơi`.
+- [x] Test hỏng: đi thẳng tới `true_end`, lựa chọn cộng thân thiết, `require` chặn, `resume` khi node bị xóa → cài đặt → `npm test` PASS → commit `feat(vn): lõi chơi`.
 
 ### Task 2.5: Trường quay VN v2 + sân khấu 3D + hologram
 
@@ -190,16 +190,16 @@ Thuật toán mốc canon: duyệt trạng thái `(node_id, i)` với `i` = số
 - Trường quay theo bản mẫu GĐ0: cây Bộ → Tuyến → Tập, sơ đồ nhánh, thẻ câu (trạng thái, mốc, kiểu cảnh, nhân vật trên sân khấu, lựa chọn + hiệu ứng), bảng mốc canon theo chương, khung kiểm tuyến (bấm lỗi nhảy tới câu), nút Đóng gói (mờ khi còn lỗi), xem thử chơi bằng `engine.ts`.
 - Sân khấu 3D: nạp `.glb` từ kho theo `cast.model_scene_id`, 3 chỗ đứng, thở nhẹ (dao động scale/vị trí ngực, không cần rig), bật hologram từng nhân vật. Nhân vật không có mô hình → thẻ "chưa có mô hình".
 
-- [ ] Test hỏng `app/ui/tests/vn-hologram.test.mjs`: `createHologramMaterial('#3fd9b0')` có uniform màu đúng, `transparent = true`, blending cộng → cài đặt → `npm test` + `npm run check` sạch.
-- [ ] Chạy bản debug cách ly (`docs/flycam/gd5/tools/debug_app.ps1 -FreshDb`), tạo bộ mẫu 1 tập 6 câu (1 mốc, 1 lựa chọn, 1 kết xấu), gắn mô hình Pha, bật hologram, chụp 1 ảnh gửi anh.
-- [ ] Commit `feat(vn): trường quay v2 + sân khấu 3D + hologram`.
+- [x] Test hỏng `app/ui/tests/vn-hologram.test.mjs`: `createHologramMaterial('#3fd9b0')` có uniform màu đúng, `transparent = true`, blending cộng → cài đặt → `npm test` + `npm run check` sạch.
+- [x] Chạy bản debug cách ly (`docs/flycam/gd5/tools/debug_app.ps1 -FreshDb`), tạo bộ mẫu 1 tập 6 câu (1 mốc, 1 lựa chọn, 1 kết xấu), gắn mô hình Pha, bật hologram, chụp 1 ảnh gửi anh.
+- [x] Commit `feat(vn): trường quay v2 + sân khấu 3D + hologram`.
 
 ### Task 2.6: Cổng MCP VN
 
 **Files:** Create `mcp/akunarch-mcp/src/vn.mjs`; Modify `server.mjs`; Test `tests/vn.test.mjs`.
 Tool: `vn_series_get`, `vn_series_save` (cast/canon/routes), `vn_episode_get`, `vn_node_upsert`, `vn_node_delete`, `vn_lint`, `vn_pack`, `vn_chapter_source(chapter)` (đọc chương từ Co-Writer bằng `cowriter.mjs` chỉ đọc, trả văn bản để AI tự soạn câu thoại rồi `vn_node_upsert`), `vn_push_draft` (dùng `selorson_push_draft` hiện có với gói v2).
 Dịch EN: AI điền `text_en` qua `vn_node_upsert` theo `E:\Selorson\_translations\en\glossary.md`, chỉ khi anh ra lệnh sau khi chốt bản Việt.
-- [ ] Test: mọi tool ghi gửi `actor`; `vn_node_upsert` lên node khóa trả lỗi khóa nguyên văn; `vn_chapter_source` mở DB chế độ chỉ đọc → PASS → commit → `/code-review` GĐ2 → `walkthrough.md`.
+- [x] Test: mọi tool ghi gửi `actor`; `vn_node_upsert` lên node khóa trả lỗi khóa nguyên văn; `vn_chapter_source` mở DB chế độ chỉ đọc → PASS → commit → `/code-review` GĐ2 → `walkthrough.md`.
 
 ---
 
