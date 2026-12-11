@@ -7,6 +7,7 @@ pub mod flycam;
 pub mod gpu_queue;
 pub mod media_protocol;
 pub mod projects;
+pub mod scene_library;
 pub mod selorson_sync;
 pub mod vram_win32;
 pub mod win_icon;

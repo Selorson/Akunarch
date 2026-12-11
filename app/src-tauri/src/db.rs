@@ -212,6 +212,33 @@ pub fn init_schema(conn: &Connection) -> Result<(), String> {
             value TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS scene_library (
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL CHECK(kind IN ('clip','still','manga','voice','bgm','model3d','overlay')),
+            file_path TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            chapter INTEGER,
+            characters_json TEXT NOT NULL DEFAULT '[]',
+            tags_json TEXT NOT NULL DEFAULT '[]',
+            duration_sec REAL,
+            source_app TEXT NOT NULL DEFAULT 'akunarch',
+            status TEXT NOT NULL DEFAULT 'nhap' CHECK(status IN ('nhap','duyet','khoa')),
+            byte_size INTEGER NOT NULL DEFAULT 0,
+            sha256 TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_scene_library_kind_sha ON scene_library(kind, sha256);
+
+        CREATE TABLE IF NOT EXISTS edit_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            at TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            target TEXT NOT NULL,
+            action TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT ''
+        );
         "#,
     )
     .map_err(|e| format!("Không khởi tạo được schema akunarch.db: {e}"))?;
