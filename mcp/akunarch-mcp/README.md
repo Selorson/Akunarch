@@ -37,6 +37,7 @@ Antigravity: khai báo cùng lệnh stdio này (`command: node`, `args: ["--disa
 | `flycam_scene` / `flycam_recipes` | Đợt 4 Flycam: sổ bối cảnh (`world` \| `project:<slug>[:mechanism]`, mặc định rút gọn) / thư viện 10 công thức quay + luật + khuôn bản đặt hàng |
 | `flycam_solve` / `flycam_list` | Giải 1–3 bản đặt hàng bằng `bin/scripts/world/flycam.py` (trả gọn: report, vi phạm, điểm bay rút gọn), `save` lưu vào `world/flycam/` hoặc `projects/<slug>/flycam/`; liệt kê đường bay đã lưu |
 | `ui_open_flycam` | Mở khung Flycam của app đang chạy (cần bản có GĐ3, `window.__akunarchFlycam.open`); không tự mở app, thiếu cổng CDP thì báo lỗi ngay |
+| `scene_list` / `scene_import` / `scene_update` / `scene_import_inbox` | Đợt 5 Kho cảnh (`E:\Akunarch\library\`): liệt kê/lọc, nộp tệp, sửa tên-chương-nhân vật-thẻ, nhập hộp thư `library/inbox/` của FilmForge. Mọi lệnh ghi xưng `mcp:<tên client>`; mục `khoa` bị từ chối nguyên văn, sửa mục `duyet` thì mục về `nhap`; AI không đổi được trạng thái |
 
 Flycam gọi Python `AKUNARCH_PYTHON_BIN` (nếu tồn tại) hoặc `E:\Tools-3D\.venv\Scripts\python.exe`, hạn 120 s; Python tự đọc `akunarch.db` chỉ-đọc (đổi chỗ bằng `AKUNARCH_DB_PATH`).
 

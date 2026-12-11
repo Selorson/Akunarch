@@ -20,6 +20,7 @@ import { uiOpenProject, uiScreenshot } from './ui.mjs';
 import { openCowriterRO, cowriterEntity, cowriterSearch } from './cowriter.mjs';
 import { selorsonAudit, selorsonPushDraft } from './selorson.mjs';
 import { flycamScene, flycamRecipes, flycamSolve, flycamList, uiOpenFlycam, connectAppQuick } from './flycam.mjs';
+import { actorFrom, sceneList, sceneImport, sceneUpdate, sceneImportInbox, SCENE_KINDS, REVIEW_STATUSES } from './library.mjs';
 
 const WORKER_KINDS = ['blender', 'comfyui', 'worldgen', 'hunyuan3d', 'tts', 'materialcraft', 'effectcraft', 'filmcraft', 'toneforge'];
 const Obj = z.record(z.string(), z.unknown());
@@ -230,6 +231,55 @@ tool(
 			s.close();
 		}
 	}
+);
+
+// ---- Kho cảnh (Đợt 5–6): luật khóa ở lõi Rust; AI luôn xưng mcp:<tên client>, không đổi được trạng thái ----
+const actor = () => actorFrom(server.server.getClientVersion());
+const KHO_LUAT =
+	'Luật Kho cảnh: mục "khoa" thì AI không sửa/xóa được (báo lỗi nguyên văn, đừng thử lại); AI sửa mục "duyet" thì mục tự về "nhap"; chỉ anh duyệt/khóa trong app.';
+tool(
+	'scene_list',
+	`Liệt kê Kho cảnh (clip, still, manga, voice, bgm, model3d, overlay) kèm trạng thái nhap/duyet/khoa; lọc theo loại, chương, mã nhân vật (okita, unikey, dona, pha, arya, tom, fiora), trạng thái. ${KHO_LUAT}`,
+	{
+		kind: z.enum(SCENE_KINDS).optional(),
+		chapter: z.number().int().min(1).optional(),
+		character: z.string().optional(),
+		status: z.enum(REVIEW_STATUSES).optional()
+	},
+	async (filter) => text(await sceneList(await app(), filter))
+);
+tool(
+	'scene_import',
+	`Nộp 1 tệp vào Kho cảnh (app chép vào E:/Akunarch/library/<loại>/, mục mới ở trạng thái nhap; trùng nội dung thì trả mục cũ). ${KHO_LUAT}`,
+	{
+		src_path: z.string(),
+		kind: z.enum(SCENE_KINDS),
+		title: z.string().optional(),
+		chapter: z.number().int().min(1).optional(),
+		characters: z.array(z.string()).optional(),
+		tags: z.array(z.string()).optional(),
+		duration_sec: z.number().min(0).optional(),
+		source_app: z.string().optional()
+	},
+	async ({ src_path, ...input }) => text(await sceneImport(await app(), actor(), src_path, input))
+);
+tool(
+	'scene_update',
+	`Sửa tên/chương/nhân vật/thẻ của 1 mục Kho cảnh (không có trường trạng thái). ${KHO_LUAT}`,
+	{
+		id: z.string(),
+		title: z.string().optional(),
+		chapter: z.number().int().min(1).optional(),
+		characters: z.array(z.string()).optional(),
+		tags: z.array(z.string()).optional()
+	},
+	async ({ id, ...patch }) => text(await sceneUpdate(await app(), actor(), id, patch))
+);
+tool(
+	'scene_import_inbox',
+	`Nhập các thư mục trong E:/Akunarch/library/inbox/ (mỗi thư mục 1 tệp media + meta.json, FilmForge nộp clip theo đường này); trả imported + rejected (lý do). ${KHO_LUAT}`,
+	{},
+	async () => text(await sceneImportInbox(await app(), actor()))
 );
 
 await server.connect(new StdioServerTransport());
