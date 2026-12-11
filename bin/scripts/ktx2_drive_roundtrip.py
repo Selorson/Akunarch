@@ -47,6 +47,21 @@ APPROVED = [
     "khu9-futuristic-laser-lab/clockwork/khu9-futuristic-laser-lab.glb",
 ]
 
+# Nhóm 2 (mục 3 của tài liệu trên): anh duyệt cho nén 2026-12-11 sau khi xem ảnh.
+GROUP2 = [
+    "crescent-ward-altar/clockwork/crescent-ward-altar.glb",
+    "crescent-ward-altar/clockwork/crescent-ward-altar_mechanism.glb",
+    "sky-sanctum-spire/clockwork/sky-sanctum-spire.glb",
+    "sky-sanctum-spire/clockwork/sky-sanctum-spire_mechanism.glb",
+    "temple-of-zyberon/clockwork/temple-of-zyberon_mechanism.glb",
+    "singularity-nam-bo-forest/clockwork/singularity-nam-bo-forest_mechanism.glb",
+    "singularity-ganges-kalyan/clockwork/singularity-ganges-kalyan_mechanism.glb",
+    "singularity-mount-meru/clockwork/singularity-mount-meru_mechanism.glb",
+    "singularity-grey-ash-buffer/clockwork/singularity-grey-ash-buffer_mechanism.glb",
+    "khu9-underground-lab/clockwork/khu9-underground-lab_mechanism.glb",
+    "khu9-futuristic-laser-lab/clockwork/khu9-futuristic-laser-lab_mechanism.glb",
+]
+
 
 def sha256(p: Path) -> str:
     h = hashlib.sha256()
@@ -73,10 +88,10 @@ def outbox_name(rel: str) -> str:
     return "__".join(Path(rel).parts)
 
 
-def stage(projects: Path, inbox: Path) -> int:
+def stage(projects: Path, inbox: Path, files: list[str]) -> int:
     inbox.mkdir(parents=True, exist_ok=True)
     entries = {}
-    for rel in APPROVED:
+    for rel in files:
         src = projects / rel
         if uses_ktx2(src) is not False:
             print(f"BỎ   {rel}: không phải glTF JPEG (đã KTX2 hoặc hỏng)")
@@ -128,13 +143,14 @@ def apply(projects: Path, inbox: Path, day_dir: Path, commit: bool) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("stage")
+    st = sub.add_parser("stage")
+    st.add_argument("--group", type=int, choices=(1, 2), default=1)
     a = sub.add_parser("apply")
     a.add_argument("--day", default=datetime.now().strftime("%Y-%m-%d"), help="thư mục Outbox/<ngày> (giờ Colab là UTC)")
     a.add_argument("--commit", action="store_true")
     args = ap.parse_args()
     if args.cmd == "stage":
-        return stage(PROJECTS, INBOX)
+        return stage(PROJECTS, INBOX, GROUP2 if args.group == 2 else APPROVED)
     return apply(PROJECTS, INBOX, OUTBOX / args.day, args.commit)
 
 

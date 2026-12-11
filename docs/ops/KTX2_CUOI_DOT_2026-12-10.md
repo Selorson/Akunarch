@@ -2,7 +2,8 @@
 
 Soạn từ `NHAT_KY_TONG.md` + `project.akun.json` + quét header từng `.glb` lúc 2026-12-10. Chỉ liệt kê đúng tệp app đang nạp (`clockwork/<slug>.glb` và `clockwork/<slug>_mechanism.glb`).
 
-> **✅ Xong 2026-12-11:** 21/21 tệp Nhóm 1 đã tráo thành KTX2 (Outbox `2026-12-10` 12 tệp + `2026-12-11` 9 tệp, chạy `apply --day <ngày> --commit` từng ngày). Số đo T4 High-RAM: 06:48 ngày 10 → 16:16 ngày 11, ~90 phút/tệp. Nhóm 2 (mục 3) vẫn chờ anh duyệt từng nhà.
+> **✅ Xong 2026-12-11:** 21/21 tệp Nhóm 1 đã tráo thành KTX2 (Outbox `2026-12-10` 12 tệp + `2026-12-11` 9 tệp, chạy `apply --day <ngày> --commit` từng ngày). Số đo T4 High-RAM: 06:48 ngày 10 → 16:16 ngày 11, ~90 phút/tệp. 
+> **Nhóm 2 (2026-12-11 tối):** anh duyệt cả 11 tệp mục 3 → `ktx2_drive_roundtrip.py stage --group 2` (139 MB). Bản Inbox cũ cất `Inbox\.da_nen_2026-12-11\` (trạm bỏ qua thư mục chấm, không nén lại). Colab chạy qua đêm; xong thì `apply --day <ngày UTC> --commit` từng thư mục ngày như Nhóm 1.
 
 ## 0. Cách anh chốt dùng (2026-12-10): Drive Inbox, chỉ nén KTX2, không mở cổng
 
@@ -44,7 +45,7 @@ Các mục 1–2 dưới đây là đường dán tay qua app (cần chế độ
 | E8-A Grey Ash | `singularity-grey-ash-buffer` | ☐ 10,4 MB | (chờ duyệt) |
 | E8-C Laser lab | `khu9-futuristic-laser-lab` | ☐ 5,2 MB | (bản cũ 11-16, Nhóm 2) |
 
-⚠ **Kyoto bản thật:** nhật ký ghi bản anh duyệt ngày 12-06 là `493,1k` tam giác / `30,76 MB`, còn tệp hiện tại được dựng lại lúc `12-07 15:25` trong lượt làm bản cơ khí v13, chỉ còn `449,9k` tam giác / `49,6 MB`. Log lượt đó ghi "bảo toàn bản thật 100%" nhưng tệp thực tế đã khác. Anh liếc bản thật Kyoto trên sân khấu một lần, ưng thì tick.
+✅ Anh xác nhận 2026-12-11: lấy bản Kyoto mới dựng lại 12-07 (đã nén KTX2). Ghi chú cũ: **Kyoto bản thật:** nhật ký ghi bản anh duyệt ngày 12-06 là `493,1k` tam giác / `30,76 MB`, còn tệp hiện tại được dựng lại lúc `12-07 15:25` trong lượt làm bản cơ khí v13, chỉ còn `449,9k` tam giác / `49,6 MB`. Log lượt đó ghi "bảo toàn bản thật 100%" nhưng tệp thực tế đã khác. Anh liếc bản thật Kyoto trên sân khấu một lần, ưng thì tick.
 
 ## 3. Nhóm 2 — nhật ký còn ghi "chờ anh duyệt" (11 tệp, ~139 MB)
 
