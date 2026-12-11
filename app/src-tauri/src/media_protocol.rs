@@ -34,6 +34,7 @@ fn allowed_media_roots() -> Vec<PathBuf> {
         polyhaven,
         ai_meshes,
         akunarch_projects_root(),
+        crate::scene_library::library_root(),
     ]
 }
 
@@ -497,6 +498,16 @@ mod tests {
         let etag2 = resp2.headers().get(header::ETAG).unwrap().to_str().unwrap();
         assert_ne!(etag1, etag2);
 
+        let _ = std::fs::remove_dir_all(&test_dir);
+    }
+
+    #[test]
+    fn scene_library_files_are_servable() {
+        let test_dir = crate::scene_library::library_root().join("_test_media_lib");
+        std::fs::create_dir_all(&test_dir).unwrap();
+        let img = test_dir.join("sc_test.png");
+        std::fs::write(&img, b"png").unwrap();
+        assert!(resolve_allowed_media_file(&img.to_string_lossy()).is_ok(), "ảnh trong Kho cảnh phải xem thử được");
         let _ = std::fs::remove_dir_all(&test_dir);
     }
 }
