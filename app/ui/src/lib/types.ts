@@ -996,6 +996,8 @@ export interface SceneImportInput {
 export interface SceneMetaPatch {
 	title?: string | null;
 	chapter?: number | null;
+	/** chapter null = giữ nguyên; muốn bỏ trống chương thì bật cờ này */
+	clear_chapter?: boolean;
 	characters?: string[] | null;
 	tags?: string[] | null;
 }

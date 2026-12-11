@@ -31,7 +31,8 @@
 	let busy = $state(false);
 	let fKind = $state<SceneKind | ''>('');
 	let fStatus = $state<ReviewStatus | ''>('');
-	let fChapter = $state('');
+	// ô type="number": Svelte gán số, ô trống ra null/undefined
+	let fChapter = $state<number | null | undefined>(null);
 	let fCharacter = $state('');
 	let fText = $state('');
 	let importKind = $state<SceneKind | ''>('');
@@ -44,15 +45,18 @@
 		filterScenes(items, {
 			kind: fKind,
 			status: fStatus,
-			chapter: fChapter.trim() === '' ? null : Number(fChapter),
+			chapter: typeof fChapter === 'number' && Number.isFinite(fChapter) ? fChapter : null,
 			character: fCharacter,
 			text: fText
 		})
 	);
 	const selected = $derived(items.find((i) => i.id === selectedId) ?? null);
+	const selectedKey = $derived(selected?.id ?? null);
 
+	// chỉ nạp lại ô sửa khi đổi sang mục khác; đổi trạng thái / tải lại không được xóa chữ đang gõ
 	$effect(() => {
-		const it = selected;
+		if (!selectedKey) return;
+		const it = untrack(() => selected);
 		if (!it) return;
 		edit = {
 			title: it.title,
@@ -129,7 +133,7 @@
 	async function saveMeta() {
 		if (!selected) return;
 		const ch = edit.chapter.trim();
-		if (ch !== '' && !/^\d+$/.test(ch)) {
+		if (ch !== '' && !/^[1-9]\d*$/.test(ch)) {
 			onNotify('Chương phải là số nguyên dương.', true);
 			return;
 		}
@@ -138,6 +142,7 @@
 			const it = await api.sceneUpdate(selected.id, {
 				title: edit.title.trim(),
 				chapter: ch === '' ? null : Number(ch),
+				clear_chapter: ch === '',
 				characters: splitList(edit.characters),
 				tags: splitList(edit.tags)
 			});

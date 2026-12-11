@@ -149,12 +149,13 @@ pub struct SceneFilter {
     pub status: Option<ReviewStatus>,
 }
 
-/// shortcut: không xóa được `chapter` về trống qua patch; cần thì thêm cờ `clear_chapter`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SceneMetaPatch {
     pub title: Option<String>,
     pub chapter: Option<u32>,
+    /// `chapter: None` nghĩa là giữ nguyên; muốn bỏ trống chương thì gửi cờ này.
+    pub clear_chapter: bool,
     pub characters: Option<Vec<String>>,
     pub tags: Option<Vec<String>>,
 }
@@ -331,7 +332,9 @@ pub fn scene_update_meta(conn: &Connection, id: &str, patch: SceneMetaPatch, act
     if let Some(t) = &patch.title {
         it.title = t.clone();
     }
-    if let Some(c) = patch.chapter {
+    if patch.clear_chapter {
+        it.chapter = None;
+    } else if let Some(c) = patch.chapter {
         it.chapter = Some(c);
     }
     if let Some(c) = &patch.characters {
@@ -428,7 +431,14 @@ struct InboxMeta {
 
 /// Mỗi thư mục con `<root>/inbox/<tên>/` (trừ tên bắt đầu bằng `_`) = 1 tệp media + `meta.json`.
 /// Nhập xong dời vào `inbox/_da_nhap/`; hỏng thì báo trong `rejected` và để nguyên.
+/// Tệp mới đổi chưa tới `INBOX_SETTLE_SECS` giây coi là đang ghi dở, để lượt sau.
 pub fn import_inbox(conn: &Connection, root: &Path, actor: &Actor) -> Result<ImportInboxReport, String> {
+    import_inbox_settled(conn, root, actor, std::time::Duration::from_secs(INBOX_SETTLE_SECS))
+}
+
+pub const INBOX_SETTLE_SECS: u64 = 10;
+
+fn import_inbox_settled(conn: &Connection, root: &Path, actor: &Actor, settle: std::time::Duration) -> Result<ImportInboxReport, String> {
     let inbox = root.join("inbox");
     let mut report = ImportInboxReport::default();
     let Ok(entries) = std::fs::read_dir(&inbox) else {
@@ -441,7 +451,7 @@ pub fn import_inbox(conn: &Connection, root: &Path, actor: &Actor) -> Result<Imp
         if name.starts_with('_') {
             continue;
         }
-        match import_inbox_dir(conn, root, &dir, actor) {
+        match import_inbox_dir(conn, root, &dir, actor, settle) {
             Ok(item) => {
                 let done = inbox.join("_da_nhap");
                 std::fs::create_dir_all(&done).map_err(|e| format!("Không tạo được {}: {e}", done.display()))?;
@@ -449,7 +459,10 @@ pub fn import_inbox(conn: &Connection, root: &Path, actor: &Actor) -> Result<Imp
                 if dest.exists() {
                     dest = done.join(format!("{name}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S")));
                 }
-                std::fs::rename(&dir, &dest).map_err(|e| format!("Đã nhập {} nhưng không dời được thư mục: {e}", item.id))?;
+                // dời không được (tệp còn bị giữ) thì vẫn đi tiếp; lượt sau trùng sha256 nên chỉ dời lại
+                if let Err(e) = std::fs::rename(&dir, &dest) {
+                    report.rejected.push(InboxRejected { dir: name, reason: format!("Đã nhập {} nhưng chưa dời được thư mục: {e}", item.id) });
+                }
                 report.imported.push(item);
             }
             Err(reason) => report.rejected.push(InboxRejected { dir: name, reason }),
@@ -458,7 +471,7 @@ pub fn import_inbox(conn: &Connection, root: &Path, actor: &Actor) -> Result<Imp
     Ok(report)
 }
 
-fn import_inbox_dir(conn: &Connection, root: &Path, dir: &Path, actor: &Actor) -> Result<SceneItem, String> {
+fn import_inbox_dir(conn: &Connection, root: &Path, dir: &Path, actor: &Actor, settle: std::time::Duration) -> Result<SceneItem, String> {
     let raw = std::fs::read_to_string(dir.join("meta.json")).map_err(|_| "Thiếu meta.json.".to_string())?;
     let meta: InboxMeta = serde_json::from_str(&raw).map_err(|e| format!("meta.json hỏng: {e}"))?;
     let kind = SceneKind::parse(&meta.kind).ok_or_else(|| format!("Loại '{}' không có trong kho.", meta.kind))?;
@@ -471,6 +484,16 @@ fn import_inbox_dir(conn: &Connection, root: &Path, dir: &Path, actor: &Actor) -
     let [src] = media.as_slice() else {
         return Err(format!("Cần đúng 1 tệp media, đang có {}.", media.len()));
     };
+    for p in [src.as_path(), dir.join("meta.json").as_path()] {
+        let fresh = p
+            .metadata()
+            .and_then(|m| m.modified())
+            .map(|t| t.elapsed().unwrap_or_default() < settle)
+            .unwrap_or(true);
+        if fresh {
+            return Err(format!("Tệp đang ghi dở (mới đổi chưa tới {} giây), lượt sau nhập lại.", settle.as_secs()));
+        }
+    }
     let input = SceneImportInput {
         kind: Some(kind),
         title: meta.title,
@@ -549,6 +572,10 @@ mod tests {
         let out = scene_update_meta(&conn, &it.id, SceneMetaPatch { chapter: Some(6), ..Default::default() }, &Actor::App).unwrap();
         assert_eq!(out.status, ReviewStatus::Khoa);
         assert_eq!(out.chapter, Some(6));
+        let keep = scene_update_meta(&conn, &it.id, SceneMetaPatch { title: Some("t".into()), ..Default::default() }, &Actor::App).unwrap();
+        assert_eq!(keep.chapter, Some(6), "chapter None = giữ nguyên");
+        let cleared = scene_update_meta(&conn, &it.id, SceneMetaPatch { clear_chapter: true, ..Default::default() }, &Actor::App).unwrap();
+        assert_eq!(cleared.chapter, None);
     }
 
     #[test]
@@ -662,7 +689,14 @@ mod tests {
         std::fs::write(bad_kind.join("a.mp4"), b"y").unwrap();
         std::fs::write(bad_kind.join("meta.json"), r#"{"kind":"phim_dai","source_app":"filmforge"}"#).unwrap();
 
-        let rep = import_inbox(&conn, &root, &Actor::App).unwrap();
+        // tệp vừa ghi xong: hạn chờ mặc định coi là ghi dở, không nhập gì
+        let early = import_inbox(&conn, &root, &Actor::App).unwrap();
+        assert!(early.imported.is_empty());
+        assert!(early.rejected.iter().any(|r| r.dir == "canh-01" && r.reason.contains("ghi dở")));
+        assert!(ok.is_dir());
+
+        let zero = std::time::Duration::ZERO;
+        let rep = import_inbox_settled(&conn, &root, &Actor::App, zero).unwrap();
         assert_eq!(rep.imported.len(), 1);
         let it = &rep.imported[0];
         assert_eq!((it.kind, it.title.as_str(), it.chapter, it.source_app.as_str()), (SceneKind::Clip, "Bay qua tháp", Some(6), "filmforge"));
@@ -674,7 +708,7 @@ mod tests {
         assert_eq!(rej, vec!["loai-la", "thieu-meta"]);
         assert!(no_meta.is_dir() && bad_kind.is_dir(), "thư mục hỏng để nguyên");
         // chạy lại: không nhập trùng, _da_nhap không bị coi là hộp thư
-        let again = import_inbox(&conn, &root, &Actor::App).unwrap();
+        let again = import_inbox_settled(&conn, &root, &Actor::App, zero).unwrap();
         assert!(again.imported.is_empty());
         assert_eq!(again.rejected.len(), 2);
     }
