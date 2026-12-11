@@ -10,6 +10,7 @@ pub mod projects;
 pub mod scene_library;
 pub mod selorson_sync;
 pub mod vn_lint;
+pub mod vn_pack;
 pub mod vn_v2;
 pub mod vram_win32;
 pub mod win_icon;
@@ -957,6 +958,11 @@ async fn vn2_lint(series: String, slug: String) -> Result<Vec<vn_lint::VnLintIss
     vn2_blocking("kiểm tuyến", move |conn, root| vn_lint::lint_saved(conn, root, &series, &slug)).await
 }
 
+#[tauri::command]
+async fn vn2_pack(series: String, slug: String) -> Result<vn_pack::VnPackV2Result, String> {
+    vn2_blocking("đóng gói VN", move |conn, root| vn_pack::pack_episode(conn, root, &series, &slug, &vn_pack::real_tools())).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     win_icon::init_process_and_shell();
@@ -1094,6 +1100,7 @@ pub fn run() {
             vn2_node_upsert,
             vn2_node_delete,
             vn2_lint,
+            vn2_pack,
         ])
         .build(tauri::generate_context!())
         .expect("Lỗi khởi chạy Akunarch Studio")
