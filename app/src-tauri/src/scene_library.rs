@@ -401,6 +401,88 @@ pub fn log_edit(conn: &Connection, actor: &Actor, target: &str, action: &str, de
     .map_err(|e| format!("Không ghi được nhật ký sửa: {e}"))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct InboxRejected {
+    pub dir: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ImportInboxReport {
+    pub imported: Vec<SceneItem>,
+    pub rejected: Vec<InboxRejected>,
+}
+
+#[derive(Debug, Deserialize)]
+struct InboxMeta {
+    kind: String,
+    title: Option<String>,
+    chapter: Option<u32>,
+    #[serde(default)]
+    characters: Vec<String>,
+    #[serde(default)]
+    tags: Vec<String>,
+    duration_sec: Option<f64>,
+    source_app: Option<String>,
+}
+
+/// Mỗi thư mục con `<root>/inbox/<tên>/` (trừ tên bắt đầu bằng `_`) = 1 tệp media + `meta.json`.
+/// Nhập xong dời vào `inbox/_da_nhap/`; hỏng thì báo trong `rejected` và để nguyên.
+pub fn import_inbox(conn: &Connection, root: &Path, actor: &Actor) -> Result<ImportInboxReport, String> {
+    let inbox = root.join("inbox");
+    let mut report = ImportInboxReport::default();
+    let Ok(entries) = std::fs::read_dir(&inbox) else {
+        return Ok(report);
+    };
+    let mut dirs: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+    dirs.sort();
+    for dir in dirs {
+        let name = dir.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        if name.starts_with('_') {
+            continue;
+        }
+        match import_inbox_dir(conn, root, &dir, actor) {
+            Ok(item) => {
+                let done = inbox.join("_da_nhap");
+                std::fs::create_dir_all(&done).map_err(|e| format!("Không tạo được {}: {e}", done.display()))?;
+                let mut dest = done.join(&name);
+                if dest.exists() {
+                    dest = done.join(format!("{name}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S")));
+                }
+                std::fs::rename(&dir, &dest).map_err(|e| format!("Đã nhập {} nhưng không dời được thư mục: {e}", item.id))?;
+                report.imported.push(item);
+            }
+            Err(reason) => report.rejected.push(InboxRejected { dir: name, reason }),
+        }
+    }
+    Ok(report)
+}
+
+fn import_inbox_dir(conn: &Connection, root: &Path, dir: &Path, actor: &Actor) -> Result<SceneItem, String> {
+    let raw = std::fs::read_to_string(dir.join("meta.json")).map_err(|_| "Thiếu meta.json.".to_string())?;
+    let meta: InboxMeta = serde_json::from_str(&raw).map_err(|e| format!("meta.json hỏng: {e}"))?;
+    let kind = SceneKind::parse(&meta.kind).ok_or_else(|| format!("Loại '{}' không có trong kho.", meta.kind))?;
+    let media: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map_err(|e| format!("Không đọc được thư mục: {e}"))?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file() && p.file_name().and_then(|n| n.to_str()) != Some("meta.json"))
+        .collect();
+    let [src] = media.as_slice() else {
+        return Err(format!("Cần đúng 1 tệp media, đang có {}.", media.len()));
+    };
+    let input = SceneImportInput {
+        kind: Some(kind),
+        title: meta.title,
+        chapter: meta.chapter,
+        characters: meta.characters,
+        tags: meta.tags,
+        duration_sec: meta.duration_sec,
+        source_app: meta.source_app,
+    };
+    scene_import(conn, root, src, input, actor)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -561,5 +643,39 @@ mod tests {
                 ("app".into(), "delete".into()),
             ]
         );
+    }
+
+    #[test]
+    fn inbox_imports_valid_and_rejects_bad() {
+        let (conn, d) = (mem(), tmp("inbox"));
+        let root = d.join("lib");
+        let inbox = root.join("inbox");
+        let ok = inbox.join("canh-01");
+        std::fs::create_dir_all(&ok).unwrap();
+        std::fs::write(ok.join("clip.mp4"), b"mp4-data").unwrap();
+        std::fs::write(ok.join("meta.json"), r#"{"kind":"clip","title":"Bay qua tháp","chapter":6,"characters":["pha"],"duration_sec":4.5,"source_app":"filmforge"}"#).unwrap();
+        let no_meta = inbox.join("thieu-meta");
+        std::fs::create_dir_all(&no_meta).unwrap();
+        std::fs::write(no_meta.join("clip.mp4"), b"x").unwrap();
+        let bad_kind = inbox.join("loai-la");
+        std::fs::create_dir_all(&bad_kind).unwrap();
+        std::fs::write(bad_kind.join("a.mp4"), b"y").unwrap();
+        std::fs::write(bad_kind.join("meta.json"), r#"{"kind":"phim_dai","source_app":"filmforge"}"#).unwrap();
+
+        let rep = import_inbox(&conn, &root, &Actor::App).unwrap();
+        assert_eq!(rep.imported.len(), 1);
+        let it = &rep.imported[0];
+        assert_eq!((it.kind, it.title.as_str(), it.chapter, it.source_app.as_str()), (SceneKind::Clip, "Bay qua tháp", Some(6), "filmforge"));
+        assert_eq!(it.characters, vec!["pha".to_string()]);
+        assert!(!ok.exists(), "thư mục đã nhập phải dời đi");
+        assert!(inbox.join("_da_nhap").join("canh-01").join("meta.json").is_file());
+        let mut rej: Vec<_> = rep.rejected.iter().map(|r| r.dir.as_str()).collect();
+        rej.sort();
+        assert_eq!(rej, vec!["loai-la", "thieu-meta"]);
+        assert!(no_meta.is_dir() && bad_kind.is_dir(), "thư mục hỏng để nguyên");
+        // chạy lại: không nhập trùng, _da_nhap không bị coi là hộp thư
+        let again = import_inbox(&conn, &root, &Actor::App).unwrap();
+        assert!(again.imported.is_empty());
+        assert_eq!(again.rejected.len(), 2);
     }
 }

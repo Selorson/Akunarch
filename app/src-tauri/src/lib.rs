@@ -814,6 +814,82 @@ async fn vn_pack_episode(slug: String) -> Result<VnPackResult, String> {
     .map_err(|e| format!("Lỗi đóng gói vn_episode_<slug>.zip: {e}"))?
 }
 
+// ---------------- Kho cảnh (Đợt 5–6) — luật khóa áp trong scene_library, `actor` bỏ trống = anh trong app ----------------
+#[tauri::command]
+async fn scene_library_list(filter: Option<scene_library::SceneFilter>) -> Result<Vec<scene_library::SceneItem>, String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        scene_library::scene_list(&conn, &filter.unwrap_or_default())
+    })
+    .await
+    .map_err(|e| format!("Lỗi đọc Kho cảnh: {e}"))?
+}
+
+#[tauri::command]
+async fn scene_library_import(
+    src_path: String,
+    input: scene_library::SceneImportInput,
+    actor: Option<String>,
+) -> Result<scene_library::SceneItem, String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        let actor = scene_library::parse_actor(actor.as_deref());
+        scene_library::scene_import(&conn, &scene_library::library_root(), std::path::Path::new(&src_path), input, &actor)
+    })
+    .await
+    .map_err(|e| format!("Lỗi nhập vào Kho cảnh: {e}"))?
+}
+
+#[tauri::command]
+async fn scene_library_update(
+    id: String,
+    patch: scene_library::SceneMetaPatch,
+    actor: Option<String>,
+) -> Result<scene_library::SceneItem, String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        scene_library::scene_update_meta(&conn, &id, patch, &scene_library::parse_actor(actor.as_deref()))
+    })
+    .await
+    .map_err(|e| format!("Lỗi sửa mục Kho cảnh: {e}"))?
+}
+
+#[tauri::command]
+async fn scene_library_set_status(
+    id: String,
+    status: scene_library::ReviewStatus,
+    actor: Option<String>,
+) -> Result<scene_library::SceneItem, String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        scene_library::scene_set_status(&conn, &id, status, &scene_library::parse_actor(actor.as_deref()))
+    })
+    .await
+    .map_err(|e| format!("Lỗi đổi trạng thái mục Kho cảnh: {e}"))?
+}
+
+#[tauri::command]
+async fn scene_library_delete(id: String, actor: Option<String>) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        let actor = scene_library::parse_actor(actor.as_deref());
+        scene_library::scene_delete(&conn, &scene_library::library_root(), &id, &actor)
+    })
+    .await
+    .map_err(|e| format!("Lỗi xóa mục Kho cảnh: {e}"))?
+}
+
+#[tauri::command]
+async fn scene_library_import_inbox(actor: Option<String>) -> Result<scene_library::ImportInboxReport, String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        let actor = scene_library::parse_actor(actor.as_deref());
+        scene_library::import_inbox(&conn, &scene_library::library_root(), &actor)
+    })
+    .await
+    .map_err(|e| format!("Lỗi nhập hộp thư Kho cảnh: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     win_icon::init_process_and_shell();
@@ -938,6 +1014,12 @@ pub fn run() {
             vn_load_episode,
             vn_save_episode,
             vn_pack_episode,
+            scene_library_list,
+            scene_library_import,
+            scene_library_update,
+            scene_library_set_status,
+            scene_library_delete,
+            scene_library_import_inbox,
         ])
         .build(tauri::generate_context!())
         .expect("Lỗi khởi chạy Akunarch Studio")
