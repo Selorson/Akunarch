@@ -231,19 +231,19 @@ Thư mục: `E:\Selorson\backend-v3`, `E:\Selorson\frontend-v3`. Đầu giai đo
 - Admin: `POST /api/v1/admin/vn/episodes` (nhận zip v2 + clip theo `manifest.streamed`, luôn Nháp), xem trước, và đưa vào luồng 🚀 Alpha sẵn có (tệp lên R2/Cloudinary theo cấu hình hiện tại).
 - Công khai: `GET /api/v1/vn/series`, `GET /api/v1/vn/series/:slug/episodes` (chỉ `is_active`), `GET /api/v1/vn/episodes/:slug`.
 - Tiến độ (cần đăng nhập): `GET/PUT/DELETE /api/v1/vn/saves/:episode_slug/:slot`; `state_json` ≤ 64 KB.
-- [ ] Test: tải lên luôn Nháp; công khai không thấy Nháp; lưu tiến độ của người A không đọc được bằng tài khoản B; `slot` ngoài 0–9 → 400; `state_json` quá cỡ → 413 → PASS → commit.
+- [x] Test: tải lên luôn Nháp; công khai không thấy Nháp; lưu tiến độ của người A không đọc được bằng tài khoản B; `slot` ngoài 0–9 → 400; `state_json` quá cỡ → 413 → PASS → commit.
 
 ### Task 4.2: Trình chơi + trang `/vn`
 
 **Files:** Create `src/lib/vn/engine.ts` (chép từ Akunarch Task 2.4) + `tests/vn-engine.test.mjs` + fixture chép y nguyên; `src/lib/vn/saves.ts` (lưu máy + đồng bộ khi đăng nhập: bản có `updated_at` mới hơn thắng); `src/lib/vn/hologram.ts` (chép); `src/lib/vn/VnPlayer.svelte`, `VnBacklog.svelte`, `VnRouteMap.svelte`, `VnGallery.svelte`; routes `src/routes/(app)/vn/+page.svelte`, `src/routes/(app)/vn/[slug]/+page.svelte`; nút "Xem bản VN" trong trang chương. `lib/world/ui/VNScenePlayer.svelte` giữ nguyên (thế giới mở tạm dừng).
 - Tính năng: 10 ô lưu, xem lại câu cũ + nghe lại giọng, tự chạy, tua đoạn đã đọc, tốc độ chữ, tắt nhạc/giọng, thư viện clip/tranh đã mở, sơ đồ tuyến, TIPS, Mảnh Ký Ức, thành tích, thanh thân thiết.
 - Clip tải theo cảnh, tải trước 1 cảnh kế; clip lỗi → hiện ảnh/chữ, chơi tiếp.
-- [ ] Test: engine chạy fixture giống Akunarch; `saves.ts` chọn bản mới hơn; `resume` node mất → có `notice`; clip 404 không làm dừng `advance` → `npm run test:runtime` + `npm run check` sạch → commit.
+- [x] Test: engine chạy fixture giống Akunarch; `saves.ts` chọn bản mới hơn; `resume` node mất → có `notice`; clip 404 không làm dừng `advance` → `npm run test:runtime` + `npm run check` sạch → commit.
 
 ### Task 4.3: Tải chương về máy (Android + desktop)
 
 - Nút "Tải về chơi không cần mạng" chỉ hiện ở bản Capacitor/Tauri; tải zip + clip trong `streamed`, kiểm sha256, trình chơi ưu tiên bản trên máy.
-- [ ] Test hàm thuần chọn nguồn (`resolveAsset(sceneId, offlineIndex, remoteUrl)`) + kiểm sha256 sai → xóa tệp và báo → PASS → commit → `/code-review` GĐ4 → `walkthrough.md`.
+- [x] Test hàm thuần chọn nguồn (`resolveAsset(sceneId, offlineIndex, remoteUrl)`) + kiểm sha256 sai → xóa tệp và báo → PASS → commit → `/code-review` GĐ4 → `walkthrough.md`.
 
 ---
 

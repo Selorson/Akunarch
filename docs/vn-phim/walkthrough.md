@@ -170,3 +170,67 @@ Lỗi 2–4 là giao diện Svelte, chưa có bộ test thành phần: kiểm b�
 - Đóng Trường quay (đổi tab) khi job còn chờ thì lúc job xong tập không tự tải lại; mở lại tập là thấy giọng.
 - Luật khóa vẫn tin tham số `actor` của IPC như GĐ1–2; riêng job lồng tiếng thì luật kiểm lại lúc chạy nên xếp tay qua `gpu_enqueue` cũng không lách được.
 - Bản cài `%LOCALAPPDATA%\Akunarch\akunarch.exe` chưa có Phòng giọng (không hot-swap). Thư mục thử `%TEMP%\akunarch-giong-debug` để lại, xóa lúc nào cũng được.
+
+## Giai đoạn 4 · Selorson: trình chơi VN (2026-12-11)
+
+### Commit (máy nhà, chưa push, không hot-swap)
+
+Selorson tách 2 repo, làm trên nhánh `feature/vn-player` (backend: `qa` trùng `main` nên tách từ đó; frontend tách từ `main` vì `qa` chậm 2 commit bản phát hành).
+
+| Repo | Commit | Nội dung |
+|---|---|---|
+| backend-v3 | `71fcae0` | Task 4.1 · migration `20261211000001_vn_player` (`vn_series`, `vn_episodes`, `vn_saves`), `POST /admin/vn/episodes` (đọc gói zip v2, kiểm sha256 tệp streamed, luôn Nháp), xem trước + duyệt, `/vn/*` công khai, ô lưu theo tài khoản, nối 🚀 Alpha (R2) |
+| Akunarch | `bb408e6` | Task 4.1 · `vn_push_draft` (dời từ GĐ2): lệnh `vn2_push_draft`, nút "↑ Đẩy Nháp Selorson" trong Trường quay v2, tool MCP |
+| frontend-v3 | `a916c1a` | Task 4.2 · trình chơi `/vn`, `/vn/[slug]`, `/admin/vn`, nút "🎮 Xem bản VN" trong trang chương |
+| frontend-v3 | `e4b71a7` | Task 4.3 · tải chương về máy (Android + desktop), kiểm sha256 |
+| frontend-v3 | `8a08df1` | Sửa 5 lỗi từ `/code-review` |
+| Akunarch | (commit này) | Ledger + nghiệm thu GĐ4 |
+
+### Kiểm thử
+
+- Backend `cargo test`: lib **89 đạt** (mới: bộ đọc zip Deflate + CRC, gắn URL manifest, luật mã tập, `split_vn_for_alpha`), `api_tests` **31 đạt**, `vn_api_tests` **6 đạt** (luôn Nháp kể cả đẩy lại tập đã duyệt; sai sha256 tệp streamed → 400, không ghi DB; chỉ admin; công khai không thấy Nháp kể cả khi bộ đã duyệt mà tập chưa; ô lưu A không đọc được bằng B; ô 10 / −1 → 400; `state_json` 65 KB → 413; tập không có → 404). Không cảnh báo biên dịch.
+- Frontend `npm run test:runtime`: **130 đạt** (mới: `vn-engine` 4 chép từ Akunarch, `vn-player` 13, `vn-offline` 4); `npm run check`: 0 lỗi, 0 cảnh báo.
+- Akunarch: `cargo test --lib` **159 đạt** (+2: thân request đẩy VN, phản hồi không ở Nháp thì báo lỗi); UI `npm test` **84 đạt**, `npm run check` sạch; MCP `npm test` **63 đạt**, 1 bỏ qua (danh sách 41 tool).
+- Trước khi làm: `world-map.test.mjs` của frontend hỏng sẵn vì thư mục rỗng `static/world/models` (không thuộc git, có từ 05/12) — em xóa thư mục rỗng đó.
+
+### Chạy thật (cách ly)
+
+Backend chạy cổng 8001 trên **DB test** `selorson_v3_test`, `local-media` trong thư mục tạm của phiên, chế độ Desktop Local; frontend là bản build SPA desktop phục vụ tĩnh (dev server SvelteKit đang hỏng sẵn ở mọi chế độ: `hooks.server.ts` → `paraglide/server.js` → `node:async_hooks` không nạp được trên vite 8 — không liên quan VN, để sau). Không đụng DB Beta `selorson_v3`, `%LOCALAPPDATA%\Selorson Admin`, Neon hay R2.
+
+| Thử | Kết quả |
+|---|---|
+| Đẩy gói thật `tap-mau` của GĐ2 (zip 161 KB + mô hình Pha meshopt 6,1 MB) qua `POST /admin/vn/episodes` | Nhận vào Nháp; công khai 404; duyệt bộ + tập → 200 |
+| `/vn` | Danh sách bộ Akunalia, 7 nhân vật theo màu, tập theo chương |
+| Chơi `tap-mau` | Ảnh nền lấy từ gói zip, chữ chạy, bảng tên màu nhân vật; câu n2: Pha **hologram** lục ngọc giữa sân khấu + nhãn "hologram" + 2 lựa chọn (`screenshots/selorson-vn-01-hologram-lua-chon.jpg`) |
+| Chọn "Mình tin cậu" | Pha bản thường ở câu kế; HUD, nút ♥ → Thân thiết Pha 2 (`selorson-vn-02-hud-than-thiet.jpg`) |
+| Nhật ký / Sơ đồ / Thư viện | Nhật ký có dòng "◆ Bạn chọn … · Thân thiết Pha +2"; sơ đồ mốc M1 1/1, chỗ đang đứng, nhánh chưa mở (`selorson-vn-03-so-do-tuyen.jpg`); Thư viện 1/1, thành tích 3 mục |
+| Gói thử `tap-clip`: câu 1 clip thật, câu 2 clip bị xóa sau khi đẩy (404), câu 3 chữ | Clip 1 phát; câu 2 hiện "Clip cảnh này chưa tải được…", chơi tiếp tới câu 3 và kết |
+| Đăng nhập tài khoản thử, Lưu ô 03 | Ô lên tài khoản (`GET /vn/saves/tap-mau` thấy slot 2, câu n2); xóa ô trên máy rồi mở lại → ô 03 kéo về từ tài khoản, Tải ô → về đúng n2 |
+| Bản web | Nút "Tải về chơi không cần mạng" ẩn đúng; băm sha256 gói + mô hình do backend phục vụ khớp manifest; Cache Storage dùng được |
+| Sau sửa review | Nạp ô lưu rồi đi tiếp: Nhật ký chỉ cho "›" ở câu có bước lùi thật; mở "Tải ô lưu" ở màn tiêu đề rồi đóng → ô tự lưu giữ nguyên |
+
+Lỗi thấy khi chạy thật và đã sửa: tiêu đề serif vỡ dấu tiếng Việt ("Sơ đồ` tuyê´n") vì Selorson chưa nạp Cormorant Garamond → nạp trên trang VN, dự phòng `Noto Serif` / `Times New Roman`.
+
+### Review Focus của kế hoạch
+
+3. Mục kho mất / clip lỗi: trình chơi hiện ảnh gần nhất hoặc chỉ chữ, không sập (test `clip 404 khi tải trước…` + chạy thật `tap-clip`).
+5. Ô lưu cũ mà tập đã đổi: `resume` về mốc canon gần nhất kèm thông báo (test `ô lưu cũ mà tập đã đổi…` qua ô lưu trên máy).
+
+### Code review (`/code-review`, mức medium) — 5 lỗi, đã sửa cả 5
+
+1. Nạp ô lưu rồi đi tiếp: bước lùi ghi sai vị trí → "›" trong Nhật ký nhảy nhầm câu (hàm `withSnapshot`, test đỏ → xanh).
+2. "Tải ô lưu" ở màn tiêu đề gọi chơi lại từ đầu → đè mất ô tự lưu "Chơi tiếp".
+3. Trang `/vn/[slug]` không bỏ kết quả lượt tải cũ: admin mở tab Xem trước, trạng thái admin về muộn → lượt đầu 404 có thể đè lên bản Nháp đã tải.
+4. Clip tải trước hỏng do mạng chập chờn bị bỏ qua mãi → giờ chỉ 30 giây (test đỏ → xanh).
+5. Tải về máy xong giữa lúc chơi làm dựng lại trình chơi về màn tiêu đề.
+
+### Điều cần biết / để sau
+
+- **Chưa đẩy Alpha/R2 thật.** Muốn VN lên bản web: thêm `R2_*` vào `backend.production.env`, bật CORS cho bucket R2 (trình chơi `fetch` gói zip + thử `Range` clip từ `selorson-frontend-v3.pages.dev`), rồi bấm 🚀 với phần Showcase (VN đi theo `sync_vn`, mặc định theo Showcase).
+- **Chưa bấm thử trên Android / bản Tauri thật** nút tải về máy (bản cài chưa hot-swap); đã kiểm bằng test + Cache Storage/sha256 trên trình duyệt.
+- **Chưa thử `vn_push_draft` / nút Đẩy Nháp từ Akunarch.exe thật** sang Selorson Beta: lần đầu anh bấm (cần Selorson Admin đang mở, gói chỉ đọc được trong `E:\Akunarch`) là lần thật đầu tiên; cổng nhận đã chạy thật bằng gói `tap-mau`.
+- Lần đầu bản Selorson mới kết nối DB sẽ tự tạo 3 bảng VN (Beta lẫn Neon lúc bấm 🚀).
+- Chữ giao diện trình chơi chỉ tiếng Việt (chưa qua paraglide); phụ đề EN câu thoại bật/tắt được.
+- `VNScenePlayer.svelte` (thế giới mở) giữ nguyên; bộ giải zip của trình chơi mới là bản riêng.
+- Dev server SvelteKit của frontend hỏng sẵn (`node:async_hooks`), nên chạy thử bằng bản build.
+- Postgres em bật để chạy test, xong đã tắt lại; DB test còn tài khoản/tập thử (bị xóa sạch mỗi lần chạy test).
