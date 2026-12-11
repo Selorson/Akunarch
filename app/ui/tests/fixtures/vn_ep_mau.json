@@ -1,0 +1,40 @@
+{
+  "schema_version": "2",
+  "slug": "ep-mau",
+  "series_slug": "akunalia",
+  "route_id": "chinh",
+  "chapter": 6,
+  "title_vi": "Tập mẫu",
+  "title_en": "Sample episode",
+  "synopsis_vi": "Sáu câu để thử lõi chơi.",
+  "synopsis_en": "Six lines to exercise the engine.",
+  "entry_node_id": "n1",
+  "vars": [{ "id": "pha", "label_vi": "Thân thiết Pha", "initial": 0 }],
+  "bgm_scene_id": null,
+  "nodes": [
+    { "id": "n1", "status": "nhap", "speaker_id": "", "text_vi": "Gió lạnh lùa qua sân tháp.", "text_en": "Cold wind sweeps the tower yard.",
+      "next_node_id": "n2", "choices": [], "unlock_tip_ids": ["tip_thap"], "unlock_shard_id": null, "ending": null },
+    { "id": "n2", "status": "nhap", "speaker_id": "pha", "text_vi": "Anh có đi với em hông?", "text_en": "Will you come with me?",
+      "milestone_id": "m1", "next_node_id": null, "unlock_tip_ids": [], "unlock_shard_id": null, "ending": null,
+      "choices": [
+        { "id": "c_di", "label_vi": "Đi chung", "label_en": "Go together", "target_node_id": "n3",
+          "effects": [{ "var": "pha", "delta": 2 }], "require": null, "grant_shard_id": "shard_tay" },
+        { "id": "c_bi_mat", "label_vi": "Kể bí mật", "label_en": "Tell the secret", "target_node_id": "n3",
+          "effects": [], "require": { "var": "pha", "op": "gte", "value": 5 }, "grant_shard_id": null },
+        { "id": "c_bo", "label_vi": "Quay lưng", "label_en": "Turn away", "target_node_id": "n_xau",
+          "effects": [{ "var": "pha", "delta": -3 }], "require": null, "grant_shard_id": null }
+      ] },
+    { "id": "n3", "status": "nhap", "speaker_id": "pha", "text_vi": "Vậy mình đi.", "text_en": "Then let's go.",
+      "next_node_id": "n4", "choices": [], "unlock_tip_ids": [], "unlock_shard_id": "shard_den", "ending": null },
+    { "id": "n4", "status": "nhap", "speaker_id": "", "text_vi": "Đèn lồng sáng dọc con dốc.", "text_en": "Lanterns light the slope.",
+      "milestone_id": "m2", "next_node_id": "n5", "choices": [], "unlock_tip_ids": [], "unlock_shard_id": null, "ending": null },
+    { "id": "n5", "status": "nhap", "speaker_id": "pha", "text_vi": "Tới rồi.", "text_en": "We're here.",
+      "next_node_id": null, "choices": [], "unlock_tip_ids": [], "unlock_shard_id": null,
+      "ending": { "kind": "true_end", "title_vi": "Kết thật" } },
+    { "id": "n_xau", "status": "nhap", "speaker_id": "", "text_vi": "Cửa tháp đóng sập.", "text_en": "The tower door slams shut.",
+      "next_node_id": null, "choices": [], "unlock_tip_ids": [], "unlock_shard_id": null,
+      "ending": { "kind": "bad_end", "title_vi": "Cửa đóng" } }
+  ],
+  "tips": [{ "id": "tip_thap", "term_vi": "Tháp", "term_en": "Tower", "body_vi": "Tháp đồng hồ Eryndor.", "body_en": "Eryndor clocktower." }],
+  "memory_shards": []
+}
