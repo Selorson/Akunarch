@@ -67,6 +67,7 @@
 	let rt: Runtime | null = null;
 	let booting: Promise<Runtime | null> | null = null;
 	let syncToken = 0;
+	let bootGen = 0;
 	let destroyed = false;
 
 	function size() {
@@ -165,12 +166,7 @@
 		}
 	}
 
-	function teardown(msg = '') {
-		syncToken++;
-		const r = rt;
-		rt = null;
-		booting = null;
-		if (!r) return;
+	function disposeRuntime(r: Runtime) {
 		r.loop.dispose();
 		r.resize.disconnect();
 		clearActors(r);
@@ -178,6 +174,15 @@
 		r.bg?.dispose();
 		r.disposeLoaders();
 		r.lease.release();
+	}
+
+	function teardown(msg = '') {
+		syncToken++;
+		bootGen++; // runtime đang dựng dở (nếu có) sẽ tự thả khi dựng xong
+		const r = rt;
+		rt = null;
+		booting = null;
+		if (r) disposeRuntime(r);
 		if (msg) {
 			paused = true;
 			status = msg;
@@ -188,8 +193,15 @@
 		const token = ++syncToken;
 		const want = { bgPath: scene.kind === 'stage3d' ? assetPath : null, actors: actors.filter((a) => a.modelPath) };
 		if (!rt) {
+			const gen = bootGen;
 			booting ??= boot();
-			rt = await booting;
+			const fresh = await booting;
+			if (gen !== bootGen || destroyed) {
+				// bị teardown (đổi kiểu cảnh / đóng tab) trong lúc dựng: thả lease ngay, không giữ canvas trong host cũ
+				if (fresh && rt !== fresh) disposeRuntime(fresh);
+				return;
+			}
+			rt = fresh;
 			booting = null;
 		}
 		const r = rt;

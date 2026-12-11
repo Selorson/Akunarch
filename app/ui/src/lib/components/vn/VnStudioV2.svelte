@@ -115,10 +115,21 @@
 		if (scroll && id) requestAnimationFrame(() => document.getElementById(`vn2-card-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
 	}
 
-	async function afterEpisode(e: VnEpisodeV2 | undefined, keep = selId) {
+	const EP_META = ['title_vi', 'title_en', 'synopsis_vi', 'synopsis_en', 'chapter', 'entry_node_id', 'vars', 'bgm_scene_id'] as const;
+
+	/**
+	 * Nhận tập vừa ghi từ lõi. `fromMeta` = vừa lưu thông tin tập/tạo tập (lấy hết từ đĩa, tải lại bộ vì tuyến có thể đổi);
+	 * còn lại (lưu/duyệt/xóa câu) giữ phần thông tin tập + dàn/mốc anh đang sửa dở ở cột trái, chưa bấm lưu.
+	 */
+	async function afterEpisode(e: VnEpisodeV2 | undefined, keep = selId, fromMeta = false) {
 		if (!e) return;
-		ep = e;
-		series = (await run('Đọc bộ VN', () => api.vn2SeriesGet(series!.slug))) ?? series;
+		if (fromMeta || !ep || ep.slug !== e.slug) {
+			ep = e;
+			series = (await run('Đọc bộ VN', () => api.vn2SeriesGet(series!.slug))) ?? series;
+		} else {
+			const local = $state.snapshot(ep);
+			ep = { ...e, ...Object.fromEntries(EP_META.map((k) => [k, local[k]])) } as VnEpisodeV2;
+		}
 		select(e.nodes.some((n) => n.id === keep) ? keep : e.nodes[0]?.id ?? null);
 		await lint();
 	}
@@ -146,8 +157,14 @@
 
 	async function saveEpisodeMeta() {
 		if (!ep || !series) return;
-		await afterEpisode(await run('Lưu tập', () => api.vn2EpisodeSave(series!.slug, $state.snapshot(ep!))));
-		onNotify('Đã lưu thông tin tập.');
+		// Câu thoại lấy bản mới nhất trên đĩa (AI có thể vừa sửa qua MCP), chỉ đè phần thông tin tập anh sửa ở đây.
+		const local = $state.snapshot(ep);
+		const saved = await run('Lưu tập', async () => {
+			const disk = await api.vn2EpisodeGet(series!.slug, local.slug);
+			return api.vn2EpisodeSave(series!.slug, { ...disk, ...Object.fromEntries(EP_META.map((k) => [k, local[k]])) } as VnEpisodeV2);
+		});
+		await afterEpisode(saved, selId, true);
+		if (saved) onNotify('Đã lưu thông tin tập.');
 	}
 
 	async function saveSeries() {
@@ -165,7 +182,7 @@
 		const e = blankEpisode(series.slug, newEp.slug.trim(), Number(newEp.chapter) || 0);
 		const saved = await run('Tạo tập', () => api.vn2EpisodeSave(series!.slug, e));
 		newEp = null;
-		await afterEpisode(saved);
+		await afterEpisode(saved, null, true);
 	}
 
 	async function pack() {

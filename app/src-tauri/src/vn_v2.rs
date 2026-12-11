@@ -1,7 +1,7 @@
 //! VN v2 (Đợt 5): Bộ → Tuyến → Tập, mốc canon theo chương, kiểu cảnh clip/sân khấu 3D/manga.
 //! Luật khóa áp theo từng câu thoại (node) giống Kho cảnh.
 use crate::projects::sanitize_project_slug;
-use crate::scene_library::{ensure_editable, log_edit, next_status_after_edit, Actor, ReviewStatus, LOCKED_MSG};
+use crate::scene_library::{ensure_editable, log_edit, next_status_after_edit, Actor, ReviewStatus};
 pub use crate::workbenches::VnEpisodeDocument;
 use crate::workbenches::{VnHotspot, VnMemoryShard, VnTipEntry};
 use rusqlite::Connection;
@@ -527,19 +527,20 @@ fn apply_episode_guard(old: Option<&VnEpisodeV2>, mut new: VnEpisodeV2, actor: &
     if matches!(actor, Actor::App) {
         return Ok(new);
     }
-    if let Some(old) = old {
-        let dropped_locked = old
-            .nodes
-            .iter()
-            .any(|o| o.status == ReviewStatus::Khoa && !new.nodes.iter().any(|n| n.id == o.id));
-        if dropped_locked {
-            return Err(LOCKED_MSG.into());
-        }
-    }
     let mut guarded = Vec::with_capacity(new.nodes.len());
     for n in std::mem::take(&mut new.nodes) {
         let prev = old.and_then(|o| o.nodes.iter().find(|x| x.id == n.id));
         guarded.push(guard_node(prev, n, actor)?);
+    }
+    // AI không xóa câu qua lưu cả tập (gửi thiếu `nodes` sẽ xóa sạch bản nháp); xóa thì dùng node_delete.
+    if let Some(old) = old {
+        let mut merged: Vec<VnNodeV2> = old
+            .nodes
+            .iter()
+            .map(|o| guarded.iter().find(|n| n.id == o.id).cloned().unwrap_or_else(|| o.clone()))
+            .collect();
+        merged.extend(guarded.into_iter().filter(|n| !old.nodes.iter().any(|o| o.id == n.id)));
+        guarded = merged;
     }
     new.nodes = guarded;
     Ok(new)
@@ -807,9 +808,12 @@ mod tests {
         let mut whole = episode_get(&root, "akunalia", "ch06-dong-chi").unwrap();
         whole.nodes[0].text_vi = "lách".into();
         assert_eq!(episode_save(&conn, &root, "akunalia", whole, &mcp()).unwrap_err(), LOCKED_MSG);
+        // AI lưu cả tập mà thiếu câu (kể cả câu khóa) thì câu cũ vẫn giữ: AI chỉ xóa câu bằng node_delete.
         let mut dropped = episode_get(&root, "akunalia", "ch06-dong-chi").unwrap();
         dropped.nodes.remove(0);
-        assert_eq!(episode_save(&conn, &root, "akunalia", dropped, &mcp()).unwrap_err(), LOCKED_MSG);
+        let kept = episode_save(&conn, &root, "akunalia", dropped, &mcp()).unwrap();
+        assert_eq!(kept.nodes.len(), 3);
+        assert_eq!(kept.nodes.iter().find(|n| n.id == "n1").unwrap().status, ReviewStatus::Khoa);
 
         // AI sửa câu đã duyệt → về nháp; AI tự gửi status khác cũng bị bỏ qua.
         let mut n2 = episode_get(&root, "akunalia", "ch06-dong-chi").unwrap().nodes[1].clone();
@@ -830,7 +834,18 @@ mod tests {
         let logged: i64 = conn
             .query_row("SELECT COUNT(*) FROM edit_log WHERE actor = 'mcp:claude' AND target LIKE 'vn:akunalia/ch06-dong-chi%'", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(logged, 2, "mỗi lần AI ghi được đều có dòng nhật ký");
+        assert_eq!(logged, 3, "mỗi lần AI ghi được đều có dòng nhật ký");
+    }
+
+    #[test]
+    fn mcp_episode_save_without_nodes_keeps_draft_nodes() {
+        let (conn, root) = (mem(), tmp("keepnodes"));
+        episode_save(&conn, &root, "akunalia", sample_episode(), &Actor::App).unwrap();
+        let meta_only = VnEpisodeV2 { slug: "ch06-dong-chi".into(), title_vi: "Tên mới".into(), entry_node_id: "n1".into(), ..Default::default() };
+        let out = episode_save(&conn, &root, "akunalia", meta_only, &mcp()).unwrap();
+        assert_eq!(out.title_vi, "Tên mới");
+        assert_eq!(out.nodes.len(), 3, "câu nháp không bị xóa khi AI chỉ sửa thông tin tập");
+        assert_eq!(episode_get(&root, "akunalia", "ch06-dong-chi").unwrap().nodes.len(), 3);
     }
 
     #[test]

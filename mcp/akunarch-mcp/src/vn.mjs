@@ -21,7 +21,8 @@ export function vnEpisodeGet(s, series, slug) {
 
 export async function vnEpisodeSave(s, actor, series, episode) {
 	const a = requireMcpActor(actor);
-	const clean = { ...episode, nodes: (episode?.nodes ?? []).map(stripStatus) };
+	// Không có `nodes` thì để trống hẳn: lõi Rust giữ nguyên các câu AI không gửi.
+	const clean = Array.isArray(episode?.nodes) ? { ...episode, nodes: episode.nodes.map(stripStatus) } : { ...episode };
 	return s.invoke('vn2_episode_save', { series, episode: clean, actor: a });
 }
 

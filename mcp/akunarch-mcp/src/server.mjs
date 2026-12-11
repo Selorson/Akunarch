@@ -303,7 +303,7 @@ tool('vn_episode_get', `Đọc 1 tập VN v2 (tập v1 cũ tự nâng lên v2 tr
 );
 tool(
 	'vn_episode_save',
-	`Tạo hoặc lưu nguyên 1 tập VN v2 { slug, chapter, title_vi, title_en, synopsis_vi, entry_node_id, vars: [{ id, label_vi, initial }], nodes }. Tập mới tự vào tuyến chinh. Sửa từng câu thì dùng vn_node_upsert. ${VN_FORMAT} ${VN_LUAT}`,
+	`Tạo hoặc lưu nguyên 1 tập VN v2 { slug, chapter, title_vi, title_en, synopsis_vi, entry_node_id, vars: [{ id, label_vi, initial }], nodes }. Tập mới tự vào tuyến chinh. Câu không gửi kèm thì giữ nguyên (bỏ trống nodes để chỉ sửa thông tin tập); xóa câu chỉ bằng vn_node_delete. Sửa từng câu thì dùng vn_node_upsert. ${VN_FORMAT} ${VN_LUAT}`,
 	{ series: SLUG, episode: Obj },
 	async ({ series, episode }) => text(await vnEpisodeSave(await app(), actor(), series, episode))
 );

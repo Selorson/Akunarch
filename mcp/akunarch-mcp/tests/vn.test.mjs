@@ -63,6 +63,8 @@ test('vn_node_upsert / vn_episode_save bỏ trường status AI gửi kèm', asy
 	assert.deepEqual(s.calls[0][1].node, { id: 'n1', text_vi: 'x' });
 	await vnEpisodeSave(s, 'mcp:claude', 'akunalia', { slug: 'ch06', nodes: [{ id: 'n1', status: 'duyet' }, { id: 'n2' }] });
 	assert.deepEqual(s.calls[1][1].episode.nodes, [{ id: 'n1' }, { id: 'n2' }]);
+	await vnEpisodeSave(s, 'mcp:claude', 'akunalia', { slug: 'ch06', title_vi: 'Tên mới' });
+	assert.equal('nodes' in s.calls[2][1].episode, false, 'không tự thêm nodes: [] (lõi giữ nguyên câu cũ)');
 });
 
 test('lỗi khóa từ app trả nguyên văn cho AI', async () => {
