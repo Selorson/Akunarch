@@ -429,7 +429,7 @@ fn episode_file(projects_root: &Path, series: &str, slug: &str) -> Result<PathBu
     Ok(series_dir(projects_root, series)?.join("episodes").join(format!("{slug}.json")))
 }
 
-fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+pub(crate) fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("Không tạo được {}: {e}", parent.display()))?;
     }

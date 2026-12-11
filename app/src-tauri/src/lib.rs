@@ -12,6 +12,7 @@ pub mod selorson_sync;
 pub mod vn_lint;
 pub mod vn_pack;
 pub mod vn_v2;
+pub mod voice_room;
 pub mod vram_win32;
 pub mod win_icon;
 pub mod workbenches;
@@ -963,6 +964,20 @@ async fn vn2_pack(series: String, slug: String) -> Result<vn_pack::VnPackV2Resul
     vn2_blocking("đóng gói VN", move |conn, root| vn_pack::pack_episode(conn, root, &series, &slug, &vn_pack::real_tools())).await
 }
 
+// ---------------- Phòng giọng (Đợt 5 · GĐ3) — luật khóa trong voice_room, `actor` bỏ trống = anh trong app ----------------
+#[tauri::command]
+async fn voice_profiles_get(series: String) -> Result<Vec<voice_room::VoiceProfile>, String> {
+    vn2_blocking("đọc hồ sơ giọng", move |_, root| voice_room::profiles_get(root, &series)).await
+}
+
+#[tauri::command]
+async fn voice_profile_save(series: String, profile: voice_room::VoiceProfile, actor: Option<String>) -> Result<voice_room::VoiceProfile, String> {
+    vn2_blocking("lưu hồ sơ giọng", move |conn, root| {
+        voice_room::profile_save(conn, root, &series, profile, &scene_library::parse_actor(actor.as_deref()))
+    })
+    .await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     win_icon::init_process_and_shell();
@@ -1101,6 +1116,8 @@ pub fn run() {
             vn2_node_delete,
             vn2_lint,
             vn2_pack,
+            voice_profiles_get,
+            voice_profile_save,
         ])
         .build(tauri::generate_context!())
         .expect("Lỗi khởi chạy Akunarch Studio")
