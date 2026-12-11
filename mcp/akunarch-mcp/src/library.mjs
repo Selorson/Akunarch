@@ -14,7 +14,7 @@ export function actorFrom(clientInfo) {
 	return `mcp:${name || 'khac'}`;
 }
 
-function requireMcpActor(actor) {
+export function requireMcpActor(actor) {
 	if (typeof actor !== 'string' || !actor.startsWith('mcp:')) {
 		throw new Error(`actor phải dạng mcp:<tên>, nhận '${actor}'.`);
 	}

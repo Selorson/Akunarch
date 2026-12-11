@@ -14,10 +14,12 @@ const EXPECTED = [
 	'cowriter_entity', 'cowriter_search',
 	'selorson_audit', 'selorson_push_draft',
 	'flycam_scene', 'flycam_recipes', 'flycam_solve', 'flycam_list', 'ui_open_flycam',
-	'scene_list', 'scene_import', 'scene_update', 'scene_import_inbox'
+	'scene_list', 'scene_import', 'scene_update', 'scene_import_inbox',
+	'vn_series_get', 'vn_series_save', 'vn_episode_get', 'vn_episode_save', 'vn_node_upsert', 'vn_node_delete',
+	'vn_lint', 'vn_pack', 'vn_chapter_source'
 ];
 
-test('server liệt kê đúng 29 tool (kèm Trạm Mây Colab Đợt 2 + Flycam Đợt 4 + Kho cảnh Đợt 5) và kiểm tham số bằng zod', async () => {
+test('server liệt kê đúng 38 tool (kèm Trạm Mây Colab Đợt 2 + Flycam Đợt 4 + Kho cảnh Đợt 5 + VN v2) và kiểm tham số bằng zod', async () => {
 	const client = new Client({ name: 'test', version: '0' });
 	await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--disable-warning=ExperimentalWarning', SERVER] }));
 	try {
@@ -39,6 +41,8 @@ test('server liệt kê đúng 29 tool (kèm Trạm Mây Colab Đợt 2 + Flycam
 		assert.match(tools.find((t) => t.name === 'flycam_solve').description, /giải lại ĐÚNG 1 lần/);
 		assert.equal(tools.find((t) => t.name === 'flycam_solve').inputSchema.properties.saveDir, undefined, 'saveDir chỉ dành cho test');
 		assert.equal(tools.find((t) => t.name === 'scene_update').inputSchema.properties.status, undefined, 'AI không có tham số trạng thái');
+		assert.match(tools.find((t) => t.name === 'vn_node_upsert').description, /khoa/);
+		assert.match(tools.find((t) => t.name === 'vn_node_upsert').description, /glossary/);
 		const badKind = await client.callTool({ name: 'scene_import', arguments: { src_path: 'E:/a.exe', kind: 'exe' } });
 		assert.equal(badKind.isError, true);
 	} finally {

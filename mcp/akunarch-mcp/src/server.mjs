@@ -21,6 +21,7 @@ import { openCowriterRO, cowriterEntity, cowriterSearch } from './cowriter.mjs';
 import { selorsonAudit, selorsonPushDraft } from './selorson.mjs';
 import { flycamScene, flycamRecipes, flycamSolve, flycamList, uiOpenFlycam, connectAppQuick } from './flycam.mjs';
 import { actorFrom, sceneList, sceneImport, sceneUpdate, sceneImportInbox, SCENE_KINDS, REVIEW_STATUSES } from './library.mjs';
+import { vnChapterSource, vnEpisodeGet, vnEpisodeSave, vnLint, vnNodeDelete, vnNodeUpsert, vnPack, vnSeriesGet, vnSeriesSave } from './vn.mjs';
 
 const WORKER_KINDS = ['blender', 'comfyui', 'worldgen', 'hunyuan3d', 'tts', 'materialcraft', 'effectcraft', 'filmcraft', 'toneforge'];
 const Obj = z.record(z.string(), z.unknown());
@@ -280,6 +281,58 @@ tool(
 	`Nhập các thư mục trong E:/Akunarch/library/inbox/ (mỗi thư mục 1 tệp media + meta.json, FilmForge nộp clip theo đường này); trả imported + rejected (lý do). ${KHO_LUAT}`,
 	{},
 	async () => text(await sceneImportInbox(await app(), actor()))
+);
+
+// ---- VN v2 (Đợt 5): luật khóa theo từng câu ở lõi Rust; AI xưng mcp:<tên client>, không gửi trạng thái ----
+const VN_LUAT =
+	'Luật VN: câu "khoa" thì AI không sửa/xóa được (báo lỗi nguyên văn, đừng thử lại); AI sửa câu "duyet" thì câu về "nhap"; câu AI thêm luôn là "nhap"; chỉ anh duyệt/khóa trong app. Chỉ điền text_en khi anh ra lệnh dịch sau khi đã chốt bản Việt, theo E:/Selorson/_translations/en/glossary.md. Chữ Việt theo Rule #36 (không "ạ", không "bát"), không gạch ngang dài.';
+const VN_FORMAT =
+	'Câu (node) v2: { id, speaker_id (okita|unikey|dona|pha|arya|tom|fiora, rỗng = dẫn cảnh), expression, text_vi, text_en, milestone_id, scene: { kind: clip|stage3d|manga, asset: { scene_id (mã Kho cảnh) }, stage: [{ cast_id, slot: left|center|right, pose, expression, hologram }], transition: none|fade|slide|shake|flash }, next_node_id, choices: [{ id, label_vi, label_en, target_node_id, effects: [{ var, delta }], require: { var, op: gte|lte|eq, value } | null, grant_shard_id }], ending: { kind: true_end|bad_end, title_vi } | null }.';
+const SLUG = z.string().describe('mã bộ VN, vd akunalia');
+tool('vn_series_get', 'Đọc bộ VN v2: dàn 7 nhân vật (màu, mô hình), mốc canon theo chương, các tuyến và tập. Bộ chưa có thì trả bộ mặc định (chưa lưu).', { slug: SLUG }, async ({ slug }) =>
+	text(await vnSeriesGet(await app(), slug))
+);
+tool(
+	'vn_series_save',
+	`Lưu cả bộ VN v2 (cast / canon / routes). Đọc bằng vn_series_get, sửa rồi gửi lại nguyên bộ. Mốc canon: { chapter, milestones: [{ id, order, summary_vi, timeline: 1|2 }] }, phải đúng Rule #35. ${VN_LUAT}`,
+	{ series: Obj },
+	async ({ series }) => text(await vnSeriesSave(await app(), actor(), series))
+);
+tool('vn_episode_get', `Đọc 1 tập VN v2 (tập v1 cũ tự nâng lên v2 trong bộ nhớ). ${VN_FORMAT}`, { series: SLUG, slug: z.string() }, async ({ series, slug }) =>
+	text(await vnEpisodeGet(await app(), series, slug))
+);
+tool(
+	'vn_episode_save',
+	`Tạo hoặc lưu nguyên 1 tập VN v2 { slug, chapter, title_vi, title_en, synopsis_vi, entry_node_id, vars: [{ id, label_vi, initial }], nodes }. Tập mới tự vào tuyến chinh. Sửa từng câu thì dùng vn_node_upsert. ${VN_FORMAT} ${VN_LUAT}`,
+	{ series: SLUG, episode: Obj },
+	async ({ series, episode }) => text(await vnEpisodeSave(await app(), actor(), series, episode))
+);
+tool(
+	'vn_node_upsert',
+	`Thêm hoặc sửa 1 câu trong tập (trùng id thì thay). ${VN_FORMAT} ${VN_LUAT}`,
+	{ series: SLUG, slug: z.string(), node: Obj },
+	async ({ series, slug, node }) => text(await vnNodeUpsert(await app(), actor(), series, slug, node))
+);
+tool('vn_node_delete', `Xóa 1 câu khỏi tập. ${VN_LUAT}`, { series: SLUG, slug: z.string(), node_id: z.string() }, async ({ series, slug, node_id }) =>
+	text(await vnNodeDelete(await app(), actor(), series, slug, node_id))
+);
+tool(
+	'vn_lint',
+	'Kiểm tuyến 1 tập: mốc canon đủ + đúng thứ tự trên mọi đường tới kết thật, trỏ hụt, mục kho mất/chưa duyệt, người nói, biến, giọng thiếu/lỗi thời, Rule #36/#34. Trả [{ code, severity: error|warning, node_id, message_vi }]. Còn error thì không đóng gói được.',
+	{ series: SLUG, slug: z.string() },
+	async ({ series, slug }) => text(await vnLint(await app(), series, slug))
+);
+tool(
+	'vn_pack',
+	'Đóng gói tập VN v2 → projects/<bộ>/dist/vn_episode_<slug>.zip (kịch bản + ảnh webp + giọng/nhạc opus); clip và mô hình 3D (nén meshopt) không vào zip mà liệt kê ở streamed. Bị chặn khi kiểm tuyến còn lỗi. Chạy được vài phút khi có mô hình lớn.',
+	{ series: SLUG, slug: z.string() },
+	async ({ series, slug }) => text(await vnPack(await app(), series, slug))
+);
+tool(
+	'vn_chapter_source',
+	'Văn bản chương đã qua cổng canon trong Co-Writer (canon_chapter_commits, bản mới nhất; mở chỉ đọc) để AI soạn nháp câu thoại rồi ghi bằng vn_node_upsert. Bám sát canon, không bỏ hay đảo mốc.',
+	{ chapter: z.number().int().min(1) },
+	async ({ chapter }) => text(withCowriter((db) => vnChapterSource(db, chapter)))
 );
 
 await server.connect(new StdioServerTransport());
