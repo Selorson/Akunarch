@@ -954,3 +954,53 @@ export interface FlycamExportReport {
 	filmforge_dir: string | null;
 }
 
+
+// ---------------- Kho cảnh (Đợt 5–6) — khớp scene_library.rs ----------------
+export type SceneKind = 'clip' | 'still' | 'manga' | 'voice' | 'bgm' | 'model3d' | 'overlay';
+export type ReviewStatus = 'nhap' | 'duyet' | 'khoa';
+
+export interface SceneItem {
+	id: string;
+	kind: SceneKind;
+	file_path: string;
+	title: string;
+	chapter: number | null;
+	characters: string[];
+	tags: string[];
+	duration_sec: number | null;
+	source_app: string;
+	status: ReviewStatus;
+	byte_size: number;
+	sha256: string;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface SceneFilter {
+	kind?: SceneKind | null;
+	chapter?: number | null;
+	character?: string | null;
+	status?: ReviewStatus | null;
+}
+
+export interface SceneImportInput {
+	kind: SceneKind;
+	title?: string | null;
+	chapter?: number | null;
+	characters?: string[];
+	tags?: string[];
+	duration_sec?: number | null;
+	source_app?: string | null;
+}
+
+export interface SceneMetaPatch {
+	title?: string | null;
+	chapter?: number | null;
+	characters?: string[] | null;
+	tags?: string[] | null;
+}
+
+export interface ImportInboxReport {
+	imported: SceneItem[];
+	rejected: { dir: string; reason: string }[];
+}

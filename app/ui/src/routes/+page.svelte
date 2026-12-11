@@ -8,6 +8,7 @@
 	import GpuQueuePanel from '$lib/components/GpuQueuePanel.svelte';
 	import SyncHubPanel from '$lib/components/SyncHubPanel.svelte';
 	import UpdaterPanel from '$lib/components/UpdaterPanel.svelte';
+	import SceneLibraryPanel from '$lib/components/SceneLibraryPanel.svelte';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { api, isTauriRuntime } from '$lib/ipc';
 	import { setAllLoopsSuspended } from '$lib/webgl/on-demand-loop';
@@ -27,7 +28,7 @@
 		VaultSnapshot
 	} from '$lib/types';
 
-	type NavTab = 'vault' | 'projects' | 'chunks' | 'vn' | 'cinema' | 'gpu' | 'sync' | 'update';
+	type NavTab = 'vault' | 'projects' | 'chunks' | 'vn' | 'cinema' | 'gpu' | 'sync' | 'update' | 'library';
 
 	let activeTab = $state<NavTab>('vault');
 
@@ -240,6 +241,9 @@
 			} else if (ev.key === 'F8') {
 				ev.preventDefault();
 				activeTab = 'update';
+			} else if (ev.key === 'F9') {
+				ev.preventDefault();
+				activeTab = 'library';
 			} else if (ev.key === '[' || ev.key === ']') {
 				const list = untrack(() => projects);
 				if (list.length === 0) return;
@@ -588,6 +592,18 @@ GPU ${v.utilization_pct}% · ${v.temperature_c} °C`}
 				</div>
 			</button>
 
+			<button
+				class="nav-btn {activeTab === 'library' ? 'active' : ''}"
+				data-testid="nav-library"
+				onclick={() => (activeTab = 'library')}
+			>
+				<span class="nav-idx">08</span>
+				<div>
+					<strong>Kho Cảnh</strong>
+					<small>Clip · Giọng · Mô hình · Luật khóa</small>
+				</div>
+			</button>
+
 			<div class="nav-footer mono">
 				<div>DB: akunarch.db (WAL)</div>
 				<div>Stack: Tauri v2 · Svelte 5 · Draco</div>
@@ -697,6 +713,8 @@ GPU ${v.utilization_pct}% · ${v.temperature_c} °C`}
 				/>
 			{:else if activeTab === 'update'}
 				<UpdaterPanel {hardware} jobs={gpuJobs} onNotify={notify} />
+			{:else if activeTab === 'library'}
+				<SceneLibraryPanel onNotify={notify} />
 			{/if}
 		</main>
 	</div>

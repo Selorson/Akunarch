@@ -40,7 +40,13 @@ import type {
 	FlycamAiStatus,
 	FlycamAiPlanRequest,
 	FlycamAiPlanResponse,
-	FlycamExportReport
+	FlycamExportReport,
+	ImportInboxReport,
+	ReviewStatus,
+	SceneFilter,
+	SceneImportInput,
+	SceneItem,
+	SceneMetaPatch
 } from './types';
 
 export function isTauriRuntime(): boolean {
@@ -278,5 +284,15 @@ export const api = {
 	vnLoadEpisode: (slug: string) => invoke<VnEpisodeDocument>('vn_load_episode', { slug }),
 	vnSaveEpisode: (slug: string, episode: VnEpisodeDocument) =>
 		invoke<VnSaveResult>('vn_save_episode', { slug, episode }),
-	vnPackEpisode: (slug: string) => invoke<VnPackResult>('vn_pack_episode', { slug })
+	vnPackEpisode: (slug: string) => invoke<VnPackResult>('vn_pack_episode', { slug }),
+
+	// Kho cảnh: gọi từ app nên không gửi actor (= anh); AI đi qua akunarch-mcp với actor mcp:<tên>
+	sceneList: (filter: SceneFilter = {}) => invoke<SceneItem[]>('scene_library_list', { filter }),
+	sceneImport: (srcPath: string, input: SceneImportInput) =>
+		invoke<SceneItem>('scene_library_import', { srcPath, input }),
+	sceneUpdate: (id: string, patch: SceneMetaPatch) => invoke<SceneItem>('scene_library_update', { id, patch }),
+	sceneSetStatus: (id: string, status: ReviewStatus) =>
+		invoke<SceneItem>('scene_library_set_status', { id, status }),
+	sceneDelete: (id: string) => invoke<void>('scene_library_delete', { id }),
+	sceneImportInbox: () => invoke<ImportInboxReport>('scene_library_import_inbox')
 };
