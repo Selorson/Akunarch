@@ -42,6 +42,11 @@ export function vnPack(s, series, slug) {
 	return s.invoke('vn2_pack', { series, slug }, PACK_TIMEOUT_MS);
 }
 
+/** Đóng gói lại rồi đẩy sang Selorson Beta luôn Nháp; địa chỉ + token theo cấu hình đã lưu trong app, bỏ qua mọi tham số khác. */
+export function vnPushDraft(s, series, slug, _ignored) {
+	return s.invoke('vn2_push_draft', { series, slug }, PACK_TIMEOUT_MS);
+}
+
 /** Bản canon mới nhất của chương trong Co-Writer (db phải mở bằng openCowriterRO — chỉ đọc). */
 export function vnChapterSource(db, chapter) {
 	const row = db

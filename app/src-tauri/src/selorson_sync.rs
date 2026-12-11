@@ -1716,6 +1716,74 @@ pub fn list_sync_logs(conn: &Connection, limit: usize) -> Result<Vec<SyncLogRow>
     Ok(out)
 }
 
+// ---------------- Đợt 5 · GĐ4: đẩy tập VN v2 sang Selorson Beta (luôn Nháp) ----------------
+
+/// Thân `POST /api/v1/admin/vn/episodes`: chỉ đường dẫn tệp trên máy. Selorson Beta chạy cùng máy đọc tệp
+/// trong vùng Studio được phép, tự kiểm sha256 từng tệp streamed theo `manifest.json` và luôn đặt Nháp.
+pub fn build_vn_push_body(pack: &crate::vn_pack::VnPackV2Result) -> Value {
+    let streamed: serde_json::Map<String, Value> = pack
+        .streamed
+        .iter()
+        .map(|s| (s.scene_id.clone(), json!(s.file_path)))
+        .collect();
+    json!({
+        "source_app": "akunarch-vn",
+        "local_package_path": pack.zip_path,
+        "streamed_files": streamed,
+    })
+}
+
+/// Kết luận phản hồi Selorson: lỗi HTTP/`success=false` → báo lỗi; nhận rồi mà không ở Nháp cũng coi là lỗi.
+pub fn judge_vn_push_response(http_ok: bool, http_status: &str, resp: &Value) -> Result<Value, String> {
+    let msg = resp.get("message").and_then(Value::as_str).unwrap_or("").trim();
+    if !http_ok || resp.get("success").and_then(Value::as_bool) != Some(true) {
+        return Err(if msg.is_empty() {
+            format!("Selorson từ chối tập VN ({http_status}).")
+        } else {
+            format!("Selorson từ chối tập VN ({http_status}): {msg}")
+        });
+    }
+    if resp.pointer("/data/is_active").and_then(Value::as_bool) != Some(false) {
+        return Err("Selorson nhận tập VN nhưng không báo trạng thái Nháp (is_active=false); kiểm lại trong Selorson Admin.".into());
+    }
+    Ok(resp.clone())
+}
+
+pub async fn push_vn_episode_to_selorson(
+    conn_db_path: &Path,
+    pack: &crate::vn_pack::VnPackV2Result,
+) -> Result<Value, String> {
+    let base_url = {
+        let conn = crate::db::open_akunarch_db_at(conn_db_path)?;
+        get_selorson_config(&conn).base_url
+    };
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(300))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut token = resolve_initial_token(conn_db_path, &base_url, &client).await?;
+    let endpoint = format!("{base_url}/api/v1/admin/vn/episodes");
+    let body = build_vn_push_body(pack);
+    let send = |tok: String| client.post(&endpoint).bearer_auth(tok).json(&body).send();
+    let mut resp = send(token.clone())
+        .await
+        .map_err(|e| format!("Lỗi gửi POST tới {endpoint}: {e}"))?;
+    if resp.status() == reqwest::StatusCode::UNAUTHORIZED && is_loopback_url(&base_url) {
+        if let Ok(fresh) = try_mint_loopback_token(conn_db_path, &base_url, &client).await {
+            token = fresh;
+            resp = send(token)
+                .await
+                .map_err(|e| format!("Lỗi gửi POST tới {endpoint}: {e}"))?;
+        }
+    }
+    let status = resp.status();
+    let resp_json: Value = resp
+        .json()
+        .await
+        .unwrap_or_else(|e| json!({ "success": false, "http_status": status.as_u16(), "parse_error": e.to_string() }));
+    judge_vn_push_response(status.is_success(), &status.to_string(), &resp_json)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2478,5 +2546,38 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn vn_push_body_lists_streamed_local_paths() {
+        let pack = crate::vn_pack::VnPackV2Result {
+            zip_path: "E:/Akunarch/projects/akunalia/dist/vn_episode_ch06.zip".into(),
+            size_bytes: 151_000,
+            streamed: vec![crate::vn_pack::VnStreamed {
+                scene_id: "sc_clip1".into(),
+                sha256: "ab".repeat(32),
+                byte_size: 42,
+                kind: crate::scene_library::SceneKind::Clip,
+                file_path: "E:/Akunarch/library/clip/a.mp4".into(),
+            }],
+            warnings: vec![],
+        };
+        let body = build_vn_push_body(&pack);
+        assert_eq!(body["source_app"], "akunarch-vn");
+        assert_eq!(body["local_package_path"], pack.zip_path);
+        assert_eq!(body["streamed_files"]["sc_clip1"], pack.streamed[0].file_path);
+        assert!(body.get("is_active").is_none() && body.get("force_draft").is_none(), "Selorson tự đặt Nháp");
+    }
+
+    #[test]
+    fn vn_push_reply_must_be_draft() {
+        let draft = json!({ "success": true, "data": { "slug": "ch06", "is_active": false, "status": "draft" } });
+        assert_eq!(judge_vn_push_response(true, "200 OK", &draft).unwrap(), draft);
+        let live = json!({ "success": true, "data": { "slug": "ch06", "is_active": true } });
+        assert!(judge_vn_push_response(true, "200 OK", &live).unwrap_err().contains("Nháp"));
+        let refused = json!({ "success": false, "message": "Mục 'sc_clip1': tệp không khớp manifest" });
+        assert!(judge_vn_push_response(false, "400 Bad Request", &refused).unwrap_err().contains("sc_clip1"));
+        let html = json!({ "success": false, "http_status": 404 });
+        assert!(judge_vn_push_response(false, "404 Not Found", &html).unwrap_err().contains("404"));
     }
 }

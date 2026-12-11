@@ -207,6 +207,12 @@
 		if (r.warnings.length) onNotify(`Lưu ý khi đóng gói: ${r.warnings.slice(0, 3).join(' · ')}`, true);
 	}
 
+	async function pushDraft() {
+		if (!ep || !series) return;
+		const r = await run('Đẩy Nháp Selorson', () => api.vn2PushDraft(series!.slug, ep!.slug));
+		if (r) onNotify(`Đã đẩy tập ${ep.slug} sang Selorson ở trạng thái Nháp; anh duyệt trong Selorson Admin › Visual Novel.`);
+	}
+
 	async function loadProfiles() {
 		if (!series) return;
 		profiles = (await run('Đọc hồ sơ giọng', () => api.voiceProfilesGet(series!.slug))) ?? profiles;
@@ -324,7 +330,14 @@
 		>
 			Đóng gói
 		</button>
-		<button class="btn btn-sm" disabled title="Đẩy Nháp qua cổng MCP vn_push_draft; nút trong app làm ở GĐ4">↑ Đẩy Nháp Selorson</button>
+		<button
+			class="btn btn-sm"
+			onclick={pushDraft}
+			disabled={!ep || busy || errors.length > 0 || dirty}
+			title={errors.length ? `Còn ${errors.length} lỗi kiểm tuyến` : dirty ? 'Lưu câu đang sửa trước' : 'Đóng gói lại rồi đẩy sang Selorson Beta (Nháp)'}
+		>
+			↑ Đẩy Nháp Selorson
+		</button>
 	</header>
 
 	<div class="main">

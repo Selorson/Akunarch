@@ -21,7 +21,7 @@ import { openCowriterRO, cowriterEntity, cowriterSearch } from './cowriter.mjs';
 import { selorsonAudit, selorsonPushDraft } from './selorson.mjs';
 import { flycamScene, flycamRecipes, flycamSolve, flycamList, uiOpenFlycam, connectAppQuick } from './flycam.mjs';
 import { actorFrom, sceneList, sceneImport, sceneUpdate, sceneImportInbox, SCENE_KINDS, REVIEW_STATUSES } from './library.mjs';
-import { vnChapterSource, vnEpisodeGet, vnEpisodeSave, vnLint, vnNodeDelete, vnNodeUpsert, vnPack, vnSeriesGet, vnSeriesSave } from './vn.mjs';
+import { vnChapterSource, vnEpisodeGet, vnEpisodeSave, vnLint, vnNodeDelete, vnNodeUpsert, vnPack, vnPushDraft, vnSeriesGet, vnSeriesSave } from './vn.mjs';
 import { voiceEnqueueLines, voiceProfilesGet } from './voice.mjs';
 
 const WORKER_KINDS = ['blender', 'comfyui', 'worldgen', 'hunyuan3d', 'tts', 'materialcraft', 'effectcraft', 'filmcraft', 'toneforge'];
@@ -328,6 +328,12 @@ tool(
 	'Đóng gói tập VN v2 → projects/<bộ>/dist/vn_episode_<slug>.zip (kịch bản + ảnh webp + giọng/nhạc opus); clip và mô hình 3D (nén meshopt) không vào zip mà liệt kê ở streamed. Bị chặn khi kiểm tuyến còn lỗi. Chạy được vài phút khi có mô hình lớn.',
 	{ series: SLUG, slug: z.string() },
 	async ({ series, slug }) => text(await vnPack(await app(), series, slug))
+);
+tool(
+	'vn_push_draft',
+	'Đóng gói lại tập VN v2 rồi đẩy sang Selorson Beta ở trạng thái Nháp (is_active=false; clip/mô hình streamed gửi kèm, Selorson kiểm sha256). CHỈ gọi sau khi anh đồng ý trong chat cho đúng lần đẩy này. Lên Alpha do anh bấm 🚀 trong Selorson Admin.',
+	{ series: SLUG, slug: z.string() },
+	async ({ series, slug }) => text(await vnPushDraft(await app(), series, slug))
 );
 tool(
 	'vn_chapter_source',

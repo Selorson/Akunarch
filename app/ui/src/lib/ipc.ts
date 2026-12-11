@@ -314,6 +314,9 @@ export const api = {
 		invoke<VnEpisodeV2>('vn2_node_delete', { series, slug, nodeId }),
 	vn2Lint: (series: string, slug: string) => invoke<VnLintIssueV2[]>('vn2_lint', { series, slug }),
 	vn2Pack: (series: string, slug: string) => invoke<VnPackV2Result>('vn2_pack', { series, slug }),
+	/** Đóng gói lại rồi đẩy sang Selorson Beta (Selorson luôn đặt Nháp). */
+	vn2PushDraft: (series: string, slug: string) =>
+		invoke<{ success: boolean; message?: string; data?: { slug: string; is_active: boolean } }>('vn2_push_draft', { series, slug }),
 
 	// Phòng giọng: gọi từ app nên không gửi actor (= anh). Lồng tiếng chỉ xếp job vào hàng GPU, hàng đợi tự chạy lần lượt.
 	voiceProfilesGet: (series: string) => invoke<VoiceProfile[]>('voice_profiles_get', { series }),

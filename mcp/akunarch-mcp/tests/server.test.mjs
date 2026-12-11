@@ -16,17 +16,18 @@ const EXPECTED = [
 	'flycam_scene', 'flycam_recipes', 'flycam_solve', 'flycam_list', 'ui_open_flycam',
 	'scene_list', 'scene_import', 'scene_update', 'scene_import_inbox',
 	'vn_series_get', 'vn_series_save', 'vn_episode_get', 'vn_episode_save', 'vn_node_upsert', 'vn_node_delete',
-	'vn_lint', 'vn_pack', 'vn_chapter_source',
+	'vn_lint', 'vn_pack', 'vn_chapter_source', 'vn_push_draft',
 	'voice_profiles_get', 'voice_enqueue_lines'
 ];
 
-test('server liệt kê đúng 40 tool (kèm Trạm Mây Colab Đợt 2 + Flycam Đợt 4 + Kho cảnh Đợt 5 + VN v2 + Phòng giọng) và kiểm tham số bằng zod', async () => {
+test('server liệt kê đúng 41 tool (kèm Trạm Mây Colab Đợt 2 + Flycam Đợt 4 + Kho cảnh Đợt 5 + VN v2 + Phòng giọng) và kiểm tham số bằng zod', async () => {
 	const client = new Client({ name: 'test', version: '0' });
 	await client.connect(new StdioClientTransport({ command: process.execPath, args: ['--disable-warning=ExperimentalWarning', SERVER] }));
 	try {
 		const { tools } = await client.listTools();
 		assert.deepEqual(tools.map((t) => t.name).sort(), [...EXPECTED].sort());
 		assert.match(tools.find((t) => t.name === 'selorson_push_draft').description, /anh đồng ý/);
+		assert.match(tools.find((t) => t.name === 'vn_push_draft').description, /anh đồng ý/);
 		const r = await client.callTool({ name: 'project_patch', arguments: { patch: {} } });
 		assert.equal(r.isError, true);
 		assert.match(JSON.stringify(r.content), /slug/);

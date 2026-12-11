@@ -13,6 +13,7 @@ import {
 	vnNodeDelete,
 	vnNodeUpsert,
 	vnPack,
+	vnPushDraft,
 	vnSeriesGet,
 	vnSeriesSave
 } from '../src/vn.mjs';
@@ -112,4 +113,14 @@ test('vn_chapter_source: bản canon mới nhất của chương, DB mở chỉ-
 	} finally {
 		db.close();
 	}
+});
+
+test('vn_push_draft gọi vn2_push_draft (đóng gói + đẩy Nháp), không có tham số trạng thái hay địa chỉ', async () => {
+	const s = fakeApp();
+	await vnPushDraft(s, 'akunalia', 'ch06', { is_active: true, baseUrl: 'https://alpha.example' });
+	assert.equal(s.calls.length, 1);
+	const [cmd, args, timeout] = s.calls[0];
+	assert.equal(cmd, 'vn2_push_draft');
+	assert.deepEqual(args, { series: 'akunalia', slug: 'ch06' });
+	assert.ok(timeout >= 600000, 'đóng gói mô hình lớn có thể mất vài phút');
 });

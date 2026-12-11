@@ -964,6 +964,13 @@ async fn vn2_pack(series: String, slug: String) -> Result<vn_pack::VnPackV2Resul
     vn2_blocking("đóng gói VN", move |conn, root| vn_pack::pack_episode(conn, root, &series, &slug, &vn_pack::real_tools())).await
 }
 
+/// Đóng gói lại (bị chặn khi kiểm tuyến còn lỗi) rồi đẩy sang Selorson Beta; Selorson luôn đặt Nháp.
+#[tauri::command]
+async fn vn2_push_draft(series: String, slug: String) -> Result<Value, String> {
+    let pack = vn2_blocking("đóng gói VN", move |conn, root| vn_pack::pack_episode(conn, root, &series, &slug, &vn_pack::real_tools())).await?;
+    selorson_sync::push_vn_episode_to_selorson(&akunarch_db_path(), &pack).await
+}
+
 // ---------------- Phòng giọng (Đợt 5 · GĐ3) — luật khóa trong voice_room, `actor` bỏ trống = anh trong app ----------------
 #[tauri::command]
 async fn voice_profiles_get(series: String) -> Result<Vec<voice_room::VoiceProfile>, String> {
@@ -1151,6 +1158,7 @@ pub fn run() {
             vn2_node_delete,
             vn2_lint,
             vn2_pack,
+            vn2_push_draft,
             voice_profiles_get,
             voice_profile_save,
             voice_enqueue_lines,
