@@ -46,7 +46,12 @@ import type {
 	SceneFilter,
 	SceneImportInput,
 	SceneItem,
-	SceneMetaPatch
+	SceneMetaPatch,
+	VnEpisodeV2,
+	VnLintIssueV2,
+	VnNodeV2,
+	VnPackV2Result,
+	VnSeries
 } from './types';
 
 export function isTauriRuntime(): boolean {
@@ -294,5 +299,18 @@ export const api = {
 	sceneSetStatus: (id: string, status: ReviewStatus) =>
 		invoke<SceneItem>('scene_library_set_status', { id, status }),
 	sceneDelete: (id: string) => invoke<void>('scene_library_delete', { id }),
-	sceneImportInbox: () => invoke<ImportInboxReport>('scene_library_import_inbox')
+	sceneImportInbox: () => invoke<ImportInboxReport>('scene_library_import_inbox'),
+
+	// VN v2: gọi từ app nên không gửi actor (= anh, đổi được trạng thái + sửa câu khóa)
+	vn2SeriesGet: (slug: string) => invoke<VnSeries>('vn2_series_get', { slug }),
+	vn2SeriesSave: (series: VnSeries) => invoke<VnSeries>('vn2_series_save', { series }),
+	vn2EpisodeGet: (series: string, slug: string) => invoke<VnEpisodeV2>('vn2_episode_get', { series, slug }),
+	vn2EpisodeSave: (series: string, episode: VnEpisodeV2) =>
+		invoke<VnEpisodeV2>('vn2_episode_save', { series, episode }),
+	vn2NodeUpsert: (series: string, slug: string, node: VnNodeV2) =>
+		invoke<VnEpisodeV2>('vn2_node_upsert', { series, slug, node }),
+	vn2NodeDelete: (series: string, slug: string, nodeId: string) =>
+		invoke<VnEpisodeV2>('vn2_node_delete', { series, slug, nodeId }),
+	vn2Lint: (series: string, slug: string) => invoke<VnLintIssueV2[]>('vn2_lint', { series, slug }),
+	vn2Pack: (series: string, slug: string) => invoke<VnPackV2Result>('vn2_pack', { series, slug })
 };

@@ -1006,3 +1006,137 @@ export interface ImportInboxReport {
 	imported: SceneItem[];
 	rejected: { dir: string; reason: string }[];
 }
+
+// ---------------- VN v2 (Đợt 5) — khớp vn_v2.rs / vn_lint.rs / vn_pack.rs ----------------
+export interface VnCastMember {
+	id: string;
+	name_vi: string;
+	name_en: string;
+	color_hex: string;
+	model_scene_id: string | null;
+	voice_profile_id: string | null;
+	/** Xoay quanh trục Y (độ) để mô hình nhìn ra khán giả; Tripo Pha = -90 */
+	model_yaw_deg: number;
+}
+
+export interface VnMilestone {
+	id: string;
+	order: number;
+	summary_vi: string;
+	timeline: number;
+}
+
+export interface VnChapterCanon {
+	chapter: number;
+	milestones: VnMilestone[];
+}
+
+export interface VnRoute {
+	id: string;
+	title_vi: string;
+	episode_slugs: string[];
+}
+
+export interface VnSeries {
+	schema_version: string;
+	slug: string;
+	title_vi: string;
+	title_en: string;
+	cast: VnCastMember[];
+	canon: VnChapterCanon[];
+	routes: VnRoute[];
+}
+
+export type VnSceneKind = 'clip' | 'stage3d' | 'manga';
+export type VnSlot = 'left' | 'center' | 'right';
+export type VnTransition = 'none' | 'fade' | 'slide' | 'shake' | 'flash';
+
+export interface VnStageActor {
+	cast_id: string;
+	slot: VnSlot;
+	pose: string;
+	expression: string;
+	hologram: boolean;
+}
+
+export interface VnScene {
+	kind: VnSceneKind;
+	asset: { scene_id: string | null; legacy_path: string | null };
+	stage: VnStageActor[];
+	transition: VnTransition;
+}
+
+export interface VnChoiceV2 {
+	id: string;
+	label_vi: string;
+	label_en: string;
+	target_node_id: string;
+	effects: { var: string; delta: number }[];
+	require: { var: string; op: 'gte' | 'lte' | 'eq'; value: number } | null;
+	grant_shard_id: string | null;
+}
+
+export interface VnEnding {
+	kind: 'true_end' | 'bad_end';
+	title_vi: string;
+}
+
+export interface VnNodeV2 {
+	id: string;
+	status: ReviewStatus;
+	speaker_id: string;
+	expression: string;
+	text_vi: string;
+	text_en: string;
+	milestone_id: string | null;
+	scene: VnScene;
+	voice_scene_id: string | null;
+	voice_text_hash: string | null;
+	legacy_voice_path: string | null;
+	next_node_id: string | null;
+	choices: VnChoiceV2[];
+	hotspots: VnHotspot[];
+	unlock_tip_ids: string[];
+	unlock_shard_id: string | null;
+	ending: VnEnding | null;
+}
+
+export interface VnEpisodeV2 {
+	schema_version: string;
+	slug: string;
+	series_slug: string;
+	route_id: string;
+	chapter: number;
+	title_vi: string;
+	title_en: string;
+	synopsis_vi: string;
+	synopsis_en: string;
+	entry_node_id: string;
+	vars: { id: string; label_vi: string; initial: number }[];
+	bgm_scene_id: string | null;
+	nodes: VnNodeV2[];
+	tips: VnTipEntry[];
+	memory_shards: VnMemoryShard[];
+}
+
+export interface VnLintIssueV2 {
+	code: string;
+	severity: 'error' | 'warning';
+	node_id: string | null;
+	message_vi: string;
+}
+
+export interface VnStreamed {
+	scene_id: string;
+	sha256: string;
+	byte_size: number;
+	kind: SceneKind;
+	file_path: string;
+}
+
+export interface VnPackV2Result {
+	zip_path: string;
+	size_bytes: number;
+	streamed: VnStreamed[];
+	warnings: string[];
+}

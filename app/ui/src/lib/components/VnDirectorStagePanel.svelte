@@ -6,6 +6,7 @@
 	import { disposeComposer, disposeObject3DDeep } from '$lib/webgl/dispose';
 	import { getSharedKtx2Loader } from '$lib/webgl/ktx2';
 	import { inverseAcesFilmic } from '$lib/webgl/stage-quality';
+	import VnStudioV2 from './vn/VnStudioV2.svelte';
 	import type {
 		CreateProjectInput,
 		ProjectRecord,
@@ -48,6 +49,9 @@
 		onJumpToSync,
 		onNotify
 	}: Props = $props();
+
+	// Đợt 5: Trường quay v2 (Bộ → Tuyến → Tập, mốc canon, hologram) là lối vào mặc định; bản v1 giữ nguyên để mở tập cũ.
+	let studioMode = $state<'v2' | 'v1'>('v2');
 
 	const VI_PRESET_VOICES = [
 		'Thùy Dung',
@@ -1015,6 +1019,13 @@
 	onchange={(e) => handleUploadVnAsset(e.currentTarget as HTMLInputElement, 'portrait')}
 />
 
+<div class="vn-mode" role="tablist" aria-label="Phiên bản Trường quay VN">
+	<button class="btn btn-sm {studioMode === 'v2' ? 'btn-brass' : 'btn-ghost'}" onclick={() => (studioMode = 'v2')}>Trường quay v2</button>
+	<button class="btn btn-sm {studioMode === 'v1' ? 'btn-brass' : 'btn-ghost'}" onclick={() => (studioMode = 'v1')}>Bản cũ v1</button>
+</div>
+{#if studioMode === 'v2'}
+	<VnStudioV2 {onNotify} />
+{:else}
 <div class="vn-workbench" data-testid="vn-director-workbench">
 	<!-- Left Column: Episode Selector & Branching Scene Graph -->
 	<aside class="vn-left card">
@@ -1593,8 +1604,14 @@
 		{/if}
 	</aside>
 </div>
+{/if}
 
 <style>
+	.vn-mode {
+		display: flex;
+		gap: 6px;
+		padding: 6px 10px 0;
+	}
 	.vn-workbench {
 		display: grid;
 		grid-template-columns: 270px 1fr 315px;
