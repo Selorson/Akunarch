@@ -9,6 +9,7 @@ pub mod media_protocol;
 pub mod projects;
 pub mod scene_library;
 pub mod selorson_sync;
+pub mod vn_v2;
 pub mod vram_win32;
 pub mod win_icon;
 pub mod workbenches;
@@ -890,6 +891,66 @@ async fn scene_library_import_inbox(actor: Option<String>) -> Result<scene_libra
     .map_err(|e| format!("Lỗi nhập hộp thư Kho cảnh: {e}"))?
 }
 
+// ---------------- VN v2 (Đợt 5) — luật khóa theo từng câu trong vn_v2, `actor` bỏ trống = anh trong app ----------------
+async fn vn2_blocking<T: Send + 'static>(
+    what: &'static str,
+    f: impl FnOnce(&rusqlite::Connection, &std::path::Path) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tokio::task::spawn_blocking(move || {
+        let conn = open_akunarch_db()?;
+        f(&conn, &akunarch_projects_root())
+    })
+    .await
+    .map_err(|e| format!("Lỗi {what}: {e}"))?
+}
+
+#[tauri::command]
+async fn vn2_series_get(slug: String) -> Result<vn_v2::VnSeries, String> {
+    vn2_blocking("đọc bộ VN", move |_, root| vn_v2::series_get(root, &slug)).await
+}
+
+#[tauri::command]
+async fn vn2_series_save(series: vn_v2::VnSeries, actor: Option<String>) -> Result<vn_v2::VnSeries, String> {
+    vn2_blocking("lưu bộ VN", move |conn, root| {
+        vn_v2::series_save(conn, root, series, &scene_library::parse_actor(actor.as_deref()))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn vn2_episode_get(series: String, slug: String) -> Result<vn_v2::VnEpisodeV2, String> {
+    vn2_blocking("đọc tập VN", move |_, root| vn_v2::episode_get(root, &series, &slug)).await
+}
+
+#[tauri::command]
+async fn vn2_episode_save(series: String, episode: vn_v2::VnEpisodeV2, actor: Option<String>) -> Result<vn_v2::VnEpisodeV2, String> {
+    vn2_blocking("lưu tập VN", move |conn, root| {
+        vn_v2::episode_save(conn, root, &series, episode, &scene_library::parse_actor(actor.as_deref()))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn vn2_node_upsert(
+    series: String,
+    slug: String,
+    node: vn_v2::VnNodeV2,
+    actor: Option<String>,
+) -> Result<vn_v2::VnEpisodeV2, String> {
+    vn2_blocking("lưu câu thoại", move |conn, root| {
+        vn_v2::node_upsert(conn, root, &series, &slug, node, &scene_library::parse_actor(actor.as_deref()))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn vn2_node_delete(series: String, slug: String, node_id: String, actor: Option<String>) -> Result<vn_v2::VnEpisodeV2, String> {
+    vn2_blocking("xóa câu thoại", move |conn, root| {
+        vn_v2::node_delete(conn, root, &series, &slug, &node_id, &scene_library::parse_actor(actor.as_deref()))
+    })
+    .await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     win_icon::init_process_and_shell();
@@ -1020,6 +1081,12 @@ pub fn run() {
             scene_library_set_status,
             scene_library_delete,
             scene_library_import_inbox,
+            vn2_series_get,
+            vn2_series_save,
+            vn2_episode_get,
+            vn2_episode_save,
+            vn2_node_upsert,
+            vn2_node_delete,
         ])
         .build(tauri::generate_context!())
         .expect("Lỗi khởi chạy Akunarch Studio")
