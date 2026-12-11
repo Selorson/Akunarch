@@ -44,8 +44,9 @@ pub const L4_RUN_TRELLIS_MIN_PER_PART: f64 = 2.49;
 pub const G4_RATE_CU_PER_HOUR: f64 = 12.35;
 /// Đúc nóng 1 mảnh TRELLIS.2 trên G4: ~50 giây (nhanh ~3 lần L4, chưa tính tải `.glb` về máy).
 pub const G4_RUN_TRELLIS_MIN_PER_PART: f64 = 50.0 / 60.0;
-/// shortcut: chưa có số đo nén KTX2 trên Colab — tạm 6 phút/tệp + 1 phút cài công cụ; thay bằng số đo lượt thật đầu tiên (Phần D).
-pub const KTX2_RUN_MIN_PER_FILE_GUESS: f64 = 6.0;
+/// Số đo lượt thật 21 tệp (📦 Drive Inbox, T4 High-RAM, 2026-12-10→11): ~33 giờ, trung bình ~90 phút/tệp (19–158 phút, UASTC L4 + BC7 chạy CPU).
+/// shortcut: số đo T4, các card khác chưa đo (nén chạy CPU nên chỉ lệch theo số nhân); đo lại khi chạy KTX2 trên L4/G4.
+pub const KTX2_RUN_MIN_PER_FILE: f64 = 90.0;
 pub const KTX2_TOOLS_SETUP_MIN_GUESS: f64 = 1.0;
 
 pub const EXIT_NO_GPU: i32 = 3;
@@ -109,7 +110,7 @@ pub fn estimate_cloud_cost(trellis_parts: usize, ktx2_files: usize, gpu: &str, w
     let is_l4 = gpu_u == "L4";
     let is_g4 = gpu_u == "G4";
     let trellis_min_per_part = if is_g4 { G4_RUN_TRELLIS_MIN_PER_PART } else { L4_RUN_TRELLIS_MIN_PER_PART };
-    let run_min = trellis_min_per_part * trellis_parts as f64 + KTX2_RUN_MIN_PER_FILE_GUESS * ktx2_files as f64;
+    let run_min = trellis_min_per_part * trellis_parts as f64 + KTX2_RUN_MIN_PER_FILE * ktx2_files as f64;
     let total_min = round2(load_min + run_min);
     let rate = gpu_rate_cu_per_hour(&gpu_u);
     let cu = round2(total_min / 60.0 * rate);
@@ -121,7 +122,7 @@ pub fn estimate_cloud_cost(trellis_parts: usize, ktx2_files: usize, gpu: &str, w
         notes.push(format!("Card {gpu_u} chưa có số đo, ước tính thời gian theo L4"));
     }
     if ktx2_files > 0 {
-        notes.push("Nén KTX2 trên mây chưa có số đo, tạm ước 6 phút/tệp".to_string());
+        notes.push("Nén KTX2 theo số đo trên T4 (~90 phút/tệp), card khác chưa đo".to_string());
     }
     if warm {
         notes.push("Máy mây đang mở sẵn, không tốn thời gian nạp".to_string());
@@ -2029,6 +2030,7 @@ mod tests {
         let k = estimate_cloud_cost(0, 2, "L4", false);
         assert_eq!(k.bundle_mode, "ktx2_batch");
         assert!(!k.measured);
+        assert!((k.run_min - 180.0).abs() < 0.01, "run_min={}", k.run_min);
     }
 
     #[test]
@@ -2042,9 +2044,9 @@ mod tests {
         assert!((e.load_min - 1.05).abs() < 1e-9);
         assert!((e.cu - round2(e.total_min / 60.0 * 12.35)).abs() < 1e-9);
         assert!(e.cu > 3.0 && e.cu < 5.5, "cu={}", e.cu);
-        // Nén KTX2 trên G4 vẫn chỉ là ước đoán, không dùng số đo TRELLIS.
+        // Nén KTX2 trên G4 dùng số đo KTX2 (T4), không dùng số đo TRELLIS.
         let k = estimate_cloud_cost(0, 2, "G4", false);
-        assert!((k.run_min - 12.0).abs() < 1e-9);
+        assert!((k.run_min - 180.0).abs() < 1e-9);
     }
 
     #[test]

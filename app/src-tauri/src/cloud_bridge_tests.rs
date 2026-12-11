@@ -227,6 +227,8 @@ fn set_remote_ssh(db: &Path) {
         SaveComfyCloudConfigInput {
             target: Some("remote".to_string()),
             connect_mode: Some("ssh".to_string()),
+            // 1 tệp KTX2 theo số đo thật ~3,5 CU trên L4, vượt trần mặc định 2 CU; test luồng chứ không test trần.
+            budget_cu: Some(10.0),
             ..Default::default()
         },
     )
@@ -761,6 +763,7 @@ async fn part_c_09_manual_paste_mode_pushes_directly_and_auto_shuts_down() {
             SaveComfyCloudConfigInput {
                 connection_input: Some(format!("http://127.0.0.1:{}#{TOKEN}", st.port)),
                 target: Some("remote".into()),
+                budget_cu: Some(10.0),
                 ..Default::default()
             },
         )

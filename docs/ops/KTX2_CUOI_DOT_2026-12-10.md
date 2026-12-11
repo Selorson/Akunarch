@@ -2,7 +2,7 @@
 
 Soạn từ `NHAT_KY_TONG.md` + `project.akun.json` + quét header từng `.glb` lúc 2026-12-10. Chỉ liệt kê đúng tệp app đang nạp (`clockwork/<slug>.glb` và `clockwork/<slug>_mechanism.glb`).
 
-> **Tiến độ (kiểm 2026-12-10 10:40):** Outbox `2026-12-10` mới có **4/21 tệp** (Behadona bản thật + cơ khí, Eldarin bản thật + cơ khí; tệp cuối 09:51). Anh mở Colab xem phiên còn chạy không; đủ 21 tệp thì chạy `apply` (mục 0 bước 3). Nhóm 2 (mục 3) vẫn chờ anh duyệt từng nhà.
+> **✅ Xong 2026-12-11:** 21/21 tệp Nhóm 1 đã tráo thành KTX2 (Outbox `2026-12-10` 12 tệp + `2026-12-11` 9 tệp, chạy `apply --day <ngày> --commit` từng ngày). Số đo T4 High-RAM: 06:48 ngày 10 → 16:16 ngày 11, ~90 phút/tệp. Nhóm 2 (mục 3) vẫn chờ anh duyệt từng nhà.
 
 ## 0. Cách anh chốt dùng (2026-12-10): Drive Inbox, chỉ nén KTX2, không mở cổng
 
