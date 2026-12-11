@@ -5,11 +5,14 @@
 	 * Gọi từ app nên lệnh không gửi actor (= anh): sửa được câu khóa, đổi được trạng thái.
 	 */
 	import { onMount } from 'svelte';
-	import { api } from '$lib/ipc';
+	import { listen } from '@tauri-apps/api/event';
+	import { api, isTauriRuntime, mediaUrl } from '$lib/ipc';
 	import { advance, availableChoices, choose, createState, isEnding, type VnPlayState } from '$lib/vn/engine';
 	import { blankEpisode, blankNode, issuesByNode, layoutGraph, NODE_H, NODE_W, statusCounts, voiceState } from '$lib/vn/studio';
+	import { lineVoiceBlock, voiceableLines } from '$lib/vn/voice';
 	import { statusBadge } from '$lib/sceneLibrary';
 	import VnStage3D from './VnStage3D.svelte';
+	import VnVoiceRoom from './VnVoiceRoom.svelte';
 	import type {
 		ReviewStatus,
 		SceneItem,
@@ -20,7 +23,8 @@
 		VnNodeV2,
 		VnSceneKind,
 		VnSeries,
-		VnSlot
+		VnSlot,
+		VoiceProfile
 	} from '$lib/types';
 
 	interface Props {
@@ -49,6 +53,10 @@
 	let busy = $state(false);
 	let newEp = $state<{ slug: string; chapter: number } | null>(null);
 	let play = $state<VnPlayState | null>(null);
+	let profiles = $state<VoiceProfile[]>([]);
+	let voiceRoom = $state(false);
+	/** Job lồng tiếng đang chờ trong hàng GPU (mã job → mã câu), để tải lại tập khi job xong. */
+	let voiceJobs = $state<Record<number, string>>({});
 
 	const cast = $derived(series?.cast ?? []);
 	const castOf = (id: string) => cast.find((c) => c.id === id);
@@ -66,6 +74,9 @@
 	);
 	const dirty = $derived(Boolean(draft && ep && JSON.stringify(draft) !== JSON.stringify(ep.nodes.find((n) => n.id === draft!.id))));
 	const libOf = (kind: SceneKind) => Object.values(items).filter((i) => i.kind === kind);
+	const voiceBlock = $derived(draft ? lineVoiceBlock(draft, cast, profiles) : null);
+	const voiceItem = $derived(draft?.voice_scene_id ? items[draft.voice_scene_id] : undefined);
+	const draftVoice = $derived(draft ? voiceState(draft, issues) : 'none');
 
 	async function run<T>(label: string, f: () => Promise<T>): Promise<T | undefined> {
 		busy = true;
@@ -91,6 +102,7 @@
 		ep = null;
 		draft = null;
 		issues = [];
+		await loadProfiles();
 		const first = s.routes[0]?.episode_slugs[0];
 		if (first) await openEpisode(first);
 	}
@@ -195,6 +207,53 @@
 		if (r.warnings.length) onNotify(`Lưu ý khi đóng gói: ${r.warnings.slice(0, 3).join(' · ')}`, true);
 	}
 
+	async function loadProfiles() {
+		if (!series) return;
+		profiles = (await run('Đọc hồ sơ giọng', () => api.voiceProfilesGet(series!.slug))) ?? profiles;
+	}
+
+	/** Xếp câu vào hàng GPU (OmniVoice). Chữ đang sửa phải lưu trước: worker lồng đúng chữ trên đĩa lúc chạy. */
+	async function enqueueVoice(ids: string[], retake = 0) {
+		if (!ep || !series || ids.length === 0) return;
+		const jobs = await run('Lồng tiếng', () => api.voiceEnqueueLines(series!.slug, ep!.slug, ids, retake));
+		if (!jobs) return;
+		jobs.forEach((j, i) => (voiceJobs[Number(j)] = ids[i]));
+		onNotify(`Đã xếp ${jobs.length} câu vào hàng GPU (job ${jobs.map((j) => `#${j}`).join(', ')}); xong tự gắn giọng vào câu.`);
+	}
+
+	function voiceAll() {
+		if (!ep || !series) return;
+		const r = voiceableLines(ep, cast, profiles, issues);
+		const skip = r.skipped.length ? ` Bỏ qua ${r.skipped.length} câu: ${r.skipped.slice(0, 4).map((x) => `${x.id} (${x.reason})`).join('; ')}${r.skipped.length > 4 ? '…' : ''}` : '';
+		if (!r.ids.length) {
+			onNotify(`Không còn câu nào cần lồng.${skip}`, r.skipped.length > 0);
+			return;
+		}
+		if (!confirm(`Xếp ${r.ids.length} câu chưa có giọng hoặc giọng lỗi thời vào hàng GPU (OmniVoice)?${skip}`)) return;
+		void enqueueVoice(r.ids);
+	}
+
+	async function approveVoice() {
+		if (!voiceItem) return;
+		const it = await run('Duyệt giọng', () => api.sceneSetStatus(voiceItem!.id, 'duyet'));
+		if (it) items[it.id] = it;
+	}
+
+	/** Job lồng tiếng xong: lấy tập + kho mới, giữ nguyên câu anh đang sửa dở. */
+	async function afterVoiceJob(jobId: number, status: string) {
+		const nodeId = voiceJobs[jobId];
+		delete voiceJobs[jobId];
+		if (status !== 'completed') {
+			const job = await run('Đọc job lồng tiếng', () => api.gpuGetJob(jobId));
+			onNotify(`Lồng câu ${nodeId} hỏng: ${job?.error_log.split('\n').slice(-2).join(' ') ?? status}`, true);
+		}
+		if (!ep || !series) return;
+		const keep = dirty ? $state.snapshot(draft) : null;
+		await loadItems();
+		await afterEpisode(await run('Tải lại tập', () => api.vn2EpisodeGet(series!.slug, ep!.slug)));
+		if (keep && keep.id === selId) draft = keep;
+	}
+
 	function addMilestone() {
 		if (!series || !ep) return;
 		let c = series.canon.find((x) => x.chapter === ep!.chapter);
@@ -229,9 +288,20 @@
 	}
 	const playNode = $derived(play && ep ? ep.nodes.find((n) => n.id === play!.nodeId) : null);
 
-	onMount(async () => {
-		await loadItems();
-		await openSeries();
+	onMount(() => {
+		void loadItems().then(openSeries);
+		if (!isTauriRuntime()) return;
+		let off: (() => void) | undefined;
+		let gone = false;
+		void listen<{ job_id: number; mode: string; status: string }>('akunarch://gpu-job-finished', (ev) => {
+			if (ev.payload.mode === 'tts_omnivoice' && ev.payload.job_id in voiceJobs) void afterVoiceJob(ev.payload.job_id, ev.payload.status);
+		})
+			.then((u) => (gone ? u() : (off = u)))
+			.catch(() => {});
+		return () => {
+			gone = true;
+			off?.();
+		};
 	});
 </script>
 
@@ -242,6 +312,8 @@
 			{#if ep}› <b>{ep.title_vi || ep.slug}</b>{/if}
 		</span>
 		<span class="sp"></span>
+		<button class="btn btn-sm" onclick={() => (voiceRoom = true)} disabled={!series}>🎙 Phòng giọng</button>
+		<button class="btn btn-sm" onclick={voiceAll} disabled={!ep || busy}>Lồng cả tập</button>
 		<button class="btn btn-sm" onclick={startPlay} disabled={!ep}>▶ Xem thử chơi</button>
 		<button class="btn btn-sm" onclick={lint} disabled={!ep || busy}>✓ Kiểm tuyến</button>
 		<button
@@ -587,6 +659,20 @@
 					{/each}
 					<button class="btn btn-sm" onclick={addChoice} disabled={Boolean(draft.ending)}>+ Lựa chọn</button>
 
+					<div class="f"><span>Giọng</span><span class="voice {draftVoice}">{VOICE_VI[draftVoice]}{#if voiceItem} · {statusBadge(voiceItem.status).label}{/if}</span></div>
+					{#if voiceItem}<audio class="aud" src={mediaUrl(voiceItem.file_path)} controls preload="metadata"></audio>{/if}
+					<div class="review">
+						<button
+							class="btn btn-sm"
+							onclick={() => enqueueVoice([draft!.id], draft!.voice_scene_id ? Math.floor(Math.random() * 9999) + 1 : 0)}
+							disabled={busy || dirty || Boolean(voiceBlock) || Object.values(voiceJobs).includes(draft.id)}
+							title={voiceBlock ?? (dirty ? 'Lưu câu trước rồi mới lồng' : 'Xếp câu này vào hàng GPU (OmniVoice)')}
+						>
+							{Object.values(voiceJobs).includes(draft.id) ? 'Đang chờ lồng…' : draft.voice_scene_id ? 'Làm lại giọng' : 'Lồng câu này'}
+						</button>
+						{#if voiceItem && voiceItem.status === 'nhap'}<button class="btn btn-sm" onclick={approveVoice} disabled={busy}>Duyệt giọng</button>{/if}
+					</div>
+
 					<div class="review">
 						<button class="btn btn-sm btn-brass" onclick={() => saveNode()} disabled={busy || !dirty}>Lưu câu</button>
 						{#if draft.status === 'khoa'}
@@ -619,6 +705,19 @@
 			{/if}
 		</aside>
 	</div>
+
+	{#if voiceRoom && series}
+		<VnVoiceRoom
+			{series}
+			{items}
+			{onNotify}
+			onChanged={async () => {
+				await loadItems();
+				await loadProfiles();
+			}}
+			onClose={() => (voiceRoom = false)}
+		/>
+	{/if}
 
 	{#if play && ep}
 		{@const end = isEnding(ep, play)}
@@ -1015,6 +1114,10 @@
 	.voice.none,
 	.voice.legacy {
 		color: var(--text-muted);
+	}
+	.aud {
+		width: 100%;
+		height: 30px;
 	}
 	.empty {
 		padding: 30px;

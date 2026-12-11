@@ -985,12 +985,13 @@ async fn voice_enqueue_lines(
     series: String,
     slug: String,
     node_ids: Vec<String>,
+    retake: Option<i64>,
     actor: Option<String>,
 ) -> Result<Vec<String>, String> {
     let queue = state.gpu_queue.clone();
     vn2_blocking("xếp hàng lồng tiếng", move |_, root| {
         let actor = scene_library::parse_actor(actor.as_deref());
-        voice_room::voice_enqueue_lines(root, &series, &slug, &node_ids, &actor, &mut |payload| {
+        voice_room::voice_enqueue_lines(root, &series, &slug, &node_ids, retake.unwrap_or(0), &actor, &mut |payload| {
             queue
                 .enqueue(EnqueueGpuJobInput { project_id: None, worker_kind: "tts".into(), payload })
                 .map(|row| row.id)

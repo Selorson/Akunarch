@@ -1140,3 +1140,21 @@ export interface VnPackV2Result {
 	streamed: VnStreamed[];
 	warnings: string[];
 }
+
+// ---------------- Phòng giọng (Đợt 5 · GĐ3) — khớp voice_room.rs ----------------
+export interface VoiceParams {
+	speed: number;
+	seed: number;
+	/** Tham số khác của OmniVoice `generate()`: num_step, guidance_scale, instruct… */
+	extra: Record<string, unknown>;
+}
+
+export interface VoiceProfile {
+	id: string;
+	cast_id: string;
+	/** Mục Kho cảnh loại `voice`: giọng mẫu */
+	ref_scene_id: string;
+	ref_text: string;
+	params: VoiceParams;
+	status: ReviewStatus;
+}

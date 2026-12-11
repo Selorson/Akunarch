@@ -176,11 +176,13 @@ fn check_line<'a>(series: &VnSeries, profiles: &'a [VoiceProfile], ep: &VnEpisod
 
 /// Kiểm hết các câu trước (lỗi một câu thì không xếp câu nào), rồi xếp mỗi câu một job.
 /// Payload chỉ mang mã: đường giọng mẫu, chữ và thông số worker tự tra lại lúc chạy (`voice_job_spec`).
+/// `retake` (nút "Làm lại") cộng vào seed của hồ sơ để ra bản đọc khác; 0 = đúng seed đã chốt.
 pub fn voice_enqueue_lines(
     projects_root: &Path,
     series: &str,
     slug: &str,
     node_ids: &[String],
+    retake: i64,
     actor: &Actor,
     enqueue: &mut dyn FnMut(serde_json::Value) -> Result<i64, String>,
 ) -> Result<Vec<String>, String> {
@@ -206,6 +208,7 @@ pub fn voice_enqueue_lines(
                 "series": ep.series_slug,
                 "slug": ep.slug,
                 "node_id": id,
+                "retake": retake,
                 "actor": actor.label(),
             }))
             .map(|job| job.to_string())
@@ -287,7 +290,9 @@ pub fn voice_job_spec(conn: &Connection, projects_root: &Path, payload: &serde_j
     if item.kind != SceneKind::Voice || !Path::new(&item.file_path).is_file() {
         return Err(format!("Không thấy tệp giọng mẫu của hồ sơ '{}': {}", profile.id, item.file_path));
     }
-    Ok(VoiceJobSpec { text, ref_audio: item.file_path, ref_text: profile.ref_text, params: profile.params, out_wav, link })
+    let mut params = profile.params;
+    params.seed = params.seed.wrapping_add(payload.get("retake").and_then(|v| v.as_i64()).unwrap_or(0));
+    Ok(VoiceJobSpec { text, ref_audio: item.file_path, ref_text: profile.ref_text, params, out_wav, link })
 }
 
 /// Một mục `--batch-json` cho `synthesize_local_tts.py --engine omnivoice`.
@@ -516,9 +521,13 @@ mod tests {
     }
 
     fn enqueue_ok(fx: &Fx, ids: &[&str], actor: &Actor) -> Result<(Vec<String>, Vec<serde_json::Value>), String> {
+        enqueue_retake(fx, ids, 0, actor)
+    }
+
+    fn enqueue_retake(fx: &Fx, ids: &[&str], retake: i64, actor: &Actor) -> Result<(Vec<String>, Vec<serde_json::Value>), String> {
         let mut sent = Vec::new();
         let ids: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
-        let jobs = voice_enqueue_lines(&fx.root, "akunalia", "tap-mau", &ids, actor, &mut |payload| {
+        let jobs = voice_enqueue_lines(&fx.root, "akunalia", "tap-mau", &ids, retake, actor, &mut |payload| {
             sent.push(payload);
             Ok(100 + sent.len() as i64)
         })?;
@@ -591,6 +600,15 @@ mod tests {
         // job xếp tay (gpu_enqueue) cho câu khóa cũng bị chặn
         let forged = serde_json::json!({ "mode": VOICE_MODE, "series": "akunalia", "slug": "tap-mau", "node_id": "n3", "actor": "app" });
         assert!(voice_job_spec(&fx.conn, &fx.root, &forged).unwrap_err().contains("khóa"));
+    }
+
+    #[test]
+    fn retake_shifts_seed() {
+        let fx = fixture("retake", ReviewStatus::Khoa);
+        let (_, first) = enqueue_ok(&fx, &["n1"], &Actor::App).unwrap();
+        let (_, again) = enqueue_retake(&fx, &["n1"], 3, &Actor::App).unwrap();
+        let base = voice_job_spec(&fx.conn, &fx.root, &first[0]).unwrap().params.seed;
+        assert_eq!(voice_job_spec(&fx.conn, &fx.root, &again[0]).unwrap().params.seed, base + 3);
     }
 
     #[test]

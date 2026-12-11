@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+	VoiceProfile,
 	AiMeshEntry,
 	AssetLibraryRow,
 	ChunkPackResult,
@@ -312,5 +313,14 @@ export const api = {
 	vn2NodeDelete: (series: string, slug: string, nodeId: string) =>
 		invoke<VnEpisodeV2>('vn2_node_delete', { series, slug, nodeId }),
 	vn2Lint: (series: string, slug: string) => invoke<VnLintIssueV2[]>('vn2_lint', { series, slug }),
-	vn2Pack: (series: string, slug: string) => invoke<VnPackV2Result>('vn2_pack', { series, slug })
+	vn2Pack: (series: string, slug: string) => invoke<VnPackV2Result>('vn2_pack', { series, slug }),
+
+	// Phòng giọng: gọi từ app nên không gửi actor (= anh). Lồng tiếng chỉ xếp job vào hàng GPU, hàng đợi tự chạy lần lượt.
+	voiceProfilesGet: (series: string) => invoke<VoiceProfile[]>('voice_profiles_get', { series }),
+	voiceProfileSave: (series: string, profile: VoiceProfile) =>
+		invoke<VoiceProfile>('voice_profile_save', { series, profile }),
+	voiceEnqueueLines: (series: string, slug: string, nodeIds: string[], retake = 0) =>
+		invoke<string[]>('voice_enqueue_lines', { series, slug, nodeIds, retake }),
+	voicePreview: (series: string, profileId: string, text: string) =>
+		invoke<string>('voice_preview', { series, profileId, text })
 };

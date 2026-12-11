@@ -22,6 +22,7 @@ import { selorsonAudit, selorsonPushDraft } from './selorson.mjs';
 import { flycamScene, flycamRecipes, flycamSolve, flycamList, uiOpenFlycam, connectAppQuick } from './flycam.mjs';
 import { actorFrom, sceneList, sceneImport, sceneUpdate, sceneImportInbox, SCENE_KINDS, REVIEW_STATUSES } from './library.mjs';
 import { vnChapterSource, vnEpisodeGet, vnEpisodeSave, vnLint, vnNodeDelete, vnNodeUpsert, vnPack, vnSeriesGet, vnSeriesSave } from './vn.mjs';
+import { voiceEnqueueLines, voiceProfilesGet } from './voice.mjs';
 
 const WORKER_KINDS = ['blender', 'comfyui', 'worldgen', 'hunyuan3d', 'tts', 'materialcraft', 'effectcraft', 'filmcraft', 'toneforge'];
 const Obj = z.record(z.string(), z.unknown());
@@ -333,6 +334,20 @@ tool(
 	'Văn bản chương đã qua cổng canon trong Co-Writer (canon_chapter_commits, bản mới nhất; mở chỉ đọc) để AI soạn nháp câu thoại rồi ghi bằng vn_node_upsert. Bám sát canon, không bỏ hay đảo mốc.',
 	{ chapter: z.number().int().min(1) },
 	async ({ chapter }) => text(withCowriter((db) => vnChapterSource(db, chapter)))
+);
+
+// ---- Phòng giọng (Đợt 5 · GĐ3): AI chỉ xếp hàng bằng giọng anh đã chốt; chạy GPU thật do anh bấm ----
+tool(
+	'voice_profiles_get',
+	'Đọc hồ sơ giọng OmniVoice của bộ VN: [{ id, cast_id, ref_scene_id (giọng mẫu trong Kho cảnh), ref_text, params: { speed, seed, extra }, status: nhap|duyet|khoa }]. Chỉ hồ sơ "khoa" mới lồng được.',
+	{ series: SLUG },
+	async ({ series }) => text(await voiceProfilesGet(await app(), series))
+);
+tool(
+	'voice_enqueue_lines',
+	'Xếp hàng GPU lồng tiếng Việt bằng OmniVoice cho các câu (mỗi câu 1 job tts_omnivoice; theo dõi bằng gpu_wait). Từ chối cả lượt nếu có câu "khoa", câu chưa có chữ/người nói, hoặc người nói chưa có hồ sơ giọng đã khóa; luật còn kiểm lại lúc job chạy. Job xong: giọng vào Kho cảnh (voice, nhap), gắn vào câu, câu "duyet" về "nhap". Chỉ xếp khi anh bảo; không tự chạy hàng loạt.',
+	{ series: SLUG, slug: z.string(), node_ids: z.array(z.string()).min(1).max(500) },
+	async ({ series, slug, node_ids }) => text(await voiceEnqueueLines(await app(), actor(), series, slug, node_ids))
 );
 
 await server.connect(new StdioServerTransport());
