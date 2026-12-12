@@ -4,6 +4,8 @@ Soạn từ `NHAT_KY_TONG.md` + `project.akun.json` + quét header từng `.glb`
 
 > **✅ Xong 2026-12-11:** 21/21 tệp Nhóm 1 đã tráo thành KTX2 (Outbox `2026-12-10` 12 tệp + `2026-12-11` 9 tệp, chạy `apply --day <ngày> --commit` từng ngày). Số đo T4 High-RAM: 06:48 ngày 10 → 16:16 ngày 11, ~90 phút/tệp. 
 > **Nhóm 2 (2026-12-11 tối):** anh duyệt cả 11 tệp mục 3 → `ktx2_drive_roundtrip.py stage --group 2` (139 MB). Bản Inbox cũ cất `Inbox\.da_nen_2026-12-11\` (trạm bỏ qua thư mục chấm, không nén lại). Colab chạy qua đêm; xong thì `apply --day <ngày UTC> --commit` từng thư mục ngày như Nhóm 1.
+>
+> ✅ **Nhóm 2 xong 2026-12-12:** Colab nén 11/11 (Outbox `2026-12-12`, 01:28 → 09:39, ~45 phút/tệp), `apply --day 2026-12-12 --commit` tráo 11/11, 0 bỏ qua. Toàn kho: 34/34 tệp công trình `clockwork/` là KTX2 + có `_master/` (chỉ còn `pha/` và `e3v4_maple_trunk_sculpt.glb` là JPEG, cố ý). Inbox Nhóm 2 + manifest cất `Inbox\.da_nen_2026-12-12\`.
 
 ## 0. Cách anh chốt dùng (2026-12-10): Drive Inbox, chỉ nén KTX2, không mở cổng
 
