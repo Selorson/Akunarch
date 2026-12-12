@@ -310,6 +310,28 @@ pub fn batch_item(spec: &VoiceJobSpec) -> serde_json::Value {
     })
 }
 
+/// Độ dài tệp WAV từ header (OmniVoice ghi RIFF PCM chuẩn); tệp lạ thì `None`, không chặn việc nhập kho.
+fn wav_duration_sec(path: &Path) -> Option<f64> {
+    let b = std::fs::read(path).ok()?;
+    if b.len() < 12 || &b[0..4] != b"RIFF" || &b[8..12] != b"WAVE" {
+        return None;
+    }
+    let u32_at = |i: usize| b.get(i..i + 4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]));
+    let (mut at, mut byte_rate) = (12usize, 0u32);
+    while at + 8 <= b.len() {
+        let size = u32_at(at + 4)? as usize;
+        let body = at + 8;
+        match &b[at..at + 4] {
+            b"fmt " => byte_rate = u32_at(body + 8)?,
+            // Có bộ ghi để cỡ `data` = 0xFFFFFFFF khi ghi luồng → lấy phần thật có trong tệp.
+            b"data" => return (byte_rate > 0).then(|| size.min(b.len() - body) as f64 / byte_rate as f64),
+            _ => {}
+        }
+        at = body + size + (size & 1);
+    }
+    None
+}
+
 /// Job xong: nhập tệp vào Kho cảnh (`voice`, nguồn `akunarch-voice`) rồi gắn vào câu kèm sha256 của đúng chữ đã lồng.
 pub fn apply_voice_job_result(conn: &Connection, library_root: &Path, projects_root: &Path, spec: &VoiceJobSpec) -> Result<SceneItem, String> {
     let link = spec.link.as_ref().ok_or("Job nghe thử không gắn vào câu nào.")?;
@@ -323,7 +345,7 @@ pub fn apply_voice_job_result(conn: &Connection, library_root: &Path, projects_r
         chapter: Some(link.chapter).filter(|c| *c > 0),
         characters: vec![link.cast_id.clone()],
         tags: vec![format!("vn:{}/{}", link.series, link.slug), format!("cau:{}", link.node_id)],
-        duration_sec: None,
+        duration_sec: wav_duration_sec(&spec.out_wav),
         source_app: Some(VOICE_SOURCE_APP.into()),
     };
     let item = scene_import(conn, library_root, &spec.out_wav, input, &actor)?;
@@ -560,6 +582,22 @@ mod tests {
     }
 
     #[test]
+    fn wav_duration_reads_header_and_ignores_junk() {
+        let dir = std::env::temp_dir().join(format!("akn_wavdur_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ok = dir.join("a.wav");
+        write_wav(&ok, 36000);
+        assert_eq!(wav_duration_sec(&ok), Some(1.5));
+        let junk = dir.join("b.wav");
+        std::fs::write(&junk, b"not a wav file at all").unwrap();
+        assert_eq!(wav_duration_sec(&junk), None);
+        std::fs::write(&junk, b"RIFF\0\0\0\0WAVEdata").unwrap();
+        assert_eq!(wav_duration_sec(&junk), None, "header cụt");
+        assert_eq!(wav_duration_sec(&dir.join("khong-co.wav")), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn job_done_links_voice_and_hash() {
         let fx = fixture("done", ReviewStatus::Khoa);
         let (_, sent) = enqueue_ok(&fx, &["n1"], &mcp()).unwrap();
@@ -577,6 +615,7 @@ mod tests {
         assert_eq!(item.source_app, VOICE_SOURCE_APP);
         assert_eq!(item.chapter, Some(6));
         assert_eq!(item.characters, vec!["pha".to_string()]);
+        assert_eq!(item.duration_sec, Some(1.0), "24000 mẫu ở 24 kHz");
         assert!(Path::new(&item.file_path).starts_with(&fx.lib));
         assert!(!spec.out_wav.exists(), "tệp tạm phải dọn sau khi nhập kho");
 
