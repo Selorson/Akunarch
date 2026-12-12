@@ -1,3 +1,10 @@
+## Akunarch v2.3.8 — Sửa nhỏ Phòng giọng (2026-12-12)
+
+- **🎙 Giọng OmniVoice có thời lượng:** giọng lồng xong nhập Kho cảnh kèm số giây (trước đây để trống), FilmForge và bảng Kho cảnh đọc được ngay.
+- Đã chạy thử trọn đường VN + phim bằng dữ liệu giả: lồng giọng → đẩy Nháp Selorson → chơi tới kết; ghép tập phim → xuất 1080p → đẩy Beta.
+
+---
+
 ## Akunarch v2.3.7 — Kho cảnh, Trường quay Visual Novel & Phòng giọng (2026-12-11)
 
 - **📚 Kho cảnh (tab 08, F9):** một kho chung cho ảnh, clip, giọng, nhạc và mô hình 3D dùng cho cả VN lẫn phim bộ; lọc theo loại, chương, nhân vật, trạng thái; 3 trạng thái Nháp / Đã duyệt / Đã khóa 🔒. AI không sửa được mục đã khóa, sửa mục đã duyệt thì mục tự về Nháp, không bao giờ tự đổi trạng thái. Xóa mục là dời vào thùng rác theo ngày, không mất hẳn. Nút "Nhập hộp thư" nhận clip FilmForge gửi về.
